@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { env } from "~/env.js";
-import { verifyAuth } from "~/lib/verify-jwt";
+import { userApi } from "~/lib/api";
+import { routeError } from "~/lib/api-helpers";
+import type { UploadResponse } from "~/lib/app-api/types";
 
 const ALLOWED_BUCKETS = new Set(["togeda-profile-photos"]);
 const VALID_KEY_PATTERN = /^[a-zA-Z0-9\-_/.]+$/;
@@ -15,9 +16,8 @@ const MAGIC_BYTES: Array<{ type: string; bytes: number[] }> = [
 // Accepts the image blob from the client, gets a presigned URL server-side,
 // uploads to S3 server-side (avoids CORS), and returns the final S3 URL.
 export async function POST(req: NextRequest) {
-  const auth = await verifyAuth(req);
+  const auth = await userApi(req);
   if (auth.error) return auth.error;
-  const authorization = auth.authorization;
 
   try {
     const formData = await req.formData();
@@ -56,26 +56,17 @@ export async function POST(req: NextRequest) {
 
     // Append .jpeg if not already present (matches iOS behaviour)
     const finalKeyName = keyName.endsWith(".jpeg") ? keyName : `${keyName}.jpeg`;
-    const params = new URLSearchParams({ bucketName, keyName: finalKeyName });
 
     // Step 1: get presigned PUT URL from backend
-    const presignRes = await fetch(`${env.BACKEND_URL}/users/generatePresignedPutUrl?${params.toString()}`, {
-      method: "GET",
-      headers: { Authorization: authorization },
-    });
-
-    const presignText = await presignRes.text();
-
-    if (!presignRes.ok) {
-      return NextResponse.json({ error: "Failed to generate upload URL" }, { status: presignRes.status });
-    }
-
     let presignedUrl: string;
     try {
-      const parsed = JSON.parse(presignText) as string | { url?: string; presignedUrl?: string };
-      presignedUrl = typeof parsed === "string" ? parsed : (parsed.url ?? parsed.presignedUrl ?? "");
-    } catch {
-      presignedUrl = presignText;
+      const presign = await auth.api.users.generatePresignedPutUrl({
+        bucketName,
+        keyName: finalKeyName,
+      });
+      presignedUrl = presign.url;
+    } catch (err) {
+      return routeError(err, "Failed to generate upload URL", { forwardMessage: false });
     }
 
     // Validate the presigned URL points to the expected S3 bucket
@@ -97,7 +88,7 @@ export async function POST(req: NextRequest) {
     }
 
     const s3Url = `https://${bucketName}.s3.eu-central-1.amazonaws.com/${finalKeyName}`;
-    return NextResponse.json({ url: s3Url });
+    return NextResponse.json<UploadResponse>({ url: s3Url });
   } catch {
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }

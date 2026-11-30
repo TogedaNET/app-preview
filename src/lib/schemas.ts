@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Schemas } from "~/lib/api/types";
 
 // ── Auth ────────────────────────────────────────────────────────────────────────
 
@@ -30,17 +31,23 @@ export const refreshSchema = z.object({
   username: z.string().min(1),
 });
 
+// Its output is the addBasicInfo body, so it must satisfy the spec's UserDto.
 export const profileSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
-  gender: z.string().min(1),
+  gender: z.enum(["MALE", "FEMALE"]),
+  // The spec says date-time, but AuthModal sends YYYY-MM-DD and the backend accepts it.
   birthDate: z.string().min(1),
   visibleGender: z.boolean(),
   occupation: z.string(),
   phoneNumber: z.string(),
   profilePhotos: z.array(z.string()),
   subToEmail: z.boolean(),
-  referralCodeUsed: z.string(),
+  // The spec types this as a string: leave it out when empty rather than sending null.
+  referralCodeUsed: z
+    .string()
+    .optional()
+    .transform((code) => (code === "" ? undefined : code)),
   location: z.object({
     name: z.string(),
     address: z.string(),
@@ -57,7 +64,7 @@ export const profileSchema = z.object({
       category: z.string(),
     }),
   ),
-});
+}) satisfies z.ZodType<Schemas["UserDto"], z.ZodTypeDef, unknown>;
 
 // ── Actions ─────────────────────────────────────────────────────────────────────
 

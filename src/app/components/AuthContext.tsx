@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { appApi } from "~/lib/app-api";
 
 export interface AuthUser {
   sub: string;
@@ -82,14 +83,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const username = extractUsernameFromToken(stored);
         if (username) {
           void (async () => {
-            const res = await fetch("/api/auth/refresh", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ username }),
-            });
+            const res = await appApi.refresh({ username });
             if (!res.ok) return; // Refresh token also expired — user stays logged out
-            const data = (await res.json()) as { token?: string };
-            if (data.token) setToken(data.token);
+            if (res.data.token) setToken(res.data.token);
           })();
         }
       }
@@ -113,18 +109,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const username = raw.email ?? raw.username;
       if (!username) return;
 
-      async function doRefresh() {
-        const res = await fetch("/api/auth/refresh", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username }),
-        });
+      const doRefresh = async () => {
+        const res = await appApi.refresh({ username });
         if (cancelled) return;
         if (!res.ok) { logout(); return; }
-        const data = (await res.json()) as { token?: string };
-        if (data.token) setToken(data.token);
+        if (res.data.token) setToken(res.data.token);
         else logout();
-      }
+      };
 
       const msUntilRefresh = raw.exp * 1000 - Date.now() - 60_000; // 60s before expiry
       if (msUntilRefresh <= 0) {
@@ -170,7 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("togeda_pending_email");
     localStorage.removeItem("togeda_pending_password");
     setToken(null);
-    void fetch("/api/auth/logout", { method: "POST" });
+    void appApi.logout();
   }
 
   return (

@@ -1,29 +1,6 @@
 import { createHmac } from "crypto";
 import { env } from "~/env.js";
 
-export interface ProfileData {
-  firstName: string;
-  lastName: string;
-  gender: string;
-  birthDate: string;
-  visibleGender: boolean;
-  occupation: string;
-  phoneNumber: string;
-  profilePhotos: string[];
-  subToEmail: boolean;
-  referralCodeUsed: string;
-  location: {
-    name: string;
-    address: string;
-    city: string;
-    state: string;
-    country: string;
-    latitude: number;
-    longitude: number;
-  };
-  interests: Array<{ name: string; icon: string; category: string }>;
-}
-
 export function computeSecretHash(username: string): string {
   return createHmac("sha256", env.COGNITO_CLIENT_SECRET)
     .update(username + env.COGNITO_CLIENT_ID)
@@ -102,34 +79,4 @@ export async function cognitoResendCode(email: string) {
     SecretHash: computeSecretHash(email),
     Username: email,
   });
-}
-
-export async function createUserProfile(
-  token: string,
-  profileData: ProfileData,
-  backendUrl: string
-) {
-  const res = await fetch(`${backendUrl}/users/addBasicInfo`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      subToEmail: profileData.subToEmail,
-      firstName: profileData.firstName,
-      lastName: profileData.lastName,
-      gender: profileData.gender,
-      birthDate: profileData.birthDate,
-      visibleGender: profileData.visibleGender,
-      location: profileData.location,
-      occupation: profileData.occupation,
-      profilePhotos: profileData.profilePhotos,
-      interests: profileData.interests,
-      phoneNumber: profileData.phoneNumber,
-      referralCodeUsed: profileData.referralCodeUsed || null,
-    }),
-  });
-
-  return res;
 }

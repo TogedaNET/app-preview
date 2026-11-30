@@ -1,42 +1,25 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseParams } from "~/lib/api-helpers";
-import { env } from "~/env.js";
+import { userApi } from "~/lib/api";
+import { parseParams, routeError } from "~/lib/api-helpers";
+import type { EventDetailsResponse } from "~/lib/app-api/types";
 import { postIdParamSchema } from "~/lib/schemas";
-import { verifyAuth } from "~/lib/verify-jwt";
-
-interface EventDetails {
-  status: string;
-  allowJoinAfterStart: boolean;
-  participantsCount: number;
-  maximumPeople: number;
-}
 
 export async function GET(req: NextRequest) {
-  const auth = await verifyAuth(req);
+  const auth = await userApi(req);
   if (auth.error) return auth.error;
-  const authorization = auth.authorization;
 
   const params = parseParams(new URL(req.url).searchParams, postIdParamSchema);
   if (params.error) return params.error;
-  const { postId } = params.data;
 
   try {
-    const res = await fetch(`${env.BACKEND_URL}/posts/${postId}`, {
-      headers: { Authorization: authorization },
+    const post = await auth.api.posts.getPostById(params.data.postId);
+    return NextResponse.json<EventDetailsResponse>({
+      status: post.status,
+      allowJoinAfterStart: post.allowJoinAfterStart,
+      participantsCount: post.participantsCount,
+      maximumPeople: post.maximumPeople,
     });
-
-    if (!res.ok) {
-      return NextResponse.json({ error: "Failed to fetch event" }, { status: res.status });
-    }
-
-    const data = (await res.json()) as EventDetails;
-    return NextResponse.json({
-      status: data.status,
-      allowJoinAfterStart: data.allowJoinAfterStart,
-      participantsCount: data.participantsCount,
-      maximumPeople: data.maximumPeople,
-    });
-  } catch {
-    return NextResponse.json({ error: "Failed to fetch event" }, { status: 500 });
+  } catch (err) {
+    return routeError(err, "Failed to fetch event", { forwardMessage: false });
   }
 }

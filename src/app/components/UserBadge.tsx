@@ -5,21 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "./AuthContext";
 import AuthModal from "./AuthModal";
 import { StoreModal } from "./JoinCTA";
+import type { UserInfo } from "~/lib/api/types";
+import { appApi } from "~/lib/app-api";
 
 const DEEP_LINK_SCHEME = "togedaapp";
 const ANDROID_PACKAGE = "net.togeda.app";
 const ANDROID_API_HOST = "api.togeda.net";
-
-interface UserInfo {
-  firstName: string;
-  lastName: string;
-  email: string;
-  occupation: string;
-  profilePhotos: string[];
-  friendsCount: number;
-  participatedPostsCount: number;
-  userRole: string;
-}
 
 export default function UserBadge() {
   const { user, token, isAuthenticated, logout } = useAuth();
@@ -75,12 +66,9 @@ export default function UserBadge() {
 
   const fetchInfo = useCallback(() => {
     if (!token) return;
-    void fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (r) => {
-        if (r.ok) {
-          const d = (await r.json()) as UserInfo;
-          setInfo(d);
-        }
+    void appApi.getMe(token)
+      .then((r) => {
+        if (r.ok) setInfo(r.data);
       })
       .catch(() => undefined);
   }, [token]);
@@ -93,10 +81,10 @@ export default function UserBadge() {
       setInfo(null);
       return;
     }
-    void fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (r) => {
+    void appApi.getMe(token)
+      .then((r) => {
         if (r.ok) {
-          const d = (await r.json()) as UserInfo;
+          const d = r.data;
           const isDeleted = d.email === "deletedEmail" && d.firstName === "Deleted" && d.lastName === "user";
           if (isDeleted) { logout(); return; }
           setInfo(d);

@@ -1,18 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { backendError, parseBody } from "~/lib/api-helpers";
 import { env } from "~/env.js";
+import { publicApi } from "~/lib/api";
+import { parseBody, routeError } from "~/lib/api-helpers";
+import type { TokenResponse } from "~/lib/app-api/types";
 import { googleAuthSchema } from "~/lib/schemas";
 
 interface GoogleTokenResponse {
   id_token?: string;
   error?: string;
   error_description?: string;
-}
-
-interface BackendLoginResponse {
-  accessToken?: string;
-  refreshToken?: string;
-  userId?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -48,18 +44,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Pass the Google id_token to our backend
-    const backendRes = await fetch(
-      `${env.BACKEND_URL}/cognito/googleSignIn?googleIdToken=${encodeURIComponent(tokenData.id_token)}`,
-      { method: "POST" }
-    );
-
-    if (!backendRes.ok) {
-      const body = await backendRes.text().catch(() => "");
-      return backendError("Google sign-in failed", backendRes.status, body);
-    }
-
-    const data = (await backendRes.json()) as BackendLoginResponse;
-    const res = NextResponse.json({ token: data.accessToken });
+    const data = await publicApi().cognito.googleSignIn(tokenData.id_token);
+    const res = NextResponse.json<TokenResponse>({ token: data.accessToken });
     if (data.refreshToken) {
       res.cookies.set("togeda_refresh", data.refreshToken, {
         httpOnly: true,
@@ -70,7 +56,7 @@ export async function POST(req: NextRequest) {
       });
     }
     return res;
-  } catch {
-    return NextResponse.json({ error: "Google sign-in failed" }, { status: 500 });
+  } catch (err) {
+    return routeError(err, "Google sign-in failed", { forwardMessage: false });
   }
 }

@@ -11,23 +11,8 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import type { StripeExpressCheckoutElementConfirmEvent } from "@stripe/stripe-js";
-import type { Currency, EventStatus } from "~/lib/api";
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface StripePaymentSheet {
-  clientSecret: string;
-  publishableKey: string;
-  ownerStripeAccountId: string;
-}
-
-export interface PostFees {
-  stripeFee: number;
-  togedaFee: number;
-  postPrice: number;
-  totalPrice: number;
-  currency?: { name: string; symbol: string; code: string };
-}
+import type { Currency, EventStatus, PostFees } from "~/lib/api/types";
+import { appApi } from "~/lib/app-api";
 
 // ── Friendly error mapping ────────────────────────────────────────────────────
 // The backend surfaces raw Stripe errors when a host's connected account isn't ready
@@ -227,19 +212,13 @@ export default function PaymentModal({
     async function init() {
       try {
         // 1. Refetch event to get the latest participant count, status, and join policy
-        const eventRes = await fetch(`/api/event-details?postId=${postId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const eventRes = await appApi.getEventDetails(token, postId);
         if (eventRes.ok) {
-          const fresh = (await eventRes.json()) as {
-            status: string;
-            allowJoinAfterStart: boolean;
-            participantsCount: number;
-            maximumPeople: number;
-          };
+          const fresh = eventRes.data;
+          const maximumPeople = fresh.maximumPeople ?? 0;
           const freshEnded = fresh.status === "HAS_ENDED";
           const freshBlocked = fresh.status === "HAS_STARTED" && fresh.allowJoinAfterStart === false;
-          const freshFull = fresh.maximumPeople > 0 && fresh.participantsCount >= fresh.maximumPeople;
+          const freshFull = maximumPeople > 0 && fresh.participantsCount >= maximumPeople;
           if (freshEnded) { setFreshBlockedReason("ended"); setIsLoading(false); return; }
           if (freshBlocked) { setFreshBlockedReason("policy"); setIsLoading(false); return; }
           if (freshFull) { setFreshBlockedReason("full"); setIsLoading(false); return; }
@@ -247,23 +226,18 @@ export default function PaymentModal({
 
         // 2. Event is still joinable — fetch fees and payment sheet in parallel
         const [feesRes, sheetRes] = await Promise.all([
-          fetch(`/api/post-fees?postId=${postId}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`/api/payment-sheet/event?postId=${postId}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
+          appApi.getPostFees(token, postId),
+          appApi.getPaymentSheet(token, postId),
         ]);
 
         if (feesRes.ok) {
-          setFees((await feesRes.json()) as PostFees);
+          setFees(feesRes.data);
         }
 
         if (!sheetRes.ok) {
-          const errData = (await sheetRes.json().catch(() => ({}))) as { error?: string };
-          throw new Error(errData.error ?? "Failed to initialize payment");
+          throw new Error(sheetRes.data.error ?? "Failed to initialize payment");
         }
-        const sheet = (await sheetRes.json()) as StripePaymentSheet;
+        const sheet = sheetRes.data;
         setStripePromise(loadStripe(sheet.publishableKey, { stripeAccount: sheet.ownerStripeAccountId }));
         setClientSecret(sheet.clientSecret);
       } catch (err) {

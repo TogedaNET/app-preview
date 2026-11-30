@@ -6,7 +6,9 @@ import { createPortal } from "react-dom";
 import AuthModal from "./AuthModal";
 import PaymentModal from "./PaymentModal";
 import { useAuth } from "./AuthContext";
-import type { Currency, EventStatus, ParticipantStatus, ArrivalStatus } from "~/lib/api";
+import type { Currency, EventStatus, ArrivalStatus } from "~/lib/api/types";
+import { appApi } from "~/lib/app-api";
+import type { ClubStatusResponse, EventStatusResponse } from "~/lib/app-api/types";
 
 const APP_STORE_URL = "https://apps.apple.com/bg/app/togeda-friends-activities/id6737203832";
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.togeda.app";
@@ -171,8 +173,10 @@ function useJoin(
   const [authInitialScreen, setAuthInitialScreen] = useState<"welcome" | "googleProfile">("welcome");
   const [joinResult, setJoinResult] = useState<JoinResult>(null);
   const [joining, setJoining] = useState(false);
-  const [userStatus, setUserStatus] = useState<ParticipantStatus | null>(null);
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const [userStatus, setUserStatus] = useState<EventStatusResponse["currentUserStatus"] | null>(null);
+  const [userRole, setUserRole] = useState<
+    EventStatusResponse["currentUserRole"] | ClubStatusResponse["currentUserRole"] | null
+  >(null);
   const [userArrivalStatus, setUserArrivalStatus] = useState<ArrivalStatus | null>(null);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [locationFeedback, setLocationFeedback] = useState<{ meters?: number; denied?: boolean; visible: boolean } | null>(null);
@@ -187,17 +191,22 @@ function useJoin(
       setUserRole(null);
       return;
     }
-    const url = type === "club"
-      ? `/api/club-status?clubId=${id}`
-      : `/api/event-status?postId=${id}`;
-    fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.json() as Promise<{ currentUserStatus?: string; currentUserRole?: string; currentUserArrivalStatus?: string }>)
-      .then((data) => {
-        setUserStatus((data.currentUserStatus as ParticipantStatus) ?? null);
-        setUserRole(data.currentUserRole ?? null);
-        setUserArrivalStatus((data.currentUserArrivalStatus as ArrivalStatus) ?? null);
+    const load = type === "club"
+      ? appApi.getClubStatus(token, id).then((res) => ({
+          status: res.ok ? res.data.currentUserStatus : null,
+          role: res.ok ? res.data.currentUserRole : null,
+          arrival: null,
+        }))
+      : appApi.getEventStatus(token, id).then((res) => ({
+          status: res.ok ? res.data.currentUserStatus : null,
+          role: res.ok ? res.data.currentUserRole : null,
+          arrival: res.ok ? res.data.currentUserArrivalStatus : null,
+        }));
+    load
+      .then(({ status, role, arrival }) => {
+        setUserStatus(status);
+        setUserRole(role);
+        setUserArrivalStatus(arrival);
       })
       .catch(() => undefined);
   }, [id, type, isAuthenticated, token, statusKey]);
@@ -223,18 +232,13 @@ function useJoin(
     // Free event → call /posts/{id}/tryToJoinPost via proxy
     setJoining(true);
     try {
-      const res = await fetch("/api/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ type, id }),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
-      if (data.success) {
+      const res = await appApi.join(token, { type, id });
+      if (res.ok) {
         setJoinResult(askToJoin ? "requested" : "joined");
         setStatusKey((k) => k + 1);
         router.refresh();
       } else {
-        const msg = (data.error ?? "").toLowerCase();
+        const msg = (res.data.error ?? "").toLowerCase();
         if (msg.includes("already")) {
           setJoinResult("already");
           setStatusKey((k) => k + 1);
@@ -257,13 +261,8 @@ function useJoin(
     if (!token) return;
     setCancelling(true);
     try {
-      const res = await fetch("/api/cancel-join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ type, id }),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
-      if (data.success) {
+      const res = await appApi.cancelJoin(token, { type, id });
+      if (res.ok) {
         setJoinResult(null);
         setStatusKey((k) => k + 1);
         router.refresh();
@@ -281,13 +280,8 @@ function useJoin(
     if (!token) return;
     setLeaving(true);
     try {
-      const res = await fetch("/api/leave", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ type, id }),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
-      if (data.success) {
+      const res = await appApi.leave(token, { type, id });
+      if (res.ok) {
         setJoinResult(null);
         setStatusKey((k) => k + 1);
         router.refresh();
@@ -326,13 +320,8 @@ function useJoin(
           setLocationFeedback((f) => f ? { ...f, visible: false } : f);
           setTimeout(() => setLocationFeedback(null), 400);
         }, 2000);
-        const res = await fetch("/api/confirm-arrival", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ postId: id }),
-        });
-        const data = (await res.json()) as { success?: boolean };
-        if (data.success) {
+        const res = await appApi.confirmArrival(token, { postId: id });
+        if (res.ok) {
           setStatusKey((k) => k + 1);
           router.refresh();
         }

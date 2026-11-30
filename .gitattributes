@@ -1,0 +1,2 @@
+openapi/openapi.yaml linguist-generated=true
+src/lib/api/generated/** linguist-generated=true

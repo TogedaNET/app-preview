@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { fetchClub, fetchClubMembers, type Club, type UserProfile } from "../../lib/api";
+import { serviceApi } from "~/lib/api";
+import { TogedaApiError } from "~/lib/api/errors";
+import type { Club, MiniUser } from "~/lib/api/types";
 import ImageGallery from "../components/ImageGallery";
 import ParticipantScroller from "../components/ParticipantScroller";
 import JoinCTA, { StickyJoinBar } from "../components/JoinCTA";
@@ -20,9 +22,16 @@ function mapSrcBlurred(lat: number, lon: number) {
   return `https://www.openstreetmap.org/export/embed.html?bbox=${lon - delta},${lat - delta},${lon + delta},${lat + delta}&layer=mapnik`;
 }
 
+/** A bad or unknown id: the backend answers 404, 400 or a "could not find club" message. */
+function isMissingClub(err: unknown): boolean {
+  if (!(err instanceof TogedaApiError)) return false;
+  if (err.status === 404 || err.status === 400) return true;
+  return [err.backendMessage, err.debugMessage].some((m) => m && /could not find club/i.test(m));
+}
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function MemberAvatars({ members, count }: { members: UserProfile[]; count: number }) {
+function MemberAvatars({ members, count }: { members: MiniUser[]; count: number }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
       <div className="mb-4 flex items-center justify-between">
@@ -128,19 +137,19 @@ export default async function ClubPage({
   const { id } = await searchParams;
   if (!id) notFound();
 
+  const api = serviceApi();
   let club: Club;
   try {
-    club = await fetchClub(id);
+    club = await api.clubs.getClubById(id);
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    const message = (err as Error).message ?? "";
-    if (code === "404" || code === "400" || /could not find club/i.test(message)) {
-      notFound();
-    }
+    if (isMissingClub(err)) notFound();
     throw err;
   }
 
-  const members = await fetchClubMembers(id, 20).catch(() => club.previewMembers ?? []);
+  const members = await api.clubs
+    .getClubMembers(id, { pageNumber: 0, pageSize: 20 })
+    .then((page) => page.data.map((entry) => entry.user))
+    .catch(() => club.previewMembers);
 
   const heroImage = club.images[0];
   const loc = club.location;

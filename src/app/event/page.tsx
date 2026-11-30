@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { fetchEvent, fetchEventParticipants, type Event, type UserProfile } from "../../lib/api";
+import { serviceApi } from "~/lib/api";
+import { TogedaApiError } from "~/lib/api/errors";
+import type { MiniUser, Post } from "~/lib/api/types";
 import ImageGallery from "../components/ImageGallery";
 import ParticipantScroller from "../components/ParticipantScroller";
 import JoinCTA, { StickyJoinBar } from "../components/JoinCTA";
@@ -31,9 +33,16 @@ function isToday(iso: string) {
 }
 
 
+/** A bad or unknown id: the backend answers 404, 400 or a "could not find post" message. */
+function isMissingPost(err: unknown): boolean {
+  if (!(err instanceof TogedaApiError)) return false;
+  if (err.status === 404 || err.status === 400) return true;
+  return [err.backendMessage, err.debugMessage].some((m) => m && /could not find post/i.test(m));
+}
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function ParticipantAvatars({ participants, count, max }: { participants: UserProfile[]; count: number; max: number }) {
+function ParticipantAvatars({ participants, count, max }: { participants: MiniUser[]; count: number; max: number }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
       <div className="mb-4 flex items-center justify-between">
@@ -50,7 +59,7 @@ function ParticipantAvatars({ participants, count, max }: { participants: UserPr
   );
 }
 
-function EventDetailCard({ event }: { event: Event }) {
+function EventDetailCard({ event }: { event: Post }) {
   const ownerName = `${event.owner.firstName} ${event.owner.lastName}`;
   const ownerPhoto = event.owner.profilePhotos[0];
   const isFree = !event.payment || event.payment === 0;
@@ -165,19 +174,19 @@ export default async function EventPage({
   const { id } = await searchParams;
   if (!id) notFound();
 
-  let event: Event;
+  const api = serviceApi();
+  let event: Post;
   try {
-    event = await fetchEvent(id);
+    event = await api.posts.getPostById(id);
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    const message = (err as Error).message ?? "";
-    if (code === "404" || code === "400" || /could not find post/i.test(message)) {
-      notFound();
-    }
+    if (isMissingPost(err)) notFound();
     throw err;
   }
 
-  const participants = await fetchEventParticipants(id, 20).catch(() => []);
+  const participants = await api.posts
+    .getPostParticipants(id, { pageNumber: 0, pageSize: 20 })
+    .then((page) => page.data.map((entry) => entry.user))
+    .catch((): MiniUser[] => []);
 
   const heroImage = event.images[0];
   const loc = event.location;
@@ -225,10 +234,10 @@ export default async function EventPage({
               {event.title}
             </h1>
 
-            <JoinCTA type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerEmail={event.owner.email} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+            <JoinCTA type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
 
             <EventDetailCard event={event} />
-            <ParticipantAvatars participants={participants} count={event.participantsCount} max={event.maximumPeople} />
+            <ParticipantAvatars participants={participants} count={event.participantsCount} max={event.maximumPeople ?? 0} />
 
             {/* Interests */}
             {event.interests.length > 0 && (
@@ -283,7 +292,7 @@ export default async function EventPage({
         </div>
       </div>
 
-      <StickyJoinBar type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerEmail={event.owner.email} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+      <StickyJoinBar type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
     </div>
   );
 }
