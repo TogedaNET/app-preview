@@ -35,7 +35,7 @@ export type SubscriptionCheckout = Schemas["SubscriptionCheckoutDto"];
 export type TierPriceChange = Schemas["AlertBodyTierPriceChanged"];
 export type SubscriptionTiming = NonNullable<OperationQuery<"subscribeMemberToTier">["timing"]>;
 
-// Multi-ticketing (dev-only for now, see CLAUDE.md rule 5).
+// Multi-ticketing.
 export type EventTicket = Schemas["EventTicketDto"];
 export type TicketCart = Schemas["TicketCartDto"];
 export type TicketCartItem = Schemas["TicketCartItemDto"];

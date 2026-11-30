@@ -140,8 +140,8 @@ export function ClubMembershipProvider({
       try {
         const res = await appApi.join(withToken, { type: "club", id: club.id });
         if (!res.ok) {
-          // A ban turns the button into Removed (iOS marks the club banned). Kept locally:
-          // prod doesn't send bannedForCurrentUser, so a status refetch would undo it.
+          // A ban turns the button into Removed (iOS marks the club banned). Kept locally,
+          // so a status refetch that leaves bannedForCurrentUser out can't undo it.
           if (banMessage(res)) setBannedByAction(true);
           else setJoinError("Couldn't join the club. Please try again.");
           return;

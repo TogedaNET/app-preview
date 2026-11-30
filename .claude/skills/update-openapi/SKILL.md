@@ -10,7 +10,7 @@ Environments (the script holds these URLs):
 - **prod**: https://api.togeda.net/v3/api-docs.yaml
 - **dev**: http://test-env-11.eba-mjv4k9hc.eu-central-1.elasticbeanstalk.com/v3/api-docs.yaml
 
-The checked-in spec is dev's for now, until multi-ticketing and the ban/block error codes reach prod (CLAUDE.md, rule 5). After that it is prod's again, and a dev run is only for a look.
+The checked-in spec is prod's (CLAUDE.md, rule 5). A dev run is only for a look.
 
 ## Steps
 
@@ -47,8 +47,8 @@ The checked-in spec is dev's for now, until multi-ticketing and the ban/block er
 
    Mention that the raw `git diff` of the YAML is large mainly because the server reorders its output, so the structural summary is the real change list.
 
-7. **If it was `prod` and the type check fails because dev-only types are gone:** say so, and point to CLAUDE.md rule 5. While the checked-in spec is dev's, ask whether to restore the files (the command below).
-   **If it was `dev`:** say which spec CLAUDE.md rule 5 says to keep checked in. Ask with AskUserQuestion whether to keep the files or restore them:
+7. **If it was `prod` and the type check fails:** prod removed or changed something the app uses. Say so, and ask whether to keep the new files or restore the old ones (the command below).
+   **If it was `dev`:** say that CLAUDE.md rule 5 keeps prod's spec checked in. Ask with AskUserQuestion whether to keep the files or restore them:
    ```bash
    git checkout -- openapi/openapi.yaml src/lib/api/generated/schema.d.ts
    ```

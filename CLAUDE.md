@@ -32,14 +32,14 @@ Every call to the Togeda backend goes through a typed client built from the back
 4. **Backend data types come only from the spec:** `Schemas["..."]`, or an alias in `src/lib/api/types.ts`. Never hand-write an interface for anything the backend sends or receives.
    - The Zod checks in `src/lib/schemas.ts` stay, but a schema whose output goes to the backend must `satisfies` the spec type.
    - When the spec marks a field optional, handle the missing case (`?? ""` or a conditional render). Don't use `!` or `as`.
-5. **The checked-in spec is dev's for now, and the site must keep working on prod.** Multi-ticketing (the ticket endpoints and `toPayment`) and the ban/block error codes (`errorCode`, `caseId`, `AuthBlockedError`) exist only on dev, and the web app already uses them.
-   - Anything that relies on a dev-only endpoint or field must stay dormant on prod. Ticket checkout, for example, appears only when the backend sends `toPayment`.
-   - Once prod has these, run `/update-openapi prod` and make sure `npm run check` passes. From then on the spec is prod's again, and dev-only endpoints wait until they reach prod.
+5. **The checked-in spec is prod's, and the site must keep working on prod.** Refresh it with `/update-openapi prod`. A `dev` run is only for a look; don't check it in.
+   - An endpoint or field that exists only on dev waits until it reaches prod.
+   - Multi-ticketing and the ban/block error codes were dev-only until they reached prod on 2026-11-30. The checks that kept them dormant on prod (ticket checkout appears only when the backend sends `toPayment`, for example) still work and can stay.
 6. **Never edit `openapi/openapi.yaml` or `src/lib/api/generated/` by hand.** Regenerate them instead. `npm run check` fails if `schema.d.ts` doesn't match the YAML.
 
 ### How to add an endpoint
 
-1. Check that it's in `openapi/openapi.yaml`. If not, refresh the spec (see rule 5 for which environment). If the endpoint is only on dev, make sure the feature stays dormant on prod.
+1. Check that it's in `openapi/openapi.yaml`. If not, refresh the spec with `/update-openapi prod`. If the endpoint is only on dev, it waits until it reaches prod (rule 5).
 2. Add a function named after its operationId to `src/lib/api/services/<tag>.ts`, wrapped in `unwrap("<operationId>", client.<METHOD>(...))`. For a new tag, add a new file and register it in `createTogedaApi` (`src/lib/api/index.ts`).
 3. Call it from a route handler or server component. Map failures with `routeError` (`src/lib/api-helpers.ts`), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
 4. If the UI names the type, add an alias to `src/lib/api/types.ts`.

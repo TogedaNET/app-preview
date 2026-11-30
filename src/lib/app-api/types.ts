@@ -125,7 +125,7 @@ export type ConfirmArrivalResponse = { success: boolean; result: "confirmed" | "
 
 /**
  * "NONE" and "NORMAL" are the route's defaults when the backend leaves the fields out.
- * The rest is what the club buttons and the membership polls need (bannedForCurrentUser is dev-only: false on prod).
+ * The rest is what the club buttons and the membership polls need (bannedForCurrentUser is false when the backend leaves it out).
  */
 export type ClubStatusResponse = {
   currentUserStatus: ParticipantStatus | "NONE";
