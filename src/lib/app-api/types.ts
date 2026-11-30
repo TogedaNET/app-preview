@@ -5,26 +5,37 @@ import type { z } from "zod";
 import type {
   ArrivalStatus,
   CheckoutHoldRelease,
+  Club,
   ClubMemberRole,
+  ClubSubscription,
+  ClubSubscriptionStatus,
+  ClubTier,
+  ClubTierFees,
   EventTicket,
   ParticipantRole,
   ParticipantStatus,
   Post,
   PostFees,
   StripePaymentSheet,
+  SubscriptionCheckout,
+  SuccessResult,
   TicketFeeResponse,
+  TierPriceChange,
   UserInfo,
 } from "~/lib/api/types";
 import type {
   cancelJoinSchema,
+  clubSubscriptionSchema,
   confirmArrivalSchema,
   joinSchema,
   leaveSchema,
   loginSchema,
+  priceChangeDecisionSchema,
   profileSchema,
   refreshSchema,
   registerSchema,
   resendSchema,
+  subscribeTierSchema,
   ticketCartRequestSchema,
   verifySchema,
 } from "~/lib/schemas";
@@ -52,6 +63,9 @@ export type VerifyRequest = z.input<typeof verifySchema>;
 export type ResendRequest = z.input<typeof resendSchema>;
 export type RefreshRequest = z.input<typeof refreshSchema>;
 export type TicketCartRequest = z.input<typeof ticketCartRequestSchema>;
+export type SubscribeTierRequest = z.input<typeof subscribeTierSchema>;
+export type ClubSubscriptionRequest = z.input<typeof clubSubscriptionSchema>;
+export type PriceChangeDecisionRequest = z.input<typeof priceChangeDecisionSchema>;
 
 // ── Responses built from backend data ───────────────────────────────────────────
 
@@ -62,11 +76,69 @@ export type EventStatusResponse = {
   currentUserArrivalStatus: ArrivalStatus;
 };
 
-/** "NONE" and "NORMAL" are the route's defaults when the backend leaves the fields out. */
+/**
+ * "NONE" and "NORMAL" are the route's defaults when the backend leaves the fields out.
+ * The rest is what the club buttons and the membership polls need (bannedForCurrentUser is dev-only: false on prod).
+ */
 export type ClubStatusResponse = {
   currentUserStatus: ParticipantStatus | "NONE";
   currentUserRole: ClubMemberRole | "NORMAL";
+  hasTiers: boolean;
+  askToJoin: boolean;
+  bannedForCurrentUser: boolean;
+  subscriptionTierId: string | null;
+  subscriptionTierName: string | null;
+  subscriptionStatus: ClubSubscriptionStatus | null;
+  /** The viewer owns the club (owner.id is the token's username). */
+  isOwner: boolean;
+  membersCount: number;
 };
+
+// ── Club membership tiers ───────────────────────────────────────────────────────
+
+/** The club facts the membership sheet needs, about the viewer. */
+export type MembershipClub = Pick<
+  Club,
+  | "id"
+  | "title"
+  | "askToJoin"
+  | "currentUserStatus"
+  | "currentUserRole"
+  | "membersCount"
+> & {
+  hasTiers: boolean;
+  bannedForCurrentUser: boolean;
+  image: string | null;
+  /** "City, Country" as iOS shows it (locationCityAndCountry). */
+  place: string;
+};
+
+/** A tier as the browser sees it: no subscriber count. */
+export type MembershipTier = Omit<ClubTier, "subscriberCount">;
+
+export type MembershipPriceChange = Pick<
+  TierPriceChange,
+  "tierId" | "tierName" | "oldPrice" | "newPrice" | "currencyCode" | "priceChangeDeadline"
+>;
+
+export type ClubMembershipResponse = {
+  club: MembershipClub;
+  isOwner: boolean;
+  /** Sorted by sortOrder. Empty with tiersLoadFailed means "try again", not "no tiers". */
+  tiers: MembershipTier[];
+  tiersLoadFailed: boolean;
+  subscription: ClubSubscription | null;
+  pendingPriceChange: MembershipPriceChange | null;
+};
+
+export type ClubTierFeesResponse = Pick<
+  ClubTierFees,
+  "tierPrice" | "overallCredit" | "remainingCredit" | "totalPrice"
+>;
+export type SubscribeTierResponse = SubscriptionCheckout;
+export type UpdateCardResponse = StripePaymentSheet;
+/** success false: there was no open invoice to retry. */
+export type RetryPaymentResponse = SuccessResult;
 
 export type EventDetailsResponse = Pick<
   Post,

@@ -2,9 +2,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { parseBody, routeError } from "~/lib/api-helpers";
 import type { SuccessResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { leaveSchema } from "~/lib/schemas";
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimit(req, "leave:post", 10);
+  if (limited) return limited;
+
   const auth = await userApi(req);
   if (auth.error) return auth.error;
 

@@ -3,7 +3,10 @@
 // Each route declares its response with NextResponse.json<T>() using the same types from ./types.
 import type {
   CancelJoinRequest,
+  ClubMembershipResponse,
   ClubStatusResponse,
+  ClubSubscriptionRequest,
+  ClubTierFeesResponse,
   ConfirmArrivalRequest,
   ErrorResponse,
   EventDetailsResponse,
@@ -17,15 +20,20 @@ import type {
   MeResponse,
   PaymentSheetResponse,
   PostFeesResponse,
+  PriceChangeDecisionRequest,
   ProfileRequest,
   RefreshRequest,
   RegisterRequest,
   ReleaseHoldResponse,
   ResendRequest,
+  RetryPaymentResponse,
+  SubscribeTierRequest,
+  SubscribeTierResponse,
   SuccessResponse,
   TicketCartFeesResponse,
   TicketCartRequest,
   TokenResponse,
+  UpdateCardResponse,
   UploadResponse,
   VerifyRequest,
   VerifyResponse,
@@ -142,6 +150,53 @@ export const appApi = {
 
   confirmArrival: (token: string, body: ConfirmArrivalRequest) =>
     call<SuccessResponse>("/api/confirm-arrival", postJson(body, token)),
+
+  // ── Club membership tiers ─────────────────────────────────────────────────────
+  /** The club, its tiers, the viewer's subscription and any pending price change. */
+  getClubMembership: (token: string, clubId: string) =>
+    call<ClubMembershipResponse>(
+      `/api/club-membership?clubId=${q(clubId)}`,
+      get(token),
+    ),
+
+  getClubTierFees: (token: string, clubId: string, tierId: string, signal?: AbortSignal) =>
+    call<ClubTierFeesResponse>(
+      `/api/club-tier-fees?clubId=${q(clubId)}&tierId=${q(tierId)}`,
+      { ...get(token), signal },
+    ),
+
+  /** Join, switch or resume a tier. A paid change answers with the PaymentSheet to confirm. */
+  subscribeToTier: (token: string, body: SubscribeTierRequest) =>
+    call<SubscribeTierResponse>(
+      "/api/club-subscription/subscribe",
+      postJson(body, token),
+    ),
+
+  /** A SetupIntent to replace the card on file. */
+  updateSubscriptionCard: (token: string, body: ClubSubscriptionRequest) =>
+    call<UpdateCardResponse>(
+      "/api/club-subscription/update-card",
+      postJson(body, token),
+    ),
+
+  retrySubscriptionPayment: (token: string, body: ClubSubscriptionRequest) =>
+    call<RetryPaymentResponse>(
+      "/api/club-subscription/retry-payment",
+      postJson(body, token),
+    ),
+
+  /** Undoes a scheduled switch, or resumes a subscription set to end. */
+  cancelPendingTierSwitch: (token: string, body: ClubSubscriptionRequest) =>
+    call<SuccessResponse>("/api/club-subscription/pending-tier", {
+      ...postJson(body, token),
+      method: "DELETE",
+    }),
+
+  resolvePriceChange: (token: string, body: PriceChangeDecisionRequest) =>
+    call<SuccessResponse>(
+      "/api/club-subscription/price-change",
+      postJson(body, token),
+    ),
 
   // ── Account ───────────────────────────────────────────────────────────────────
   /** 404 with `needsProfile` when the person has no profile yet. */

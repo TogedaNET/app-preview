@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Schemas } from "~/lib/api/types";
+import type { Schemas, SubscriptionTiming } from "~/lib/api/types";
 
 // ── Auth ────────────────────────────────────────────────────────────────────────
 
@@ -70,7 +70,7 @@ export const profileSchema = z.object({
 
 export const joinSchema = z.object({
   type: z.enum(["event", "club"]),
-  id: z.string().min(1),
+  id: z.string().min(1).max(100),
 });
 
 // A cart of ticket types (multi-ticketing): each ticket type at most once, 1–10 units of it.
@@ -128,5 +128,28 @@ export const postIdParamSchema = z.object({
 });
 
 export const clubIdParamSchema = z.object({
-  clubId: z.string().min(1),
+  clubId: z.string().min(1).max(100),
+});
+
+export const clubTierParamSchema = z.object({
+  clubId: z.string().min(1).max(100),
+  tierId: z.string().min(1).max(100),
+});
+
+// ── Club membership tiers ───────────────────────────────────────────────────────
+
+export const subscribeTierSchema = z.object({
+  clubId: z.string().min(1).max(100),
+  tierId: z.string().min(1).max(100),
+  timing: z.enum(["IMMEDIATE", "NEXT_PERIOD"]) satisfies z.ZodType<SubscriptionTiming>,
+});
+
+export const clubSubscriptionSchema = z.object({
+  clubId: z.string().min(1).max(100),
+});
+
+export const priceChangeDecisionSchema = z.object({
+  clubId: z.string().min(1).max(100),
+  tierId: z.string().min(1).max(100),
+  decision: z.enum(["accept", "decline"]),
 });

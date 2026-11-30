@@ -1,14 +1,19 @@
 import { notFound } from "next/navigation";
 import { serviceApi } from "~/lib/api";
 import { TogedaApiError } from "~/lib/api/errors";
-import type { Club, MiniUser } from "~/lib/api/types";
+import type { Club, ClubTier, MiniUser } from "~/lib/api/types";
+import type { MembershipTier } from "~/lib/app-api/types";
+import { locationCityAndCountry } from "~/lib/club-membership/format";
 import ImageGallery from "../components/ImageGallery";
 import ParticipantScroller from "../components/ParticipantScroller";
-import JoinCTA, { StickyJoinBar } from "../components/JoinCTA";
 import HostRow from "../components/HostRow";
 import AppRedirect from "../components/AppRedirect";
 import LocationMap from "../components/LocationMap";
 import DateFormatter from "../components/DateFormatter";
+import type { PublicClub } from "../components/membership/parts";
+import { ClubActions, ClubStickyBar } from "./ClubActions";
+import { ClubMembershipProvider, type ClubTrigger } from "./ClubMembershipProvider";
+import { MembershipSection } from "./MembershipSection";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -27,6 +32,30 @@ function isMissingClub(err: unknown): boolean {
   if (!(err instanceof TogedaApiError)) return false;
   if (err.status === 404 || err.status === 400) return true;
   return [err.backendMessage, err.debugMessage].some((m) => m && /could not find club/i.test(m));
+}
+
+/** Public tiers in the club's order, without the subscriber count. */
+function publicTiers(tiers: ClubTier[]): MembershipTier[] {
+  return [...tiers]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(({ subscriberCount: _count, ...tier }) => tier);
+}
+
+/**
+ * `?tiers=1` (open the tiers), `?tiers=return` (back from a Stripe redirect, which adds
+ * `redirect_status`), `?priceChange=<tierId>`. A failed or cancelled redirect just reopens the tiers.
+ */
+function triggerFrom(
+  tiers: string | undefined,
+  priceChange: string | undefined,
+  redirectStatus: string | undefined,
+): ClubTrigger {
+  if (priceChange && priceChange.length <= 100) return { kind: "priceChange", tierId: priceChange };
+  if (tiers === "return") {
+    return redirectStatus === "succeeded" || redirectStatus === "processing" ? { kind: "return" } : { kind: "tiers" };
+  }
+  if (tiers === "1") return { kind: "tiers" };
+  return null;
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -132,9 +161,9 @@ function ClubDetailCard({ club }: { club: Club }) {
 export default async function ClubPage({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string }>;
+  searchParams: Promise<{ id?: string; tiers?: string; priceChange?: string; redirect_status?: string }>;
 }) {
-  const { id } = await searchParams;
+  const { id, tiers: tiersParam, priceChange, redirect_status: redirectStatus } = await searchParams;
   if (!id) notFound();
 
   const api = serviceApi();
@@ -146,16 +175,35 @@ export default async function ClubPage({
     throw err;
   }
 
-  const members = await api.clubs
-    .getClubMembers(id, { pageNumber: 0, pageSize: 20 })
-    .then((page) => page.data.map((entry) => entry.user))
-    .catch(() => club.previewMembers);
+  // The club usually carries its tiers; ask for them separately only when it doesn't.
+  const [members, tierList] = await Promise.all([
+    api.clubs
+      .getClubMembers(id, { pageNumber: 0, pageSize: 20 })
+      .then((page) => page.data.map((entry) => entry.user))
+      .catch(() => club.previewMembers),
+    club.hasTiers
+      ? club.tiers
+        ? Promise.resolve(club.tiers)
+        : api.clubs.getClubTiers(id).catch((): ClubTier[] => [])
+      : Promise.resolve<ClubTier[]>([]),
+  ]);
+
+  const publicClub: PublicClub = {
+    id: club.id,
+    title: club.title,
+    image: club.images[0] ?? null,
+    place: locationCityAndCountry(club.location),
+    askToJoin: club.askToJoin,
+    hasTiers: club.hasTiers ?? false,
+    membersCount: club.membersCount,
+  };
 
   const heroImage = club.images[0];
   const loc = club.location;
   const hasMap = loc.latitude !== 0 && loc.longitude !== 0;
 
   return (
+    <ClubMembershipProvider club={publicClub} tiers={publicTiers(tierList)} trigger={triggerFrom(tiersParam, priceChange, redirectStatus)}>
     <div className="relative min-h-dvh text-white">
       <AppRedirect type="club" id={id} />
       {/* Blurred background */}
@@ -197,9 +245,10 @@ export default async function ClubPage({
             {club.title}
           </h1>
 
-          <JoinCTA type="club" id={id} count={club.membersCount} askToJoin={club.askToJoin} />
+          <ClubActions />
 
           <ClubDetailCard club={club} />
+          <MembershipSection />
           <MemberAvatars members={members} count={club.membersCount} />
 
           {/* Interests */}
@@ -255,7 +304,8 @@ export default async function ClubPage({
       </div>
       </div>
 
-      <StickyJoinBar type="club" id={id} count={club.membersCount} askToJoin={club.askToJoin} />
+      <ClubStickyBar />
     </div>
+    </ClubMembershipProvider>
   );
 }

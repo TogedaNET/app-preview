@@ -10,6 +10,8 @@ const JWKS = createRemoteJWKSet(jwksUrl);
 export interface VerifiedUser {
   sub: string;
   email?: string;
+  /** The Cognito "username" claim: the id the backend keys users on (club.owner.id, MiniUser.id). */
+  username: string;
 }
 
 /**
@@ -34,7 +36,8 @@ export async function verifyToken(token: string): Promise<VerifiedUser | null> {
     const sub = payload.sub;
     if (!sub) return null;
     const email = (payload.email ?? payload.username) as string | undefined;
-    return { sub, email };
+    const username = typeof payload.username === "string" ? payload.username : sub;
+    return { sub, email, username };
   } catch {
     return null;
   }

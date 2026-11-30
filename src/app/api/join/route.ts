@@ -3,9 +3,13 @@ import { userApi } from "~/lib/api";
 import { isConflict } from "~/lib/api/errors";
 import { parseBody, routeError } from "~/lib/api-helpers";
 import type { SuccessResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { joinSchema } from "~/lib/schemas";
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimit(req, "join:post", 10);
+  if (limited) return limited;
+
   const auth = await userApi(req);
   if (auth.error) return auth.error;
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { serviceApi } from "~/lib/api";
 import { TogedaApiError } from "~/lib/api/errors";
-import type { EventTicket, MiniUser, Post } from "~/lib/api/types";
+import type { Club, EventTicket, MiniUser, Post } from "~/lib/api/types";
 import { formatPriceRange, isTicketed } from "~/lib/pricing";
 import ImageGallery from "../components/ImageGallery";
 import ParticipantScroller from "../components/ParticipantScroller";
@@ -11,6 +11,8 @@ import HostRow from "../components/HostRow";
 import AppRedirect from "../components/AppRedirect";
 import LocationMap from "../components/LocationMap";
 import EventDateFormatter from "../components/EventDateFormatter";
+import { TierCapsule } from "../components/membership/parts";
+import { Icon } from "../components/ui/Icon";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -165,6 +167,51 @@ function EventDetailCard({ event }: { event: Post }) {
   );
 }
 
+/**
+ * The event's club, first in its details (iOS AllEventTabsView): the club as a link, then the tiers
+ * a members-only event allows, as capsules.
+ */
+function ClubEventCard({ club, clubId, requiredTiers }: { club: Club | null; clubId: string; requiredTiers: Post["requiredTiers"] }) {
+  const tiers = [...(requiredTiers ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  if (!club && tiers.length === 0) return null;
+  const image = club?.images[0];
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm" aria-label="Club">
+      {club && (
+        <a
+          href={`/club?id=${encodeURIComponent(clubId)}`}
+          className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        >
+          {image ? (
+            <img src={image} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+          ) : (
+            <span className="h-10 w-10 shrink-0 rounded-full bg-white/10" aria-hidden />
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 text-sm font-semibold text-white">{club.title}</span>
+            <span className="block text-xs font-bold text-stone-400">Club Event</span>
+          </span>
+          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-stone-500" strokeWidth={2} />
+        </a>
+      )}
+      {tiers.length > 0 && (
+        <>
+          {club && <div className="my-4 h-px bg-white/10" />}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 flex items-center gap-1.5 text-xs font-bold text-stone-400">
+              <Icon name="check-badge" className="h-4 w-4" strokeWidth={2} />
+              Allowed Tiers:
+            </span>
+            {tiers.map((tier) => (
+              <TierCapsule key={tier.id} tier={tier} />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function EventPage({
@@ -184,7 +231,7 @@ export default async function EventPage({
     throw err;
   }
 
-  const [participants, tickets] = await Promise.all([
+  const [participants, tickets, club] = await Promise.all([
     api.posts
       .getPostParticipants(id, { pageNumber: 0, pageSize: 20 })
       .then((page) => page.data.map((entry) => entry.user))
@@ -193,6 +240,8 @@ export default async function EventPage({
     isTicketed(event)
       ? api.posts.getEventTickets(id).catch((): EventTicket[] => [])
       : Promise.resolve<EventTicket[]>([]),
+    // The event's club, for its card. Never fatal.
+    event.clubId ? api.clubs.getClubById(event.clubId).catch((): Club | null => null) : Promise.resolve(null),
   ]);
 
   const heroImage = event.images[0];
@@ -241,7 +290,9 @@ export default async function EventPage({
               {event.title}
             </h1>
 
-            <JoinCTA type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} toPayment={event.toPayment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+            <JoinCTA type="event" id={id} title={event.title} clubId={event.clubId ?? null} requiredTierIds={(event.requiredTiers ?? []).map((t) => t.id)} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} toPayment={event.toPayment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+
+            {event.clubId && <ClubEventCard club={club} clubId={event.clubId} requiredTiers={event.requiredTiers} />}
 
             {tickets.length > 0 && <TicketTypesList tickets={tickets} symbol={event.currency?.symbol ?? ""} />}
 
@@ -301,7 +352,7 @@ export default async function EventPage({
         </div>
       </div>
 
-      <StickyJoinBar type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} toPayment={event.toPayment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+      <StickyJoinBar type="event" id={id} title={event.title} clubId={event.clubId ?? null} requiredTierIds={(event.requiredTiers ?? []).map((t) => t.id)} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} toPayment={event.toPayment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
     </div>
   );
 }

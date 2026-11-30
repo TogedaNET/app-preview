@@ -15,6 +15,7 @@ export type Interest = Schemas["Interest"];
 export type Currency = Schemas["Currency"];
 export type PostFees = Schemas["PostFeeResponseDto"];
 export type StripePaymentSheet = Schemas["StripePaymentSheet"];
+export type SuccessResult = Schemas["SuccessDto"];
 export type ParticipantStatus = Post["currentUserStatus"];
 export type ParticipantRole = NonNullable<Post["currentUserRole"]>;
 export type ArrivalStatus = NonNullable<Post["currentUserArrivalStatus"]>;
@@ -23,6 +24,16 @@ export type Accessibility = Post["accessibility"];
 export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
 export type ClubPermissions = Club["permissions"];
 export type UserRole = MiniUser["userRole"];
+
+// Club membership tiers (member side).
+export type ClubTier = Schemas["ClubTierDto"];
+export type ClubTierBenefit = Schemas["ClubTierBenefitDto"];
+export type ClubSubscription = Schemas["ClubSubscriptionDto"];
+export type ClubSubscriptionStatus = ClubSubscription["status"];
+export type ClubTierFees = Schemas["ClubTierFeeResponseDto"];
+export type SubscriptionCheckout = Schemas["SubscriptionCheckoutDto"];
+export type TierPriceChange = Schemas["AlertBodyTierPriceChanged"];
+export type SubscriptionTiming = NonNullable<OperationQuery<"subscribeMemberToTier">["timing"]>;
 
 // Multi-ticketing (dev-only for now, see CLAUDE.md rule 5).
 export type EventTicket = Schemas["EventTicketDto"];

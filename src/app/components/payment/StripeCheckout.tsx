@@ -10,9 +10,11 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
+import { Spinner } from "../ui/Spinner";
 
 // Shared pieces of the web checkout: the bottom-sheet modal shell, the fee row, and the Stripe
-// Elements form. Used by the flat-price PaymentModal and the multi-ticket TicketCheckoutModal.
+// Elements form. Used by the flat-price PaymentModal, the multi-ticket TicketCheckoutModal and the
+// club tier checkout (subscriptions, and saving a new card with a SetupIntent).
 
 // ── Friendly error mapping ────────────────────────────────────────────────────
 // The backend surfaces raw Stripe errors when a host's connected account isn't ready
@@ -48,14 +50,8 @@ export function FeeRow({ label, amount, symbol, bold }: { label: string; amount:
   );
 }
 
-export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={`${className} animate-spin`} viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-    </svg>
-  );
-}
+// Moved to the shared UI primitives; re-exported so the existing imports keep working.
+export { Spinner };
 
 // ── Modal shell ───────────────────────────────────────────────────────────────
 
@@ -126,6 +122,8 @@ export function PaymentFinePrint() {
 // ── Checkout form (must be inside <Elements>) ─────────────────────────────────
 
 function CheckoutForm({
+  intent,
+  returnUrl,
   totalAmount,
   currencySymbol,
   payLabel,
@@ -134,6 +132,9 @@ function CheckoutForm({
   onCancel,
   onConfirmError,
 }: {
+  /** "setup" saves a card (a SetupIntent, nothing charged). */
+  intent: "payment" | "setup";
+  returnUrl?: string;
   totalAmount: number;
   currencySymbol: string;
   payLabel?: string;
@@ -155,11 +156,11 @@ function CheckoutForm({
 
   async function confirm() {
     if (!stripe || !elements) return;
-    const { error: confirmError } = await stripe.confirmPayment({
-      elements,
-      confirmParams: { return_url: window.location.href },
-      redirect: "if_required",
-    });
+    const confirmParams = { return_url: returnUrl ?? window.location.href };
+    const { error: confirmError } =
+      intent === "setup"
+        ? await stripe.confirmSetup({ elements, confirmParams, redirect: "if_required" })
+        : await stripe.confirmPayment({ elements, confirmParams, redirect: "if_required" });
     if (confirmError) fail(confirmError);
     else onSuccess();
   }
@@ -185,13 +186,16 @@ function CheckoutForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <ExpressCheckoutElement
-        onConfirm={handleExpressConfirm}
-        options={{
-          buttonType: { applePay: "buy", googlePay: "buy" },
-          buttonTheme: { applePay: "white-outline", googlePay: "white" },
-        }}
-      />
+      {/* Apple and Google Pay take payments; a card update is card entry only. */}
+      {intent === "payment" && (
+        <ExpressCheckoutElement
+          onConfirm={handleExpressConfirm}
+          options={{
+            buttonType: { applePay: "buy", googlePay: "buy" },
+            buttonTheme: { applePay: "white-outline", googlePay: "white" },
+          }}
+        />
+      )}
       <div className="min-h-[200px]">
         <PaymentElement options={{ layout: "tabs" }} />
       </div>
@@ -203,14 +207,14 @@ function CheckoutForm({
           type="button"
           onClick={onCancel}
           disabled={isProcessing}
-          className="flex-1 rounded-2xl border border-white/15 py-3.5 text-sm font-semibold text-stone-300 transition-colors hover:bg-white/5 disabled:opacity-50"
+          className="flex-1 rounded-2xl border border-white/15 py-3.5 text-sm font-semibold text-stone-300 transition-colors hover:bg-white/5 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           {cancelLabel}
         </button>
         <button
           type="submit"
           disabled={!stripe || !elements || isProcessing}
-          className="flex-1 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-900 transition-all hover:bg-stone-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex-1 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-900 transition-all hover:bg-stone-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           {isProcessing ? (
             <span className="flex items-center justify-center gap-2">
@@ -282,13 +286,15 @@ const ELEMENTS_APPEARANCE: Appearance = {
 };
 
 /**
- * Stripe Payment Element + Apple/Google Pay for one PaymentIntent. The intent is a direct charge
- * on the organizer's connected account, so `stripePromise` must come from
+ * Stripe Payment Element + Apple/Google Pay for one PaymentIntent, or card entry for a SetupIntent
+ * (a `seti_` secret: saving a new card, nothing charged). The intent lives on the organizer's
+ * connected account, so `stripePromise` must come from
  * `loadStripe(publishableKey, { stripeAccount: ownerStripeAccountId })`.
  */
 export function StripeCheckout({
   stripePromise,
   clientSecret,
+  returnUrl,
   totalAmount,
   currencySymbol,
   payLabel,
@@ -299,6 +305,8 @@ export function StripeCheckout({
 }: {
   stripePromise: ReturnType<typeof loadStripe>;
   clientSecret: string;
+  /** Where Stripe sends the buyer back after a redirect-based method. Defaults to this page. */
+  returnUrl?: string;
   totalAmount: number;
   currencySymbol: string;
   payLabel?: string;
@@ -318,6 +326,8 @@ export function StripeCheckout({
       }}
     >
       <CheckoutForm
+        intent={clientSecret.startsWith("seti_") ? "setup" : "payment"}
+        returnUrl={returnUrl}
         totalAmount={totalAmount}
         currencySymbol={currencySymbol}
         payLabel={payLabel}

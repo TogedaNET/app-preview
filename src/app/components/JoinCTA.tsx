@@ -9,8 +9,12 @@ import TicketCheckoutModal from "./TicketCheckoutModal";
 import { useAuth } from "./AuthContext";
 import type { Currency, EventStatus, ArrivalStatus } from "~/lib/api/types";
 import { appApi } from "~/lib/app-api";
-import type { ClubStatusResponse, EventStatusResponse } from "~/lib/app-api/types";
+import type { ClubMembershipResponse, ClubStatusResponse, EventStatusResponse } from "~/lib/app-api/types";
+import { isAccountBlocked } from "~/lib/club-membership/errors";
+import { gateClubFromMembership, membershipSteps } from "~/lib/club-membership/gate";
 import { formatPriceRange } from "~/lib/pricing";
+import { MembershipSheet } from "./membership/MembershipSheet";
+import type { PublicClub } from "./membership/parts";
 
 const APP_STORE_URL = "https://apps.apple.com/bg/app/togeda-friends-activities/id6737203832";
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.togeda.app";
@@ -166,9 +170,11 @@ function useJoin(
   askToJoin?: boolean,
   eventLat?: number,
   eventLon?: number,
+  /** A members-only event: its club and the tiers it allows (iOS ClubGate). */
+  gate?: { clubId: string; requiredTierIds: string[] } | null,
 ) {
   const router = useRouter();
-  const { isAuthenticated, token } = useAuth();
+  const { isAuthenticated, token, logout } = useAuth();
   const [showModal, setShowModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -185,6 +191,8 @@ function useJoin(
   const locationFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [statusKey, setStatusKey] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The club steps of a members-only event, with the membership loaded when Join was pressed. */
+  const [gateSheet, setGateSheet] = useState<{ initial: ClubMembershipResponse | null } | null>(null);
 
   // Fetch the logged-in user's participation status and role
   useEffect(() => {
@@ -225,6 +233,46 @@ function useJoin(
       return;
     }
 
+    // A members-only event walks through its club first (approval, then an allowed tier).
+    if (type === "event" && gate && gate.requiredTierIds.length > 0) {
+      setJoining(true);
+      let initial: ClubMembershipResponse | null = null;
+      try {
+        const res = await appApi.getClubMembership(token, gate.clubId);
+        if (res.ok) initial = res.data;
+        else if (res.status === 401) {
+          setShowAuthModal(true);
+          return;
+        } else if (isAccountBlocked(res)) {
+          logout();
+          return;
+        }
+      } catch {
+        // the sheet explains it
+      } finally {
+        setJoining(false);
+      }
+      const ready =
+        initial !== null &&
+        !initial.club.bannedForCurrentUser &&
+        membershipSteps(gate.requiredTierIds, gateClubFromMembership(initial)).length === 0;
+      if (!ready) {
+        setGateSheet({ initial });
+        return;
+      }
+    }
+    await proceedJoin();
+  }
+
+  /** The membership counts now: carry on with the event's own join (a free one joins right away). */
+  function handleGateReady() {
+    setGateSheet(null);
+    router.refresh();
+    void proceedJoin();
+  }
+
+  async function proceedJoin() {
+    if (!token) return;
     const isPaid = type === "event" && payment && payment > 0;
     if (isPaid) {
       setShowPaymentModal(true);
@@ -407,7 +455,57 @@ function useJoin(
     handlePaymentSuccess,
     handleConfirmLocation,
     handleOpenInApp,
+    gateSheet,
+    setGateSheet,
+    handleGateReady,
   };
+}
+
+/** The event gate's sheet: the club's membership steps for a members-only event. */
+function EventGateSheet({
+  eventId,
+  gate,
+  eventTitle,
+  initial,
+  onReady,
+  onClose,
+}: {
+  eventId: string;
+  gate: { clubId: string; requiredTierIds: string[] };
+  eventTitle: string;
+  initial: ClubMembershipResponse | null;
+  onReady: () => void;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const publicClub: PublicClub = {
+    id: gate.clubId,
+    title: initial?.club.title ?? "",
+    image: initial?.club.image ?? null,
+    place: initial?.club.place ?? "",
+    askToJoin: initial?.club.askToJoin ?? false,
+    hasTiers: initial?.club.hasTiers ?? true,
+    membersCount: initial?.club.membersCount ?? 0,
+  };
+  return (
+    <MembershipSheet
+      clubId={gate.clubId}
+      publicClub={publicClub}
+      publicTiers={[]}
+      knownStatus={null}
+      context={{
+        kind: "event",
+        eventTitle,
+        requiredTierIds: gate.requiredTierIds,
+        initial,
+        onReady,
+        // After a Stripe redirect the visitor lands on the event again and presses Join once more.
+        returnUrl: `/event?id=${encodeURIComponent(eventId)}`,
+      }}
+      onClose={onClose}
+      onChanged={() => router.refresh()}
+    />
+  );
 }
 
 // ── Contact Organizer modal ────────────────────────────────────────────────
@@ -538,6 +636,11 @@ interface Props {
   ownerEmail?: string;
   ownerName?: string;
   ownerPaysStripeFee?: boolean;
+  /** The event's title (members-only events show it while the club can't be checked). */
+  title?: string;
+  /** Members-only events: the event's club and the tier ids it requires. */
+  clubId?: string | null;
+  requiredTierIds?: string[];
 }
 
 function joinResultMessage(result: JoinResult, type: "event" | "club"): string {
@@ -548,11 +651,12 @@ function joinResultMessage(result: JoinResult, type: "event" | "club"): string {
   return "Something went wrong. Please try again.";
 }
 
-export default function JoinCTA({ type, id, count, maximumPeople, payment, toPayment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee }: Props) {
+export default function JoinCTA({ type, id, count, maximumPeople, payment, toPayment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee, title, clubId, requiredTierIds }: Props) {
   const { token } = useAuth();
   const [platform, setPlatform] = useState<Platform>("unknown");
   const [showContactModal, setShowContactModal] = useState(false);
   useEffect(() => setPlatform(detectPlatform()), []);
+  const gate = type === "event" && clubId && requiredTierIds && requiredTierIds.length > 0 ? { clubId, requiredTierIds } : null;
 
   const isPaidEvent = type === "event" && !!payment && payment > 0;
   const isTicketed = type === "event" && toPayment != null;
@@ -588,7 +692,10 @@ export default function JoinCTA({ type, id, count, maximumPeople, payment, toPay
     handlePaymentSuccess,
     handleConfirmLocation,
     handleOpenInApp,
-  } = useJoin(type, id, platform, payment, _askToJoin, eventLat, eventLon);
+    gateSheet,
+    setGateSheet,
+    handleGateReady,
+  } = useJoin(type, id, platform, payment, _askToJoin, eventLat, eventLon, gate);
 
   const canLeave = type === "club"
     ? isParticipant && !isHost
@@ -805,17 +912,28 @@ export default function JoinCTA({ type, id, count, maximumPeople, payment, toPay
           onClose={() => setShowPaymentModal(false)}
         />
       )}
+      {gateSheet && gate && (
+        <EventGateSheet
+          eventId={id}
+          gate={gate}
+          eventTitle={title ?? ""}
+          initial={gateSheet.initial}
+          onReady={handleGateReady}
+          onClose={() => setGateSheet(null)}
+        />
+      )}
     </>
   );
 }
 
 // ── StickyJoinBar (fixed bottom, mobile only) ────────────────────────────
 
-export function StickyJoinBar({ type, id, count, maximumPeople, payment, toPayment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee }: Props) {
+export function StickyJoinBar({ type, id, count, maximumPeople, payment, toPayment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee, title, clubId, requiredTierIds }: Props) {
   const { token } = useAuth();
   const [platform, setPlatform] = useState<Platform>("unknown");
   const [showContactModal, setShowContactModal] = useState(false);
   useEffect(() => setPlatform(detectPlatform()), []);
+  const gate = type === "event" && clubId && requiredTierIds && requiredTierIds.length > 0 ? { clubId, requiredTierIds } : null;
 
   const isPaidEvent = type === "event" && !!payment && payment > 0;
   const isTicketed = type === "event" && toPayment != null;
@@ -850,7 +968,10 @@ export function StickyJoinBar({ type, id, count, maximumPeople, payment, toPayme
     handlePaymentSuccess,
     handleConfirmLocation,
     handleOpenInApp,
-  } = useJoin(type, id, platform, payment, _askToJoin, eventLat, eventLon);
+    gateSheet,
+    setGateSheet,
+    handleGateReady,
+  } = useJoin(type, id, platform, payment, _askToJoin, eventLat, eventLon, gate);
 
   const canLeave = type === "club"
     ? isParticipant && !isHost
@@ -1081,6 +1202,16 @@ export function StickyJoinBar({ type, id, count, maximumPeople, payment, toPayme
           askToJoin={_askToJoin}
           onSuccess={handlePaymentSuccess}
           onClose={() => setShowPaymentModal(false)}
+        />
+      )}
+      {gateSheet && gate && (
+        <EventGateSheet
+          eventId={id}
+          gate={gate}
+          eventTitle={title ?? ""}
+          initial={gateSheet.initial}
+          onReady={handleGateReady}
+          onClose={() => setGateSheet(null)}
         />
       )}
     </>
