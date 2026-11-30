@@ -1,7 +1,7 @@
 import "server-only";
 import type { ApiClient } from "../client";
 import { unwrap } from "../errors";
-import type { OperationQuery } from "../types";
+import type { OperationQuery, Schemas } from "../types";
 
 /** Spec tag post-controller. Each function is named after its operationId. */
 export const postsService = (client: ApiClient) => ({
@@ -54,5 +54,29 @@ export const postsService = (client: ApiClient) => ({
     unwrap(
       "getPostFees",
       client.GET("/posts/{postId}/fees", { params: { path: { postId } } }),
+    ),
+
+  getEventTickets: (postId: string) =>
+    unwrap(
+      "getEventTickets",
+      client.GET("/posts/{postId}/tickets", { params: { path: { postId } } }),
+    ),
+
+  getEventTicketCartFees: (postId: string, body: Schemas["TicketCartDto"]) =>
+    unwrap(
+      "getEventTicketCartFees",
+      client.POST("/posts/{postId}/tickets/cart/fees", {
+        params: { path: { postId } },
+        body,
+      }),
+    ),
+
+  joinWithTicketCart: (postId: string, body: Schemas["TicketCartDto"]) =>
+    unwrap(
+      "joinWithTicketCart",
+      client.POST("/posts/{postId}/tickets/cart/join", {
+        params: { path: { postId } },
+        body,
+      }),
     ),
 });

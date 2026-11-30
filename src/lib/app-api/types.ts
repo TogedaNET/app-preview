@@ -4,12 +4,15 @@
 import type { z } from "zod";
 import type {
   ArrivalStatus,
+  CheckoutHoldRelease,
   ClubMemberRole,
+  EventTicket,
   ParticipantRole,
   ParticipantStatus,
   Post,
   PostFees,
   StripePaymentSheet,
+  TicketFeeResponse,
   UserInfo,
 } from "~/lib/api/types";
 import type {
@@ -22,6 +25,7 @@ import type {
   refreshSchema,
   registerSchema,
   resendSchema,
+  ticketCartRequestSchema,
   verifySchema,
 } from "~/lib/schemas";
 
@@ -47,6 +51,7 @@ export type RegisterRequest = z.input<typeof registerSchema>;
 export type VerifyRequest = z.input<typeof verifySchema>;
 export type ResendRequest = z.input<typeof resendSchema>;
 export type RefreshRequest = z.input<typeof refreshSchema>;
+export type TicketCartRequest = z.input<typeof ticketCartRequestSchema>;
 
 // ── Responses built from backend data ───────────────────────────────────────────
 
@@ -69,6 +74,9 @@ export type EventDetailsResponse = Pick<
 >;
 export type PostFeesResponse = PostFees;
 export type PaymentSheetResponse = StripePaymentSheet;
+export type EventTicketsResponse = EventTicket[];
+export type TicketCartFeesResponse = TicketFeeResponse;
+export type ReleaseHoldResponse = CheckoutHoldRelease;
 export type MeResponse = UserInfo;
 /** /api/auth/me answers 404 with this when the person has no profile yet. */
 export type MeNotFoundResponse = ErrorResponse & { needsProfile: true };

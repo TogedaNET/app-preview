@@ -8,6 +8,7 @@ import type {
   ErrorResponse,
   EventDetailsResponse,
   EventStatusResponse,
+  EventTicketsResponse,
   JoinRequest,
   LeaveRequest,
   LoginRequest,
@@ -19,8 +20,11 @@ import type {
   ProfileRequest,
   RefreshRequest,
   RegisterRequest,
+  ReleaseHoldResponse,
   ResendRequest,
   SuccessResponse,
+  TicketCartFeesResponse,
+  TicketCartRequest,
   TokenResponse,
   UploadResponse,
   VerifyRequest,
@@ -92,6 +96,38 @@ export const appApi = {
     call<PaymentSheetResponse>(
       `/api/payment-sheet/event?postId=${q(postId)}`,
       get(token),
+    ),
+
+  // ── Ticket checkout (multi-ticketing) ─────────────────────────────────────────
+  getEventTickets: (token: string, postId: string) =>
+    call<EventTicketsResponse>(
+      `/api/event-tickets?postId=${q(postId)}`,
+      get(token),
+    ),
+
+  /** The backend's quote for a cart. A bad promo code answers 400 with the reason. */
+  getTicketCartFees: (token: string, body: TicketCartRequest, signal?: AbortSignal) =>
+    call<TicketCartFeesResponse>("/api/ticket-cart/fees", {
+      ...postJson(body, token),
+      signal,
+    }),
+
+  /** For a cart that costs nothing (order.free). */
+  joinWithTicketCart: (token: string, body: TicketCartRequest) =>
+    call<SuccessResponse>("/api/ticket-cart/join", postJson(body, token)),
+
+  /** Holds the seats for the checkout window and returns the PaymentIntent. */
+  getTicketCartPaymentSheet: (token: string, body: TicketCartRequest) =>
+    call<PaymentSheetResponse>(
+      "/api/payment-sheet/event/cart",
+      postJson(body, token),
+    ),
+
+  /** keepalive, so the release still goes out when the tab is closing. */
+  releaseCheckoutHold: (token: string, postId: string, paymentIntentId?: string | null) =>
+    call<ReleaseHoldResponse>(
+      `/api/payment-sheet/hold?postId=${q(postId)}${paymentIntentId ? `&paymentIntentId=${q(paymentIntentId)}` : ""}`,
+      { method: "DELETE", headers: bearer(token), keepalive: true },
     ),
 
   /** 409 (already joined or requested) counts as success. */

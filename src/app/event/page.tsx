@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { serviceApi } from "~/lib/api";
 import { TogedaApiError } from "~/lib/api/errors";
-import type { MiniUser, Post } from "~/lib/api/types";
+import type { EventTicket, MiniUser, Post } from "~/lib/api/types";
+import { formatPriceRange, isTicketed } from "~/lib/pricing";
 import ImageGallery from "../components/ImageGallery";
 import ParticipantScroller from "../components/ParticipantScroller";
 import JoinCTA, { StickyJoinBar } from "../components/JoinCTA";
+import TicketTypesList from "../components/TicketTypesList";
 import HostRow from "../components/HostRow";
 import AppRedirect from "../components/AppRedirect";
 import LocationMap from "../components/LocationMap";
@@ -62,7 +64,6 @@ function ParticipantAvatars({ participants, count, max }: { participants: MiniUs
 function EventDetailCard({ event }: { event: Post }) {
   const ownerName = `${event.owner.firstName} ${event.owner.lastName}`;
   const ownerPhoto = event.owner.profilePhotos[0];
-  const isFree = !event.payment || event.payment === 0;
   const loc = event.location;
 
   return (
@@ -156,7 +157,7 @@ function EventDetailCard({ event }: { event: Post }) {
             </svg>
           </span>
           <span className="inline-flex items-center rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-            {isFree ? "Free" : `${event.currency?.symbol ?? ""}${event.payment}`}
+            {formatPriceRange(event.payment, event.toPayment, event.currency?.symbol ?? "")}
           </span>
         </li>
       </ul>
@@ -183,10 +184,16 @@ export default async function EventPage({
     throw err;
   }
 
-  const participants = await api.posts
-    .getPostParticipants(id, { pageNumber: 0, pageSize: 20 })
-    .then((page) => page.data.map((entry) => entry.user))
-    .catch((): MiniUser[] => []);
+  const [participants, tickets] = await Promise.all([
+    api.posts
+      .getPostParticipants(id, { pageNumber: 0, pageSize: 20 })
+      .then((page) => page.data.map((entry) => entry.user))
+      .catch((): MiniUser[] => []),
+    // Ticket types for the read-only list. Never fatal: the checkout fetches them again anyway.
+    isTicketed(event)
+      ? api.posts.getEventTickets(id).catch((): EventTicket[] => [])
+      : Promise.resolve<EventTicket[]>([]),
+  ]);
 
   const heroImage = event.images[0];
   const loc = event.location;
@@ -234,7 +241,9 @@ export default async function EventPage({
               {event.title}
             </h1>
 
-            <JoinCTA type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+            <JoinCTA type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} toPayment={event.toPayment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+
+            {tickets.length > 0 && <TicketTypesList tickets={tickets} symbol={event.currency?.symbol ?? ""} />}
 
             <EventDetailCard event={event} />
             <ParticipantAvatars participants={participants} count={event.participantsCount} max={event.maximumPeople ?? 0} />
@@ -292,7 +301,7 @@ export default async function EventPage({
         </div>
       </div>
 
-      <StickyJoinBar type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
+      <StickyJoinBar type="event" id={id} count={event.participantsCount} maximumPeople={event.maximumPeople} payment={event.payment} toPayment={event.toPayment} currency={event.currency} status={event.status} askToJoin={event.askToJoin} allowJoinAfterStart={event.allowJoinAfterStart} needsLocationalConfirmation={event.needsLocationalConfirmation} eventLat={event.location.latitude} eventLon={event.location.longitude} ownerName={`${event.owner.firstName} ${event.owner.lastName}`} ownerPaysStripeFee={event.ownerPaysStripeFee} />
     </div>
   );
 }

@@ -24,6 +24,15 @@ export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
 export type ClubPermissions = Club["permissions"];
 export type UserRole = MiniUser["userRole"];
 
+// Multi-ticketing (dev-only for now, see CLAUDE.md rule 5).
+export type EventTicket = Schemas["EventTicketDto"];
+export type TicketCart = Schemas["TicketCartDto"];
+export type TicketCartItem = Schemas["TicketCartItemDto"];
+export type TicketFeeResponse = Schemas["TicketFeeResponseDto"];
+export type TicketOrder = Schemas["TicketOrder"];
+export type TicketOrderLine = Schemas["TicketOrderLine"];
+export type CheckoutHoldRelease = Schemas["CheckoutHoldReleaseDto"];
+
 /** An operation's query parameters, for service function signatures. */
 export type OperationQuery<Op extends keyof Operations> = NonNullable<
   Operations[Op]["parameters"]["query"]
