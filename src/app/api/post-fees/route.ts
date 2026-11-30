@@ -2,9 +2,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { parseParams, routeError } from "~/lib/api-helpers";
 import type { PostFeesResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { postIdParamSchema } from "~/lib/schemas";
 
 export async function GET(req: NextRequest) {
+  const limited = rateLimit(req, "post-fees:read", 30);
+  if (limited) return limited;
+
   const auth = await userApi(req);
   if (auth.error) return auth.error;
 

@@ -8,8 +8,9 @@ import type {
   ClubSubscriptionRequest,
   ClubTierFeesResponse,
   ConfirmArrivalRequest,
+  ConfirmArrivalResponse,
   ErrorResponse,
-  EventDetailsResponse,
+  EventHostRequest,
   EventStatusResponse,
   EventTicketsResponse,
   JoinRequest,
@@ -91,12 +92,6 @@ export const appApi = {
       get(token),
     ),
 
-  getEventDetails: (token: string, postId: string) =>
-    call<EventDetailsResponse>(
-      `/api/event-details?postId=${q(postId)}`,
-      get(token),
-    ),
-
   getPostFees: (token: string, postId: string) =>
     call<PostFeesResponse>(`/api/post-fees?postId=${q(postId)}`, get(token)),
 
@@ -148,8 +143,16 @@ export const appApi = {
   cancelJoin: (token: string, body: CancelJoinRequest) =>
     call<SuccessResponse>("/api/cancel-join", postJson(body, token)),
 
+  /** The route checks the 50 m from the browser's position itself and may answer `tooFar`. */
   confirmArrival: (token: string, body: ConfirmArrivalRequest) =>
-    call<SuccessResponse>("/api/confirm-arrival", postJson(body, token)),
+    call<ConfirmArrivalResponse>("/api/confirm-arrival", postJson(body, token)),
+
+  /** The host starting (START) or ending (END) their event. */
+  startOrEndEvent: (token: string, body: EventHostRequest) =>
+    call<SuccessResponse>("/api/event-host", postJson(body, token)),
+
+  deleteEvent: (token: string, postId: string) =>
+    call<SuccessResponse>(`/api/event-host?postId=${q(postId)}`, { method: "DELETE", headers: bearer(token) }),
 
   // ── Club membership tiers ─────────────────────────────────────────────────────
   /** The club, its tiers, the viewer's subscription and any pending price change. */

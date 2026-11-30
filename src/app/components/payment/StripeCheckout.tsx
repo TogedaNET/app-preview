@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import type { Appearance, loadStripe, StripeError, StripeExpressCheckoutElementConfirmEvent } from "@stripe/stripe-js";
 import {
   Elements,
@@ -11,113 +10,20 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import { Spinner } from "../ui/Spinner";
+import { friendlyPaymentError } from "~/lib/event-join/failure";
+import { paymentIntentIdFromSecret } from "~/lib/event-join/hold";
 
-// Shared pieces of the web checkout: the bottom-sheet modal shell, the fee row, and the Stripe
-// Elements form. Used by the flat-price PaymentModal, the multi-ticket TicketCheckoutModal and the
-// club tier checkout (subscriptions, and saving a new card with a SetupIntent).
+// The Stripe Elements form of the web checkout. Used by the event join sheet (a flat price or a ticket
+// cart) and the club tier checkout (subscriptions, and saving a new card with a SetupIntent).
 
-// ── Friendly error mapping ────────────────────────────────────────────────────
-// The backend surfaces raw Stripe errors when a host's connected account isn't ready
-// to take payments (no payment methods activated for the currency, onboarding
-// incomplete, or no Stripe account at all). Those messages are meaningless to a buyer,
-// so translate the known ones into a clear "contact the organizer" nudge.
-export function friendlyPaymentError(raw: string | null): string | null {
-  if (!raw) return raw;
-  const r = raw.toLowerCase();
-  if (r.includes("payment method") || r.includes("payment_method")) {
-    return "This event can't take card payments right now — the organizer's payment setup isn't finished. Please reach out to the organizer before trying again.";
-  }
-  if (r.includes("stripe account") || r.includes("connected account")) {
-    return "This event isn't set up to accept payments yet. Please contact the organizer.";
-  }
-  return raw;
-}
+// Moved to the pure event-join helpers; re-exported so the existing imports keep working.
+export { friendlyPaymentError };
 
-/** The PaymentIntent id inside a client secret (`pi_…_secret_…`). */
-export function paymentIntentIdFromSecret(clientSecret: string): string | null {
-  const id = clientSecret.split("_secret_")[0];
-  return id?.startsWith("pi_") ? id : null;
-}
-
-// ── Small UI bits ─────────────────────────────────────────────────────────────
-
-export function FeeRow({ label, amount, symbol, bold }: { label: string; amount: number; symbol: string; bold?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between ${bold ? "font-semibold text-white" : "text-stone-300"}`}>
-      <span className="text-sm">{label}</span>
-      <span className="text-sm">{symbol}{amount.toFixed(2)}</span>
-    </div>
-  );
-}
+// Moved to the pure event-join helpers; re-exported so the existing imports keep working.
+export { paymentIntentIdFromSecret };
 
 // Moved to the shared UI primitives; re-exported so the existing imports keep working.
 export { Spinner };
-
-// ── Modal shell ───────────────────────────────────────────────────────────────
-
-/** Bottom sheet on mobile, centred dialog on desktop, rendered into document.body. */
-export function ModalSheet({
-  title,
-  subtitle,
-  onClose,
-  children,
-  footer,
-}: {
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-  children: React.ReactNode;
-  /** Pinned below the scrolling body (e.g. the primary action). */
-  footer?: React.ReactNode;
-}) {
-  return createPortal(
-    <div className="fixed inset-0 z-9999 flex items-end justify-center sm:items-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="relative z-10 flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-3xl border border-white/10 bg-stone-900 shadow-2xl sm:max-h-[90vh] sm:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="shrink-0 px-6 pt-6 pb-0">
-          <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-          </button>
-          <div className="mb-6 pr-10">
-            <h2 className="text-xl font-bold text-white">{title}</h2>
-            {subtitle && <p className="mt-1 text-sm text-stone-400">{subtitle}</p>}
-          </div>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
-        {footer && <div className="shrink-0 border-t border-white/10 px-6 pt-4 pb-8 sm:pb-6">{footer}</div>}
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-export function PaymentFinePrint() {
-  return (
-    <>
-      {/* Refunds are host-initiated (backend allows only the organizer to refund) */}
-      <p className="mt-4 text-center text-xs text-stone-500">
-        Refunds are handled by the event organizer. Contact them via the Togeda app if you need one.
-      </p>
-      <p className="mt-2 text-center text-xs text-stone-500">
-        Secured by <span className="font-semibold text-stone-400">Stripe</span>
-      </p>
-    </>
-  );
-}
 
 // ── Checkout form (must be inside <Elements>) ─────────────────────────────────
 
@@ -131,6 +37,7 @@ function CheckoutForm({
   onSuccess,
   onCancel,
   onConfirmError,
+  onProcessingChange,
 }: {
   /** "setup" saves a card (a SetupIntent, nothing charged). */
   intent: "payment" | "setup";
@@ -143,26 +50,37 @@ function CheckoutForm({
   onCancel: () => void;
   /** Return true when the caller handled the error itself (the form then shows nothing). */
   onConfirmError?: (error: StripeError) => boolean;
+  onProcessingChange?: (processing: boolean) => void;
 }) {
   const stripe = useStripe();
   const elements = useElements();
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [isProcessing, setProcessingState] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function setIsProcessing(processing: boolean) {
+    setProcessingState(processing);
+    onProcessingChange?.(processing);
+  }
 
   function fail(confirmError: StripeError) {
     if (onConfirmError?.(confirmError)) return;
     setError(confirmError.message ?? "Payment failed. Please try again.");
   }
 
-  async function confirm() {
-    if (!stripe || !elements) return;
+  /** True once paid: the form then stays locked while the caller finishes. */
+  async function confirm(): Promise<boolean> {
+    if (!stripe || !elements) return false;
     const confirmParams = { return_url: returnUrl ?? window.location.href };
     const { error: confirmError } =
       intent === "setup"
         ? await stripe.confirmSetup({ elements, confirmParams, redirect: "if_required" })
         : await stripe.confirmPayment({ elements, confirmParams, redirect: "if_required" });
-    if (confirmError) fail(confirmError);
-    else onSuccess();
+    if (confirmError) {
+      fail(confirmError);
+      return false;
+    }
+    onSuccess();
+    return true;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -170,18 +88,20 @@ function CheckoutForm({
     if (!stripe || !elements) return;
     setIsProcessing(true);
     setError(null);
-    await confirm();
-    setIsProcessing(false);
+    if (!(await confirm())) setIsProcessing(false);
   }
 
   async function handleExpressConfirm(_event: StripeExpressCheckoutElementConfirmEvent) {
     if (!stripe || !elements) return;
+    setIsProcessing(true);
+    setError(null);
     const { error: submitError } = await elements.submit();
     if (submitError) {
       fail(submitError);
-      return;
+      setIsProcessing(false);
+    } else if (!(await confirm())) {
+      setIsProcessing(false);
     }
-    await confirm();
   }
 
   return (
@@ -302,6 +222,7 @@ export function StripeCheckout({
   onSuccess,
   onCancel,
   onConfirmError,
+  onProcessingChange,
 }: {
   stripePromise: ReturnType<typeof loadStripe>;
   clientSecret: string;
@@ -314,6 +235,8 @@ export function StripeCheckout({
   onSuccess: () => void;
   onCancel: () => void;
   onConfirmError?: (error: StripeError) => boolean;
+  /** True from the moment the buyer pays (card or wallet) until Stripe answers. */
+  onProcessingChange?: (processing: boolean) => void;
 }) {
   return (
     <Elements
@@ -335,6 +258,7 @@ export function StripeCheckout({
         onSuccess={onSuccess}
         onCancel={onCancel}
         onConfirmError={onConfirmError}
+        onProcessingChange={onProcessingChange}
       />
     </Elements>
   );

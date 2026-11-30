@@ -71,6 +71,20 @@ export const postsService = (client: ApiClient) => ({
       }),
     ),
 
+  startOrEndPost: (postId: string, query: OperationQuery<"startOrEndPost">) =>
+    unwrap(
+      "startOrEndPost",
+      client.POST("/posts/startOrEndPost/{postId}", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  deletePost: (postId: string) =>
+    unwrap(
+      "deletePost",
+      client.DELETE("/posts/{postId}", { params: { path: { postId } } }),
+    ),
+
   joinWithTicketCart: (postId: string, body: Schemas["TicketCartDto"]) =>
     unwrap(
       "joinWithTicketCart",

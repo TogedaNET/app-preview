@@ -2,11 +2,15 @@ import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { parseParams, routeError } from "~/lib/api-helpers";
 import type { ReleaseHoldResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { releaseHoldParamSchema } from "~/lib/schemas";
 
 // Give back the seats of a ticket checkout the buyer walked away from (sheet closed without paying).
 // Idempotent; a payment already submitted is never cancelled (backend answers KEPT).
 export async function DELETE(req: NextRequest) {
+  const limited = rateLimit(req, "payment-sheet:release", 20);
+  if (limited) return limited;
+
   const auth = await userApi(req);
   if (auth.error) return auth.error;
 

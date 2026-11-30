@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Schemas, SubscriptionTiming } from "~/lib/api/types";
+import type { OperationQuery, Schemas, SubscriptionTiming } from "~/lib/api/types";
 
 // ── Auth ────────────────────────────────────────────────────────────────────────
 
@@ -79,11 +79,13 @@ export const ticketCartSchema = z.object({
   items: z
     .array(
       z.object({
-        ticketId: z.string().min(1),
+        ticketId: z.string().min(1).max(100),
         quantity: z.number().int().min(1).max(10),
       }),
     )
     .min(1, "Pick at least one ticket")
+    // iOS EventTicketLimits.maxTickets: an event has at most 30 ticket types.
+    .max(30)
     .refine(
       (items) => new Set(items.map((i) => i.ticketId)).size === items.length,
       "Each ticket type can appear only once",
@@ -99,11 +101,11 @@ export const ticketCartSchema = z.object({
 
 /** What the ticket-cart routes take: the cart plus the event it's for. */
 export const ticketCartRequestSchema = ticketCartSchema.extend({
-  postId: z.string().min(1),
+  postId: z.string().min(1).max(100),
 });
 
 export const releaseHoldParamSchema = z.object({
-  postId: z.string().min(1),
+  postId: z.string().min(1).max(100),
   paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9]+$/).optional(),
 });
 
@@ -117,14 +119,23 @@ export const cancelJoinSchema = z.object({
   id: z.string().min(1),
 });
 
+// The browser's position: the route measures the distance to the event itself.
 export const confirmArrivalSchema = z.object({
-  postId: z.string().min(1),
+  postId: z.string().min(1).max(100),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+
+/** The host starting or ending their event (startOrEndPost). */
+export const eventHostSchema = z.object({
+  postId: z.string().min(1).max(100),
+  action: z.enum(["START", "END"]) satisfies z.ZodType<OperationQuery<"startOrEndPost">["action"]>,
 });
 
 // ── Query params ────────────────────────────────────────────────────────────────
 
 export const postIdParamSchema = z.object({
-  postId: z.string().min(1),
+  postId: z.string().min(1).max(100),
 });
 
 export const clubIdParamSchema = z.object({

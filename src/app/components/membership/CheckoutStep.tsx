@@ -1,7 +1,6 @@
 "use client";
 
 import type { loadStripe } from "@stripe/stripe-js";
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { StripePaymentSheet, SubscriptionTiming } from "~/lib/api/types";
 import { appApi } from "~/lib/app-api";
@@ -20,17 +19,11 @@ import { euro, tierAccent } from "~/lib/club-membership/format";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
+import { LazyStripeCheckout, stripeFor } from "../payment/lazy";
 import { NoticeBlock, SheetFooter, TierRow } from "./parts";
 
 // Stripe loads only when someone actually pays.
-const StripeCheckout = dynamic(() => import("../payment/StripeCheckout").then((m) => m.StripeCheckout), {
-  ssr: false,
-  loading: () => (
-    <div className="flex justify-center py-10">
-      <Spinner className="h-6 w-6" label="Loading payment form" />
-    </div>
-  ),
-});
+const StripeCheckout = LazyStripeCheckout;
 
 const GENERIC_FAILURE = "Couldn't complete your request. Please try again.";
 
@@ -40,12 +33,8 @@ type StripeStep = {
   promise: ReturnType<typeof loadStripe>;
 };
 
-/** Stripe.js on the organizer's connected account, loaded only when needed. */
-export function stripeFor(sheet: StripePaymentSheet): ReturnType<typeof loadStripe> {
-  return import("@stripe/stripe-js").then(({ loadStripe }) =>
-    loadStripe(sheet.publishableKey, { stripeAccount: sheet.ownerStripeAccountId }),
-  );
-}
+// Moved next to the shared lazy form; re-exported so the existing imports keep working.
+export { stripeFor };
 
 /**
  * The tier checkout (iOS TierCheckoutView): the tier, what happens, the server's prices, then
@@ -242,7 +231,7 @@ export function CheckoutStep({
       {finishing && (
         <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-stone-900/60 backdrop-blur-[2px]">
           <div role="status" className="flex flex-col items-center gap-2.5 rounded-2xl border border-white/10 bg-stone-800/90 px-6 py-5">
-            <Spinner className="h-5 w-5" />
+            <Spinner className="h-5 w-5 text-white" />
             <span className="text-sm font-semibold text-white">Activating your membership…</span>
           </div>
         </div>

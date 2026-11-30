@@ -2,11 +2,16 @@ import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { parseBody, routeError } from "~/lib/api-helpers";
 import type { PaymentSheetResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { ticketCartRequestSchema } from "~/lib/schemas";
 
 // Stripe payment sheet for a ticket cart. Holds the seats for the checkout window (5 min by
 // default); asking again releases the buyer's previous hold first.
 export async function POST(req: NextRequest) {
+  // Each call holds seats, so keep it tight.
+  const limited = rateLimit(req, "payment-sheet:cart", 10);
+  if (limited) return limited;
+
   const auth = await userApi(req);
   if (auth.error) return auth.error;
 
@@ -18,6 +23,6 @@ export async function POST(req: NextRequest) {
     const sheet = await auth.api.stripe.getTicketCartPaymentSheet(postId, cart);
     return NextResponse.json<PaymentSheetResponse>(sheet);
   } catch (err) {
-    return routeError(err, "Failed to initialize payment");
+    return routeError(err, "Couldn't start the payment. Please try again.");
   }
 }

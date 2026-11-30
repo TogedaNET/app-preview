@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     // Already joined or requested: the browser treats this as success.
     if (isConflict(err)) return NextResponse.json<SuccessResponse>({ success: true }, { status: 409 });
-    return routeError(err, "Failed to join");
+    // iOS's own words when the backend gives no reason.
+    return routeError(err, type === "event" ? "Couldn't join the event. Please try again." : "Couldn't join the club. Please try again.");
   }
 }

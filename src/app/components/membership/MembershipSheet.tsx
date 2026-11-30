@@ -1,7 +1,6 @@
 "use client";
 
 import type { loadStripe } from "@stripe/stripe-js";
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClubMemberRole, StripePaymentSheet } from "~/lib/api/types";
 import { appApi } from "~/lib/app-api";
@@ -40,8 +39,9 @@ import { activeSubscription, currentTier } from "~/lib/club-membership/subscript
 import { preselectSingle } from "~/lib/club-membership/tiers-page";
 import AuthModal from "../AuthModal";
 import { useAuth } from "../AuthContext";
+import { LazyStripeCheckout } from "../payment/lazy";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { Sheet } from "../ui/Sheet";
+import { Sheet, SheetBody, SheetHeader } from "../ui/Sheet";
 import { Spinner } from "../ui/Spinner";
 import { CheckoutStep, stripeFor } from "./CheckoutStep";
 import { type ManagerBusy, ManagerView } from "./ManagerView";
@@ -61,14 +61,7 @@ import {
 } from "./SimplePages";
 import { TiersStep, type TiersLoadState } from "./TiersStep";
 
-const StripeCheckout = dynamic(() => import("../payment/StripeCheckout").then((m) => m.StripeCheckout), {
-  ssr: false,
-  loading: () => (
-    <div className="flex justify-center py-10">
-      <Spinner className="h-6 w-6" label="Loading payment form" />
-    </div>
-  ),
-});
+const StripeCheckout = LazyStripeCheckout;
 
 type Page =
   | { kind: "loading" }
@@ -111,6 +104,8 @@ export type MembershipSheetContext =
       initial: ClubMembershipResponse | null;
       /** The tier counts now: continue the event's own join. */
       onReady: () => void;
+      /** Shown on the tiers page when it opens, e.g. a tier paid by redirect that is still activating. */
+      initialMessage?: string | null;
       /** Where a Stripe redirect comes back to: the event page. */
       returnUrl: string;
     };
@@ -245,6 +240,7 @@ export function MembershipSheet({
   context,
   onClose,
   onChanged,
+  embedded,
 }: {
   clubId: string;
   publicClub: PublicClub;
@@ -255,6 +251,16 @@ export function MembershipSheet({
   onClose: () => void;
   /** Something changed on the server: the page refreshes its status and data. */
   onChanged: () => void;
+  /**
+   * Drawn inside another sheet's frame (the event join sheet): only the header and body render here,
+   * the frame's state goes up through `onFrame`, and the progress bar counts `extraSteps` more steps
+   * after the membership ones.
+   */
+  embedded?: {
+    titleId: string;
+    extraSteps: number;
+    onFrame: (frame: { busy: boolean; dismissible: boolean; suspended: boolean }) => void;
+  };
 }) {
   const { token, isAuthenticated, logout } = useAuth();
   const returnBase = `/club?id=${encodeURIComponent(clubId)}`;
@@ -284,7 +290,7 @@ export function MembershipSheet({
   const [managerBusy, setManagerBusy] = useState<ManagerBusy>(null);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(() => (context.kind === "event" ? (context.initialMessage ?? null) : null));
   const [notice, setNotice] = useState<string | null>(null);
   const [adminOnlyAlert, setAdminOnlyAlert] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -754,15 +760,16 @@ export function MembershipSheet({
     const result = await pollStatus(withToken, (s) => !needsTier(required, gateFacts(viewerFromStatus(s))));
     if (!mountedRef.current) return;
     if (result.status) setViewer(viewerFromStatus(result.status));
-    setFinishing(false);
-    setBusy(false);
     onChanged();
     if (!result.done) {
+      setFinishing(false);
+      setBusy(false);
       setMessage(MEMBERSHIP_STILL_ACTIVATING);
       returnToTiers();
       return;
     }
     setMessage(null);
+    // Stays locked on "Activating your membership…" until the event's own steps take over (R79).
     context.onReady();
   }
 
@@ -1017,7 +1024,7 @@ export function MembershipSheet({
       case "activating":
         return (
           <div role="status" className="flex flex-col items-center gap-3 py-12">
-            <Spinner className="h-6 w-6" />
+            <Spinner className="h-6 w-6 text-white" />
             <p className="text-sm font-semibold text-white">Activating your membership…</p>
           </div>
         );
@@ -1226,20 +1233,50 @@ export function MembershipSheet({
     openEventSteps(m);
   }
 
+  const sheetTitle = page.kind === "blocked" ? "Access restricted" : title;
+  const hideTitle = compact || isResult || page.kind === "priceChange";
+  const dismissible = page.kind !== "priceChange";
+  // Inside the event sheet the bar also counts the event's own steps after these.
+  const shownProgress =
+    embedded && journey.length > 0 && !isResult
+      ? { step: bar?.step ?? 1, count: (bar?.count ?? journey.length) + embedded.extraSteps }
+      : bar;
+
+  const onFrame = embedded?.onFrame;
+  useEffect(() => {
+    onFrame?.({ busy: anyBusy, dismissible, suspended: showAuth });
+  }, [onFrame, anyBusy, dismissible, showAuth]);
+
   return (
     <>
-      <Sheet
-        title={page.kind === "blocked" ? "Access restricted" : title}
-        hideTitle={compact || isResult || page.kind === "priceChange"}
-        onClose={onClose}
-        onBack={canBack ? back : null}
-        progress={bar}
-        dismissible={page.kind !== "priceChange"}
-        busy={anyBusy}
-        suspended={showAuth}
-      >
-        {renderPage()}
-      </Sheet>
+      {embedded ? (
+        <>
+          <SheetHeader
+            titleId={embedded.titleId}
+            title={sheetTitle}
+            hideTitle={hideTitle}
+            onClose={onClose}
+            onBack={canBack ? back : null}
+            progress={shownProgress}
+            dismissible={dismissible}
+            busy={anyBusy}
+          />
+          <SheetBody>{renderPage()}</SheetBody>
+        </>
+      ) : (
+        <Sheet
+          title={sheetTitle}
+          hideTitle={hideTitle}
+          onClose={onClose}
+          onBack={canBack ? back : null}
+          progress={bar}
+          dismissible={dismissible}
+          busy={anyBusy}
+          suspended={showAuth}
+        >
+          {renderPage()}
+        </Sheet>
+      )}
 
       {adminOnlyAlert && (
         <ConfirmDialog
