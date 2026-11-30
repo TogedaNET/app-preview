@@ -24,6 +24,12 @@ export default function UserBadge() {
   const hasAutoOpenedModal = useRef(false);
   const storeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The layout hydrates this badge in its own <Suspense>, after AuthProvider has already restored
+  // the session from localStorage. Until this component has mounted, render what the server
+  // rendered (the logged-out badge) so hydration matches; the avatar appears right after.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -118,8 +124,8 @@ export default function UserBadge() {
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
-  // Not logged in — show a compact Log in button
-  if (!isAuthenticated || !user) {
+  // Not logged in (or not mounted yet) — show a compact Log in button
+  if (!mounted || !isAuthenticated || !user) {
     return (
       <>
         <div className="fixed right-4 top-4 z-9998 flex items-center gap-2">
