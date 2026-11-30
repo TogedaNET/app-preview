@@ -28,3 +28,6 @@ yarn-error.log*
 next-env.d.ts
 
 certificates
+
+# /port-from-ios specs and log (local, like the iOS repo's android-handoff/)
+/ios-port/

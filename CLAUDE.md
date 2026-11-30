@@ -52,5 +52,10 @@ Every call to the Togeda backend goes through a typed client built from the back
 ## Commands
 
 - `npm run dev`: dev server. `.env` sets `BACKEND_URL`; override it in the shell, for example `BACKEND_URL=https://api.togeda.net npm run dev`.
-- `npm run check`: spec and types in sync, then lint, then `tsc`.
+- `npm run check`: spec and types in sync, then lint, then `tsc`, then the Vitest tests.
+- `npm run test`: the Vitest tests only (`src/**/*.test.ts`). `server-only` is stubbed, so server modules can be tested.
 - `npm run build`: production build.
+
+## Porting iOS features
+
+`/port-from-ios <feature or catalog slug>` rebuilds a feature of the iOS app (`/Users/borislavl/Documents/SwiftUI/TogedaTest3`) here: it checks what fits the web, writes a spec to `ios-port/<slug>/` (gitignored), waits for a go, then builds, tests and checks it in Chrome.
