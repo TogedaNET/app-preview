@@ -3,6 +3,7 @@ import { parseBody } from "~/lib/api-helpers";
 import { cognitoRefreshAuth } from "~/lib/cognito-utils";
 import { rateLimit } from "~/lib/rate-limit";
 import { refreshSchema } from "~/lib/schemas";
+import type { TokenResponse } from "~/lib/app-api/types";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "auth:refresh", 10);
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
     const result = await cognitoRefreshAuth(refreshToken, username);
     const { AccessToken: accessToken, RefreshToken: newRefreshToken } = result.AuthenticationResult;
 
-    const res = NextResponse.json({ token: accessToken });
+    const res = NextResponse.json<TokenResponse>({ token: accessToken });
 
     // Cognito only returns a new refresh token occasionally — update cookie if provided
     if (newRefreshToken) {

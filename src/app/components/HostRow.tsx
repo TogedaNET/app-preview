@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { StoreModal } from "./JoinCTA";
+import { StoreModal } from "./StoreModal";
 
 export default function HostRow({
   name,

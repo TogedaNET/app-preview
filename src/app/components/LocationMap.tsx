@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+import { appApi } from "~/lib/app-api";
 
 interface Props {
   lat: number;
@@ -20,16 +21,14 @@ export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: P
     if (!askToJoin) return; // No need to fetch — exact map is always shown
     if (!isAuthenticated || !token) return;
 
-    const url =
-      type === "event"
-        ? `/api/event-status?postId=${id}`
-        : `/api/club-status?clubId=${id}`;
-
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => r.json() as Promise<{ currentUserStatus?: string; currentUserRole?: string }>)
-      .then((data) => {
-        const status = data.currentUserStatus ?? "";
-        const role = data.currentUserRole ?? "";
+    const load = type === "event" ? appApi.getEventStatus(token, id) : appApi.getClubStatus(token, id);
+    load
+      .then((res) => {
+        if (!res.ok) {
+          setIsParticipant(false);
+          return;
+        }
+        const { currentUserStatus: status, currentUserRole: role } = res.data;
         setIsParticipant(
           status === "PARTICIPATING" || role === "HOST" || role === "CO_HOST" || role === "ADMIN",
         );

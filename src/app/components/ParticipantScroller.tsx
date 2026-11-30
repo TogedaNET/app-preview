@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { UserProfile } from "../../lib/api";
-import { StoreModal } from "./JoinCTA";
+import type { MiniUser } from "~/lib/api/types";
+import { StoreModal } from "./StoreModal";
 
-function Avatar({ p, size = 14, onClick }: { p: UserProfile; size?: number; onClick: () => void }) {
+function Avatar({ p, size = 14, onClick }: { p: MiniUser; size?: number; onClick: () => void }) {
   const photo = (p.profilePhotos ?? [])[0];
   const name = `${p.firstName} ${p.lastName}`;
   const px = size * 4;
@@ -36,7 +36,7 @@ function Avatar({ p, size = 14, onClick }: { p: UserProfile; size?: number; onCl
 // Minimum avatars per group to guarantee a dense, full-looking row.
 const MIN_GROUP_SIZE = 12;
 
-function tile(items: UserProfile[]): UserProfile[] {
+function tile(items: MiniUser[]): MiniUser[] {
   if (items.length === 0) return [];
   const times = Math.max(2, Math.ceil(MIN_GROUP_SIZE / items.length));
   return Array.from({ length: times }, () => items).flat();
@@ -47,7 +47,7 @@ function MarqueeRow({
   speed,
   onAvatarClick,
 }: {
-  items: UserProfile[];
+  items: MiniUser[];
   speed: "normal" | "slow";
   onAvatarClick: () => void;
 }) {
@@ -79,7 +79,7 @@ export default function ParticipantScroller({
   count,
   type,
 }: {
-  participants: UserProfile[];
+  participants: MiniUser[];
   count: number;
   type: "event" | "club";
 }) {

@@ -4,22 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "./AuthContext";
 import AuthModal from "./AuthModal";
-import { StoreModal } from "./JoinCTA";
+import { StoreModal } from "./StoreModal";
+import type { UserInfo } from "~/lib/api/types";
+import { appApi } from "~/lib/app-api";
 
 const DEEP_LINK_SCHEME = "togedaapp";
 const ANDROID_PACKAGE = "net.togeda.app";
 const ANDROID_API_HOST = "api.togeda.net";
-
-interface UserInfo {
-  firstName: string;
-  lastName: string;
-  email: string;
-  occupation: string;
-  profilePhotos: string[];
-  friendsCount: number;
-  participatedPostsCount: number;
-  userRole: string;
-}
 
 export default function UserBadge() {
   const { user, token, isAuthenticated, logout } = useAuth();
@@ -32,6 +23,12 @@ export default function UserBadge() {
   const ref = useRef<HTMLDivElement>(null);
   const hasAutoOpenedModal = useRef(false);
   const storeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // The layout hydrates this badge in its own <Suspense>, after AuthProvider has already restored
+  // the session from localStorage. Until this component has mounted, render what the server
+  // rendered (the logged-out badge) so hydration matches; the avatar appears right after.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -75,12 +72,9 @@ export default function UserBadge() {
 
   const fetchInfo = useCallback(() => {
     if (!token) return;
-    void fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (r) => {
-        if (r.ok) {
-          const d = (await r.json()) as UserInfo;
-          setInfo(d);
-        }
+    void appApi.getMe(token)
+      .then((r) => {
+        if (r.ok) setInfo(r.data);
       })
       .catch(() => undefined);
   }, [token]);
@@ -93,10 +87,10 @@ export default function UserBadge() {
       setInfo(null);
       return;
     }
-    void fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (r) => {
+    void appApi.getMe(token)
+      .then((r) => {
         if (r.ok) {
-          const d = (await r.json()) as UserInfo;
+          const d = r.data;
           const isDeleted = d.email === "deletedEmail" && d.firstName === "Deleted" && d.lastName === "user";
           if (isDeleted) { logout(); return; }
           setInfo(d);
@@ -130,8 +124,8 @@ export default function UserBadge() {
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
-  // Not logged in — show a compact Log in button
-  if (!isAuthenticated || !user) {
+  // Not logged in (or not mounted yet) — show a compact Log in button
+  if (!mounted || !isAuthenticated || !user) {
     return (
       <>
         <div className="fixed right-4 top-4 z-9998 flex items-center gap-2">

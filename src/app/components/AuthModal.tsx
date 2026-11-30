@@ -6,37 +6,11 @@ import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
 import { useAuth } from "./AuthContext";
+import { appApi } from "~/lib/app-api";
+import type { ProfileRequest } from "~/lib/app-api/types";
 
-interface Interest {
-  name: string;
-  icon: string;
-  category: string;
-}
-
-interface Location {
-  name: string;
-  address: string;
-  city: string;
-  state: string;
-  country: string;
-  latitude: number;
-  longitude: number;
-}
-
-interface ProfileData {
-  firstName: string;
-  lastName: string;
-  gender: string;
-  visibleGender: boolean;
-  birthDate: string;
-  occupation: string;
-  phoneNumber: string;
-  location: Location;
-  interests: Interest[];
-  profilePhotos: string[];
-  subToEmail: boolean;
-  referralCodeUsed: string;
-}
+/** No gender picked yet; the form requires one before it submits. */
+const NO_GENDER: ProfileRequest["gender"] | "" = "";
 
 type Screen =
   | "welcome"
@@ -224,7 +198,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     day: "",
     month: "",
     year: "",
-    gender: "",
+    gender: NO_GENDER,
     visibleGender: true,
     occupation: "Work",
     phoneNumber: Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)).join(""),
@@ -292,26 +266,19 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/google", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      const data = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !data.token) {
-        setError(data.error ?? "Google sign-in failed.");
+      const res = await appApi.googleSignIn(code);
+      if (!res.ok || !res.data.token) {
+        setError((res.ok ? undefined : res.data.error) ?? "Google sign-in failed.");
         setLoading(false);
         return;
       }
-      const authToken = data.token;
+      const authToken = res.data.token;
       localStorage.setItem("togeda_token", authToken);
 
       // Check profile while spinner is still showing — never flash the About You form
-      const meRes = await fetch("/api/auth/me", {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
+      const meRes = await appApi.getMe(authToken);
       if (meRes.ok) {
-        const profile = (await meRes.json()) as { firstName?: string };
+        const profile = meRes.data;
         if (profile.firstName) {
           // Profile complete — log in directly, no About You
           localStorage.setItem("togeda_display_name", profile.firstName);
@@ -345,11 +312,9 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       return;
     }
     setLoading(true);
-    const res = await fetch("/api/auth/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await appApi.getMe(token);
     if (res.ok) {
-      const profile = (await res.json()) as { firstName?: string };
+      const profile = res.data;
       if (profile.firstName) {
         // Profile complete — log in and proceed
         localStorage.setItem("togeda_display_name", profile.firstName);
@@ -382,36 +347,25 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
-      const data = (await res.json()) as { success?: boolean; token?: string; error?: string; code?: string };
+      const res = await appApi.login({ email: loginEmail, password: loginPassword });
       if (!res.ok) {
-        if (data.code === "UserNotConfirmedException") {
+        if (res.data.code === "UserNotConfirmedException") {
           localStorage.setItem("togeda_pending_email", loginEmail);
           setRegForm((f) => ({ ...f, email: loginEmail, password: loginPassword }));
           setLoading(false);
-          void fetch("/api/auth/resend", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: loginEmail }),
-          });
+          void appApi.resendCode({ email: loginEmail });
           setScreen("verify");
           return;
         }
-        setError(data.error ?? "Login failed");
+        setError(res.data.error ?? "Login failed");
         setLoading(false);
         return;
       }
-      const authToken = data.token!;
+      const authToken = res.data.token;
       // Check profile while spinner is still showing — same pattern as Google flow
-      const meRes = await fetch("/api/auth/me", {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
+      const meRes = await appApi.getMe(authToken);
       if (meRes.ok) {
-        const profile = (await meRes.json()) as { firstName?: string };
+        const profile = meRes.data;
         if (profile.firstName) {
           // Profile complete — log in and proceed
           setDisplayName(profile.firstName);
@@ -526,14 +480,9 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: regForm.email, password: regForm.password }),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string; code?: string };
+      const res = await appApi.register({ email: regForm.email, password: regForm.password });
       if (!res.ok) {
-        setError(data.error ?? "Registration failed.");
+        setError(res.data.error ?? "Registration failed.");
         setLoading(false);
         return;
       }
@@ -706,18 +655,14 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       formData.append("bucketName", "togeda-profile-photos");
       formData.append("keyName", uuid);
 
-      const res = await fetch("/api/upload/presign", {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      });
+      const res = await appApi.uploadPhoto(token, formData);
 
       if (!res.ok) {
         setError("Photo upload failed. Please try again.");
         return;
       }
 
-      const { url } = (await res.json()) as { url: string };
+      const { url } = res.data;
       setRegForm((f) => ({ ...f, photoUrl: url }));
     } catch {
       setError("Photo upload failed. Please try again.");
@@ -728,6 +673,9 @@ const photoInputRef = useRef<HTMLInputElement>(null);
 
   async function handleRegisterDetailsSubmit() {
     if (!validateRegDetails()) return;
+    // validateRegDetails requires a gender; this tells TypeScript.
+    const gender = regForm.gender;
+    if (gender === "") return;
     setLoading(true);
     try {
       const token = localStorage.getItem("togeda_token");
@@ -737,7 +685,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
         return;
       }
 
-      const loc: Location = {
+      const loc: ProfileRequest["location"] = {
         name: regLocation?.name ?? "",
         address: regLocation?.address ?? "",
         city: regLocation?.city ?? "",
@@ -752,10 +700,10 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       const y = parseInt(regForm.year, 10);
       const birthDate = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-      const profile: ProfileData = {
+      const profile: ProfileRequest = {
         firstName: regForm.firstName.trim(),
         lastName: regForm.lastName.trim(),
-        gender: regForm.gender,
+        gender,
         visibleGender: regForm.visibleGender,
         birthDate,
         occupation: regForm.occupation.trim(),
@@ -772,20 +720,13 @@ const photoInputRef = useRef<HTMLInputElement>(null);
           ? [regForm.photoUrl.trim()]
           : ["https://togeda-profile-photos.s3.eu-central-1.amazonaws.com/ChatGPT+Image+26.03.2026+%D0%B3.%2C+21_44_25.png"],
         subToEmail: regForm.subToEmail,
-        referralCodeUsed: regForm.referralCode.trim(),
+        // Left out when empty: the spec types it as a string, not null.
+        referralCodeUsed: regForm.referralCode.trim() || undefined,
       };
 
-      const res = await fetch("/api/auth/profile", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(profile),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
+      const res = await appApi.saveProfile(token, profile);
       if (!res.ok) {
-        setError(data.error ?? "Failed to save profile.");
+        setError(res.data.error ?? "Failed to save profile.");
         setLoading(false);
         return;
       }
@@ -811,25 +752,20 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setLoading(true);
 
     try {
-      const res = await fetch("/api/auth/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: regForm.email,
-          password: regForm.password,
-          code: verifyCode,
-        }),
+      const res = await appApi.verify({
+        email: regForm.email,
+        password: regForm.password,
+        code: verifyCode,
       });
-      const data = (await res.json()) as { success?: boolean; token?: string; error?: string };
       if (!res.ok) {
-        setError(data.error ?? "Verification failed.");
+        setError(res.data.error ?? "Verification failed.");
         setLoading(false);
         return;
       }
 
       localStorage.removeItem("togeda_pending_email");
 
-      const token = data.token as string | null;
+      const token = res.data.token;
 
       if (!token) {
         // Password wasn't available (page was refreshed) — redirect to login
@@ -841,11 +777,9 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       localStorage.setItem("togeda_token", token);
 
       // Check if user already has a profile
-      const meRes = await fetch("/api/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const meRes = await appApi.getMe(token);
       if (meRes.ok) {
-        const profile = (await meRes.json()) as { firstName?: string };
+        const profile = meRes.data;
         if (profile.firstName) localStorage.setItem("togeda_display_name", profile.firstName);
         setToken(token);
         onClose();
@@ -862,11 +796,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
 
   async function handleResendCode() {
     try {
-      await fetch("/api/auth/resend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: regForm.email }),
-      });
+      await appApi.resendCode({ email: regForm.email });
     } catch {
       // silently ignore
     }

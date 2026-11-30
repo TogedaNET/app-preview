@@ -1,0 +1,50 @@
+// Types only, so client components may use this file with `import type`.
+// Never hand-write an interface for backend data: add an alias to a spec schema here.
+import type { components, operations } from "./generated/schema";
+
+export type Schemas = components["schemas"];
+export type Operations = operations;
+
+// The names the UI uses. Each one points at a spec schema: add a line here, never an interface.
+export type Post = Schemas["PostResponseDto"]; // an event; not called Event, which is the DOM type
+export type Club = Schemas["ClubDto"];
+export type MiniUser = Schemas["MiniUser"];
+export type UserInfo = Schemas["UserInfoDto"];
+export type BaseLocation = Schemas["BaseLocation"];
+export type Interest = Schemas["Interest"];
+export type Currency = Schemas["Currency"];
+export type PostFees = Schemas["PostFeeResponseDto"];
+export type StripePaymentSheet = Schemas["StripePaymentSheet"];
+export type SuccessResult = Schemas["SuccessDto"];
+export type ParticipantStatus = Post["currentUserStatus"];
+export type ParticipantRole = NonNullable<Post["currentUserRole"]>;
+export type ArrivalStatus = NonNullable<Post["currentUserArrivalStatus"]>;
+export type EventStatus = Post["status"];
+export type Accessibility = Post["accessibility"];
+export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
+export type ClubPermissions = Club["permissions"];
+export type UserRole = MiniUser["userRole"];
+
+// Club membership tiers (member side).
+export type ClubTier = Schemas["ClubTierDto"];
+export type ClubTierBenefit = Schemas["ClubTierBenefitDto"];
+export type ClubSubscription = Schemas["ClubSubscriptionDto"];
+export type ClubSubscriptionStatus = ClubSubscription["status"];
+export type ClubTierFees = Schemas["ClubTierFeeResponseDto"];
+export type SubscriptionCheckout = Schemas["SubscriptionCheckoutDto"];
+export type TierPriceChange = Schemas["AlertBodyTierPriceChanged"];
+export type SubscriptionTiming = NonNullable<OperationQuery<"subscribeMemberToTier">["timing"]>;
+
+// Multi-ticketing.
+export type EventTicket = Schemas["EventTicketDto"];
+export type TicketCart = Schemas["TicketCartDto"];
+export type TicketCartItem = Schemas["TicketCartItemDto"];
+export type TicketFeeResponse = Schemas["TicketFeeResponseDto"];
+export type TicketOrder = Schemas["TicketOrder"];
+export type TicketOrderLine = Schemas["TicketOrderLine"];
+export type CheckoutHoldRelease = Schemas["CheckoutHoldReleaseDto"];
+
+/** An operation's query parameters, for service function signatures. */
+export type OperationQuery<Op extends keyof Operations> = NonNullable<
+  Operations[Op]["parameters"]["query"]
+>;

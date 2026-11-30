@@ -1,38 +1,41 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseBody } from "~/lib/api-helpers";
-import { env } from "~/env.js";
+import { userApi } from "~/lib/api";
+import { parseBody, routeError } from "~/lib/api-helpers";
+import type { ConfirmArrivalResponse, ErrorResponse } from "~/lib/app-api/types";
+import { ARRIVAL_RADIUS_METERS, haversineMeters } from "~/lib/event-join/arrival";
+import { rateLimit } from "~/lib/rate-limit";
 import { confirmArrivalSchema } from "~/lib/schemas";
-import { verifyAuth } from "~/lib/verify-jwt";
 
+// Check-in at the venue (iOS ArrivalCheck). The distance from the browser's position is measured here
+// against the event's own location, so the browser never needs the exact venue coordinates.
 export async function POST(req: NextRequest) {
-  const auth = await verifyAuth(req);
+  // Everyone at a venue may share one IP, so the tight limit is per person.
+  const flooded = rateLimit(req, "confirm-arrival:ip", 200);
+  if (flooded) return flooded;
+
+  const auth = await userApi(req);
   if (auth.error) return auth.error;
-  const authorization = auth.authorization;
+
+  const limited = rateLimit(req, `confirm-arrival:${auth.user.username}`, 10);
+  if (limited) return limited;
+
+  const parsed = await parseBody(req, confirmArrivalSchema);
+  if (parsed.error) return parsed.error;
+  const { postId, latitude, longitude } = parsed.data;
 
   try {
-    const parsed = await parseBody(req, confirmArrivalSchema);
-    if (parsed.error) return parsed.error;
-    const { postId } = parsed.data;
-
-    const res = await fetch(`${env.BACKEND_URL}/posts/${postId}/arrival`, {
-      method: "POST",
-      headers: { Authorization: authorization },
-    });
-
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      let errorMessage = "Failed to confirm arrival";
-      try {
-        const parsed = JSON.parse(body) as { message?: string; error?: string };
-        errorMessage = parsed.message ?? parsed.error ?? errorMessage;
-      } catch {
-        // ignore parse error
-      }
-      return NextResponse.json({ error: errorMessage }, { status: res.status });
+    const post = await auth.api.posts.getPostById(postId);
+    // Only a participant of a check-in event learns how far away the venue is.
+    if (post.currentUserStatus !== "PARTICIPATING" || !post.needsLocationalConfirmation) {
+      return NextResponse.json<ErrorResponse>({ error: "Couldn't confirm your arrival. Please try again." }, { status: 403 });
     }
-
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "Failed to confirm arrival" }, { status: 500 });
+    const meters = Math.round(haversineMeters(latitude, longitude, post.location.latitude, post.location.longitude));
+    if (meters > ARRIVAL_RADIUS_METERS) {
+      return NextResponse.json<ConfirmArrivalResponse>({ success: false, result: "tooFar", meters });
+    }
+    await auth.api.posts.sendUserArrival(postId);
+    return NextResponse.json<ConfirmArrivalResponse>({ success: true, result: "confirmed" });
+  } catch (err) {
+    return routeError(err, "Couldn't confirm your arrival. Please try again.", { forwardMessage: false });
   }
 }

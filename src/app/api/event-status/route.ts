@@ -1,34 +1,44 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseParams } from "~/lib/api-helpers";
-import { env } from "~/env.js";
+import { userApi } from "~/lib/api";
+import { parseParams, routeError } from "~/lib/api-helpers";
+import type { EventStatusResponse } from "~/lib/app-api/types";
+import { toEventViewer } from "~/lib/event-join/viewer";
+import { rateLimit } from "~/lib/rate-limit";
 import { postIdParamSchema } from "~/lib/schemas";
-import { verifyAuth } from "~/lib/verify-jwt";
 
+// The event as the viewer sees it. The join sheet reloads it after every action and on focus.
 export async function GET(req: NextRequest) {
-  const auth = await verifyAuth(req);
+  // Everyone at an event may share one IP, so the tight limit is per person.
+  const flooded = rateLimit(req, "event-status:ip", 300);
+  if (flooded) return flooded;
+
+  const auth = await userApi(req);
   if (auth.error) return auth.error;
-  const authorization = auth.authorization;
+
+  const limited = rateLimit(req, `event-status:${auth.user.username}`, 60);
+  if (limited) return limited;
 
   const params = parseParams(new URL(req.url).searchParams, postIdParamSchema);
   if (params.error) return params.error;
-  const { postId } = params.data;
 
   try {
-    const res = await fetch(`${env.BACKEND_URL}/posts/${postId}`, {
-      headers: { Authorization: authorization },
-    });
-
-    if (!res.ok) {
-      return NextResponse.json({ error: "Failed to fetch status" }, { status: res.status });
+    const post = await auth.api.posts.getPostById(params.data.postId);
+    // The removed caption names the club when the club banned them (EventView.bottomBar).
+    let clubBanned = false;
+    if (post.bannedForCurrentUser === true && post.clubId) {
+      clubBanned = await auth.api.clubs
+        .getClubById(post.clubId)
+        .then((club) => club.bannedForCurrentUser === true)
+        .catch(() => false);
     }
-
-    const data = (await res.json()) as { currentUserStatus?: string; currentUserRole?: string; currentUserArrivalStatus?: string };
-    return NextResponse.json({
-      currentUserStatus: data.currentUserStatus ?? "NONE",
-      currentUserRole: data.currentUserRole ?? "NORMAL",
-      currentUserArrivalStatus: data.currentUserArrivalStatus ?? "NONE",
+    return NextResponse.json<EventStatusResponse>({
+      // The spec requires currentUserStatus, but this route has always defaulted it.
+      currentUserStatus: post.currentUserStatus ?? "NONE",
+      currentUserRole: post.currentUserRole ?? "NORMAL",
+      currentUserArrivalStatus: post.currentUserArrivalStatus ?? "NONE",
+      event: toEventViewer(post, auth.user.username, clubBanned),
     });
-  } catch {
-    return NextResponse.json({ error: "Failed to fetch status" }, { status: 500 });
+  } catch (err) {
+    return routeError(err, "Failed to fetch status", { forwardMessage: false });
   }
 }

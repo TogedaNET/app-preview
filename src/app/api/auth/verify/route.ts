@@ -3,6 +3,7 @@ import { parseBody } from "~/lib/api-helpers";
 import { cognitoConfirmSignUp, cognitoInitiateAuth } from "~/lib/cognito-utils";
 import { rateLimit } from "~/lib/rate-limit";
 import { verifySchema } from "~/lib/schemas";
+import type { VerifyResponse } from "~/lib/app-api/types";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "auth:verify", 5);
@@ -33,11 +34,11 @@ export async function POST(req: NextRequest) {
         const error = err as Error;
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      return NextResponse.json({ success: true, token: accessToken });
+      return NextResponse.json<VerifyResponse>({ success: true, token: accessToken });
     }
 
     // No password (page was refreshed) — confirm succeeded, user must log in manually
-    return NextResponse.json({ success: true, token: null });
+    return NextResponse.json<VerifyResponse>({ success: true, token: null });
   } catch (err) {
     const error = err as Error;
     return NextResponse.json({ error: error.message }, { status: 400 });

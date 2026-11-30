@@ -1,45 +1,30 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseBody } from "~/lib/api-helpers";
-import { env } from "~/env.js";
+import { userApi } from "~/lib/api";
+import { isConflict } from "~/lib/api/errors";
+import { parseBody, routeError } from "~/lib/api-helpers";
+import type { SuccessResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { joinSchema } from "~/lib/schemas";
-import { verifyAuth } from "~/lib/verify-jwt";
 
 export async function POST(req: NextRequest) {
-  const auth = await verifyAuth(req);
+  const limited = rateLimit(req, "join:post", 10);
+  if (limited) return limited;
+
+  const auth = await userApi(req);
   if (auth.error) return auth.error;
-  const authorization = auth.authorization;
+
+  const parsed = await parseBody(req, joinSchema);
+  if (parsed.error) return parsed.error;
+  const { type, id } = parsed.data;
 
   try {
-    const parsed = await parseBody(req, joinSchema);
-    if (parsed.error) return parsed.error;
-    const { type, id } = parsed.data;
-
-    let url: string;
-    if (type === "event") {
-      url = `${env.BACKEND_URL}/posts/${id}/tryToJoinPost`;
-    } else {
-      url = `${env.BACKEND_URL}/clubs/${id}/members`;
-    }
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { Authorization: authorization },
-    });
-
-    if (!res.ok && res.status !== 409) {
-      const body = await res.text().catch(() => "");
-      let errorMessage = "Failed to join";
-      try {
-        const parsed = JSON.parse(body) as { message?: string; error?: string };
-        errorMessage = parsed.message ?? parsed.error ?? errorMessage;
-      } catch {
-        // ignore parse error
-      }
-      return NextResponse.json({ error: errorMessage }, { status: res.status });
-    }
-
-    return NextResponse.json({ success: true }, { status: res.status === 409 ? 409 : 200 });
-  } catch {
-    return NextResponse.json({ error: "Failed to join" }, { status: 500 });
+    if (type === "event") await auth.api.posts.tryToJoinPost(id);
+    else await auth.api.clubs.tryToJoinClub(id);
+    return NextResponse.json<SuccessResponse>({ success: true });
+  } catch (err) {
+    // Already joined or requested: the browser treats this as success.
+    if (isConflict(err)) return NextResponse.json<SuccessResponse>({ success: true }, { status: 409 });
+    // iOS's own words when the backend gives no reason.
+    return routeError(err, type === "event" ? "Couldn't join the event. Please try again." : "Couldn't join the club. Please try again.");
   }
 }

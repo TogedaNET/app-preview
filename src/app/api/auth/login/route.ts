@@ -3,6 +3,7 @@ import { parseBody } from "~/lib/api-helpers";
 import { cognitoInitiateAuth } from "~/lib/cognito-utils";
 import { rateLimit } from "~/lib/rate-limit";
 import { loginSchema } from "~/lib/schemas";
+import type { LoginResponse } from "~/lib/app-api/types";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "auth:login", 5);
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
     const authResult = await cognitoInitiateAuth(email, password);
     const { AccessToken: accessToken, RefreshToken: refreshToken } = authResult.AuthenticationResult;
 
-    const res = NextResponse.json({ success: true, token: accessToken });
+    const res = NextResponse.json<LoginResponse>({ success: true, token: accessToken });
     if (refreshToken) {
       res.cookies.set("togeda_refresh", refreshToken, {
         httpOnly: true,

@@ -1,33 +1,37 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseParams } from "~/lib/api-helpers";
-import { env } from "~/env.js";
+import { userApi } from "~/lib/api";
+import { parseParams, routeError } from "~/lib/api-helpers";
+import type { ClubStatusResponse } from "~/lib/app-api/types";
+import { rateLimit } from "~/lib/rate-limit";
 import { clubIdParamSchema } from "~/lib/schemas";
-import { verifyAuth } from "~/lib/verify-jwt";
 
 export async function GET(req: NextRequest) {
-  const auth = await verifyAuth(req);
+  // The membership finish polls this (4 calls a second apart), so the limit leaves room.
+  const limited = rateLimit(req, "club-status:read", 60);
+  if (limited) return limited;
+
+  const auth = await userApi(req);
   if (auth.error) return auth.error;
-  const authorization = auth.authorization;
 
   const params = parseParams(new URL(req.url).searchParams, clubIdParamSchema);
   if (params.error) return params.error;
-  const { clubId } = params.data;
 
   try {
-    const res = await fetch(`${env.BACKEND_URL}/clubs/${clubId}`, {
-      headers: { Authorization: authorization },
+    const club = await auth.api.clubs.getClubById(params.data.clubId);
+    return NextResponse.json<ClubStatusResponse>({
+      // The spec requires currentUserStatus, but this route has always defaulted it.
+      currentUserStatus: club.currentUserStatus ?? "NONE",
+      currentUserRole: club.currentUserRole ?? "NORMAL",
+      hasTiers: club.hasTiers ?? false,
+      askToJoin: club.askToJoin,
+      bannedForCurrentUser: club.bannedForCurrentUser ?? false,
+      subscriptionTierId: club.currentUserSubscription?.tierId ?? null,
+      subscriptionTierName: club.currentUserSubscription?.tierName ?? null,
+      subscriptionStatus: club.currentUserSubscription?.status ?? null,
+      isOwner: club.owner.id === auth.user.username,
+      membersCount: club.membersCount,
     });
-
-    if (!res.ok) {
-      return NextResponse.json({ error: "Failed to fetch status" }, { status: res.status });
-    }
-
-    const data = (await res.json()) as { currentUserStatus?: string; currentUserRole?: string };
-    return NextResponse.json({
-      currentUserStatus: data.currentUserStatus ?? "NONE",
-      currentUserRole: data.currentUserRole ?? "NORMAL",
-    });
-  } catch {
-    return NextResponse.json({ error: "Failed to fetch status" }, { status: 500 });
+  } catch (err) {
+    return routeError(err, "Failed to fetch status", { forwardMessage: false });
   }
 }
