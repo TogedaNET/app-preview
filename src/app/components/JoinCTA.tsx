@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import AuthModal from "./AuthModal";
 import PaymentModal from "./PaymentModal";
+import TicketCheckoutModal from "./TicketCheckoutModal";
 import { useAuth } from "./AuthContext";
 import type { Currency, EventStatus, ParticipantStatus, ArrivalStatus } from "~/lib/api";
+import { formatPriceRange } from "~/lib/pricing";
 
 const APP_STORE_URL = "https://apps.apple.com/bg/app/togeda-friends-activities/id6737203832";
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.togeda.app";
@@ -301,13 +303,36 @@ function useJoin(
     }
   }
 
+  // Stop any status polling if the component goes away.
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (pollRef.current) clearTimeout(pollRef.current); }, []);
+
   function handlePaymentSuccess() {
     setShowPaymentModal(false);
     setJoinResult(askToJoin ? "requested" : "joined");
-    setStatusKey((k) => k + 1);
-    // Delay the refresh to give the backend time to process the payment
-    // and register the participant before we re-fetch the page data.
-    setTimeout(() => router.refresh(), 1500);
+    // The backend registers a paid participant from the Stripe webhook, a moment after the payment
+    // confirms. Poll our own status until it shows up (or ~20 s pass), then refresh the page data.
+    const settled: (string | undefined)[] = askToJoin ? ["IN_QUEUE", "PARTICIPATING"] : ["PARTICIPATING"];
+    const deadline = Date.now() + 20_000;
+    const finish = () => {
+      setStatusKey((k) => k + 1);
+      router.refresh();
+    };
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/event-status?postId=${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = (await res.json()) as { currentUserStatus?: string };
+        if (settled.includes(data.currentUserStatus)) return finish();
+      } catch {
+        // keep polling
+      }
+      if (Date.now() >= deadline) return finish();
+      pollRef.current = setTimeout(() => void poll(), 1500);
+    };
+    if (pollRef.current) clearTimeout(pollRef.current);
+    pollRef.current = setTimeout(() => void poll(), 1000);
   }
 
   async function handleConfirmLocation() {
@@ -513,6 +538,8 @@ interface Props {
   count?: number;
   maximumPeople?: number;
   payment?: number;
+  /** Set (non-null) only for events that sell ticket types; `payment` is then the cheapest ticket. */
+  toPayment?: number | null;
   currency?: Currency;
   status?: EventStatus;
   askToJoin?: boolean;
@@ -533,15 +560,19 @@ function joinResultMessage(result: JoinResult, type: "event" | "club"): string {
   return "Something went wrong. Please try again.";
 }
 
-export default function JoinCTA({ type, id, count, maximumPeople, payment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee }: Props) {
+export default function JoinCTA({ type, id, count, maximumPeople, payment, toPayment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee }: Props) {
   const { token } = useAuth();
   const [platform, setPlatform] = useState<Platform>("unknown");
   const [showContactModal, setShowContactModal] = useState(false);
   useEffect(() => setPlatform(detectPlatform()), []);
 
   const isPaidEvent = type === "event" && !!payment && payment > 0;
-  const label = isPaidEvent
-    ? `Join Event · ${currency?.symbol ?? ""}${payment}`
+  const isTicketed = type === "event" && toPayment != null;
+  const priceLabel = formatPriceRange(payment, toPayment, currency?.symbol ?? "", true);
+  const label = isTicketed
+    ? `Get tickets · ${priceLabel}`
+    : isPaidEvent
+    ? `Join Event · ${priceLabel}`
     : type === "event" ? "Join Event" : "Join Club";
   const hasStartedAndClosed = type === "event" && status === "HAS_STARTED" && allowJoinAfterStart === false;
   const isFull = type === "event" && !!maximumPeople && maximumPeople > 0 && (count ?? 0) >= maximumPeople;
@@ -755,7 +786,22 @@ export default function JoinCTA({ type, id, count, maximumPeople, payment, curre
           initialScreen={authInitialScreen}
         />
       )}
-      {showPaymentModal && token && currency && (
+      {showPaymentModal && token && currency && isTicketed && (
+        <TicketCheckoutModal
+          postId={id}
+          currency={currency}
+          token={token}
+          ownerPaysStripeFee={ownerPaysStripeFee}
+          status={status}
+          allowJoinAfterStart={allowJoinAfterStart}
+          count={count}
+          maximumPeople={maximumPeople}
+          askToJoin={_askToJoin}
+          onSuccess={handlePaymentSuccess}
+          onClose={() => setShowPaymentModal(false)}
+        />
+      )}
+      {showPaymentModal && token && currency && !isTicketed && (
         <PaymentModal
           postId={id}
           payment={payment!}
@@ -777,15 +823,19 @@ export default function JoinCTA({ type, id, count, maximumPeople, payment, curre
 
 // ── StickyJoinBar (fixed bottom, mobile only) ────────────────────────────
 
-export function StickyJoinBar({ type, id, count, maximumPeople, payment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee }: Props) {
+export function StickyJoinBar({ type, id, count, maximumPeople, payment, toPayment, currency, status, askToJoin: _askToJoin, allowJoinAfterStart, needsLocationalConfirmation, eventLat, eventLon, ownerEmail, ownerName, ownerPaysStripeFee }: Props) {
   const { token } = useAuth();
   const [platform, setPlatform] = useState<Platform>("unknown");
   const [showContactModal, setShowContactModal] = useState(false);
   useEffect(() => setPlatform(detectPlatform()), []);
 
   const isPaidEvent = type === "event" && !!payment && payment > 0;
-  const label = isPaidEvent
-    ? `Join · ${currency?.symbol ?? ""}${payment}`
+  const isTicketed = type === "event" && toPayment != null;
+  const priceLabel = formatPriceRange(payment, toPayment, currency?.symbol ?? "", true);
+  const label = isTicketed
+    ? `Tickets · ${priceLabel}`
+    : isPaidEvent
+    ? `Join · ${priceLabel}`
     : type === "event" ? "Join Event" : "Join Club";
   const isMobile = platform === "ios" || platform === "android";
   const hasEnded = type === "event" && status === "HAS_ENDED";
@@ -1014,7 +1064,22 @@ export function StickyJoinBar({ type, id, count, maximumPeople, payment, currenc
           initialScreen={authInitialScreen}
         />
       )}
-      {showPaymentModal && token && currency && (
+      {showPaymentModal && token && currency && isTicketed && (
+        <TicketCheckoutModal
+          postId={id}
+          currency={currency}
+          token={token}
+          ownerPaysStripeFee={ownerPaysStripeFee}
+          status={status}
+          allowJoinAfterStart={allowJoinAfterStart}
+          count={count}
+          maximumPeople={maximumPeople}
+          askToJoin={_askToJoin}
+          onSuccess={handlePaymentSuccess}
+          onClose={() => setShowPaymentModal(false)}
+        />
+      )}
+      {showPaymentModal && token && currency && !isTicketed && (
         <PaymentModal
           postId={id}
           payment={payment!}
