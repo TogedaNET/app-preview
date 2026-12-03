@@ -1,9 +1,10 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { clubsApi } from "~/lib/app-api/clubs";
 import { participationApi } from "~/lib/app-api/participation";
+import { clubStatusQuery } from "~/lib/query/clubs";
 import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
 import { banMessage } from "~/lib/app-api/errors";
 import AuthModal from "~/features/auth/components/AuthModal";
@@ -56,12 +57,15 @@ export function ClubMembershipProvider({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const { key: sessionKey } = useSession();
   const isAuthenticated = sessionKey !== null;
-  const [status, setStatus] = useState<ClubStatusResponse | null>(null);
+  // The viewer's standing in the club, once someone is signed in (prefetched by the page when it can).
+  // Read again after the viewer's own actions; the sheet's re-reads and polls land here too.
+  const statusQuery = useQuery({ ...clubStatusQuery(club.id), enabled: isAuthenticated });
+  const status: ClubStatusResponse | null = isAuthenticated ? (statusQuery.data ?? null) : null;
   // Signed in from the server render: the button waits for this viewer's status from the first paint.
-  const [statusLoading, setStatusLoading] = useState(isAuthenticated);
-  const [statusKey, setStatusKey] = useState(0);
+  const statusLoading = isAuthenticated && (statusQuery.isPending || statusQuery.isFetching);
   const [sheet, setSheet] = useState<SheetRequest | null>(null);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -71,41 +75,14 @@ export function ClubMembershipProvider({
   const [pending, setPending] = useState<
     { kind: "join" } | { kind: "open"; preselectTierId: string | null } | { kind: "priceChange"; tierId: string } | null
   >(null);
-  /** The session the current status belongs to: set when its fetch finishes, even if it failed. */
-  const [statusFor, setStatusFor] = useState<string | null>(null);
-
-  // The viewer's standing in the club, once someone is signed in.
-  useEffect(() => {
-    if (!sessionKey) {
-      setStatus(null);
-      return;
-    }
-    let cancelled = false;
-    setStatusLoading(true);
-    clubsApi
-      .getClubStatus(club.id)
-      .then((res) => {
-        if (!cancelled) setStatus(res.ok ? res.data : null);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (cancelled) return;
-        setStatusLoading(false);
-        setStatusFor(sessionKey);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [club.id, sessionKey, statusKey]);
-
   const onChanged = useCallback(() => {
-    setStatusKey((k) => k + 1);
+    void queryClient.invalidateQueries({ queryKey: clubStatusQuery(club.id).queryKey });
     router.refresh();
-  }, [router]);
+  }, [queryClient, club.id, router]);
 
   const isTierMember = status?.currentUserStatus === "PARTICIPATING" && status.hasTiers;
   /** This viewer's status has been asked for (it may have failed: then they count as not a member). */
-  const statusReady = isAuthenticated && statusFor === sessionKey && !statusLoading;
+  const statusReady = isAuthenticated && statusQuery.isFetched && !statusQuery.isFetching;
 
   const openNow = useCallback(
     (preselectTierId: string | null) => {

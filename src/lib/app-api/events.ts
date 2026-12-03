@@ -6,18 +6,18 @@ import type { ConfirmArrivalRequest, ConfirmArrivalResponse, EventHostRequest, E
 const event = (postId: string) => `/api/events/${q(postId)}`;
 
 export const eventsApi = {
-  getEventStatus: (postId: string) =>
-    call<EventStatusResponse>(`${event(postId)}/status`),
+  getEventStatus: (postId: string, signal?: AbortSignal) =>
+    call<EventStatusResponse>(`${event(postId)}/status`, { signal }),
 
-  getPostFees: (postId: string) =>
-    call<PostFeesResponse>(`${event(postId)}/fees`),
+  getPostFees: (postId: string, signal?: AbortSignal) =>
+    call<PostFeesResponse>(`${event(postId)}/fees`, { signal }),
 
   /** POST: the backend creates a PaymentIntent for it. */
   getPaymentSheet: (postId: string) =>
     call<PaymentSheetResponse>(`${event(postId)}/payment-sheet`, { method: "POST" }),
 
-  getEventTickets: (postId: string) =>
-    call<EventTicketsResponse>(`${event(postId)}/tickets`),
+  getEventTickets: (postId: string, signal?: AbortSignal) =>
+    call<EventTicketsResponse>(`${event(postId)}/tickets`, { signal }),
 
   /** The backend's quote for a cart. A bad promo code answers 400 with the reason. */
   getTicketCartFees: ({ postId, ...cart }: TicketCartRequest, signal?: AbortSignal) =>

@@ -1,10 +1,12 @@
 "use client";
 
 import type { loadStripe } from "@stripe/stripe-js";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { StripePaymentSheet, SubscriptionTiming } from "~/lib/api/types";
 import { clubsApi } from "~/lib/app-api/clubs";
-import type { ClubTierFeesResponse, MembershipTier } from "~/lib/app-api/types/clubs";
+import type { MembershipTier } from "~/lib/app-api/types/clubs";
+import { tierFeesQuery } from "~/lib/query/clubs";
 import {
   breakdown,
   type CheckoutMode,
@@ -65,7 +67,6 @@ export function CheckoutStep({
   onCompleted: (outcome: CheckoutOutcome) => void;
   onBanned: (message: string) => void;
 }) {
-  const [fees, setFees] = useState<ClubTierFeesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [paymentFailed, setPaymentFailed] = useState(false);
@@ -79,20 +80,9 @@ export function CheckoutStep({
   const targetPaid = target.monthlyPrice > 0;
   const paidToPaid = isPaidToPaid(mode, target);
   const notice = checkoutNotice(mode, timing, target, currentPeriodEnd);
+  // The server-computed breakdown, read fresh for this page. A failure keeps the list price (iOS).
+  const fees = useQuery({ ...tierFeesQuery(clubId, target.id), enabled: targetPaid }).data ?? null;
   const prices = breakdown(fees, target.monthlyPrice);
-
-  // The server-computed breakdown. A failure keeps the list price (iOS).
-  useEffect(() => {
-    if (!targetPaid) return;
-    const controller = new AbortController();
-    clubsApi
-      .getClubTierFees(clubId, target.id, controller.signal)
-      .then((res) => {
-        if (res.ok) setFees(res.data);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [clubId, target.id, targetPaid]);
 
   useEffect(() => {
     onBusyChange(running || updatingCard || stripeStep !== null);

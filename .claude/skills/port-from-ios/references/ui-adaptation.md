@@ -103,7 +103,7 @@ Most of the primitives below exist in `src/components/ui/` (tickets 0.1 and 0.6;
 | `contextMenu`, ⋯ `Menu` | `Menu` | |
 | `swipeActions` | Row actions shown on hover and focus on desktop, plus a ⋯ `Menu` that is always visible on touch | Nothing must be reachable only by gesture. |
 | Pull to refresh | Refetch on window focus or visibility; `router.refresh()` after mutations | No pull gesture. |
-| Infinite `List` (`PagedListViewModel`) | A "Load more" button that an `IntersectionObserver` also triggers | Same dedupe, keep-rows-until-page-0 and drop-stale rules. A failed page shows "Load more" as a retry. |
+| Infinite `List` (`PagedListViewModel`) | `usePagedList` (`src/hooks/`) behind a "Load more" button that an `IntersectionObserver` also triggers | Same dedupe, keep-rows-until-page-0 and drop-stale rules. A failed page (`pageLoadFailed`) stops the observer and shows "Load more" as a retry. |
 | `BannerService` banner | `Toast` | |
 | Inline error card (`JoinErrorBanner`) | `Banner` | |
 | `LoadingButton` | `Button loading` | |

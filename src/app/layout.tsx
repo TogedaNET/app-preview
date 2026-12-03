@@ -5,6 +5,7 @@ import { type Metadata } from "next";
 import { Geist } from "next/font/google";
 import { getSession, toSessionUser } from "~/lib/auth/session";
 import { SessionProvider } from "~/lib/session/SessionProvider";
+import { QueryProvider } from "~/lib/query/QueryProvider";
 import GoogleProvider from "~/features/auth/components/GoogleProvider";
 import UserBadge from "~/features/auth/components/UserBadge";
 
@@ -28,10 +29,12 @@ export default async function RootLayout({
       <body suppressHydrationWarning>
         <GoogleProvider>
           <SessionProvider initialUser={session ? toSessionUser(session.user) : null}>
-            <Suspense fallback={null}>
-              <UserBadge />
-            </Suspense>
-            {children}
+            <QueryProvider>
+              <Suspense fallback={null}>
+                <UserBadge />
+              </Suspense>
+              {children}
+            </QueryProvider>
           </SessionProvider>
         </GoogleProvider>
       </body>

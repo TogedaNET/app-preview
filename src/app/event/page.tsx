@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { serverApi } from "~/lib/api";
+import { eventStatusQuery } from "~/lib/query/events";
+import { Prefetched, prefetch } from "~/lib/query/server";
 import ImageGallery from "~/components/entity/ImageGallery";
 import AppRedirect from "~/components/app-store/AppRedirect";
 import LocationMap from "~/components/entity/LocationMap";
@@ -7,6 +10,7 @@ import { Tag } from "~/components/ui/Tag";
 import { EventJoinBar, EventJoinButton } from "~/features/event-join/components/EventJoinButton";
 import { EventJoinProvider, type EventTrigger } from "~/features/event-join/components/EventJoinProvider";
 import { toEventViewer } from "~/features/event-join/logic/viewer";
+import { getEventStatus } from "~/features/event-join/server/getEventStatus";
 import { getEventPage } from "~/features/events/server/getEventPage";
 import { ClubEventCard } from "~/features/events/components/ClubEventCard";
 import { EventDetailCard } from "~/features/events/components/EventDetailCard";
@@ -43,13 +47,19 @@ export default async function EventPage({
   const { id, join, redirect_status: redirectStatus, payment_intent: paymentIntent } = await searchParams;
   if (!id) notFound();
 
-  const { event, participants, club } = await getEventPage(id);
+  const { api, user } = await serverApi();
+  const [{ event, participants, club }] = await Promise.all([
+    getEventPage(id),
+    // A signed-in visitor's own status, so their Join button is right at first paint.
+    user && prefetch({ ...eventStatusQuery(id), queryFn: () => getEventStatus(api, user.username, id) }),
+  ]);
 
   const heroImage = event.images[0];
   const loc = event.location;
   const hasMap = loc.latitude !== 0 && loc.longitude !== 0;
 
   return (
+    <Prefetched>
     <EventJoinProvider
       event={toEventViewer(event, "", false)}
       ownerName={`${event.owner.firstName} ${event.owner.lastName}`}
@@ -149,5 +159,6 @@ export default async function EventPage({
         <EventJoinBar />
       </div>
     </EventJoinProvider>
+    </Prefetched>
   );
 }

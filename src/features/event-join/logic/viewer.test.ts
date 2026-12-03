@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "~/lib/api/types";
-import { toEventViewer } from "./viewer";
+import { toEventViewer, withViewer } from "./viewer";
 
 const post = (over: Partial<Post> = {}): Post =>
   ({
@@ -46,5 +46,17 @@ describe("toEventViewer", () => {
   it("marks the owner", () => {
     expect(toEventViewer(post(), "host", false).isOwner).toBe(true);
     expect(toEventViewer(post(), "me", false).isOwner).toBe(false);
+  });
+});
+
+describe("withViewer", () => {
+  it("follows the fresh event and keeps the role", () => {
+    const joined = { ...toEventViewer(post(), "me", false), currentUserStatus: "PARTICIPATING" as const, currentUserArrivalStatus: "ARRIVED" as const };
+    const old = { currentUserStatus: "NOT_PARTICIPATING" as const, currentUserRole: "CO_HOST" as const, currentUserArrivalStatus: "NONE" as const, event: toEventViewer(post(), "me", false) };
+    expect(withViewer(old, joined)).toEqual({ currentUserStatus: "PARTICIPATING", currentUserRole: "CO_HOST", currentUserArrivalStatus: "ARRIVED", event: joined });
+  });
+  it("defaults what neither copy says, as the route does", () => {
+    const event = { ...toEventViewer(post(), "me", false), currentUserArrivalStatus: undefined };
+    expect(withViewer(undefined, event)).toMatchObject({ currentUserStatus: "NOT_PARTICIPATING", currentUserRole: "NORMAL", currentUserArrivalStatus: "NONE" });
   });
 });

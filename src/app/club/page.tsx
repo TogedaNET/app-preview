@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { serverApi } from "~/lib/api";
+import { clubStatusQuery } from "~/lib/query/clubs";
+import { Prefetched, prefetch } from "~/lib/query/server";
 import { locationCityAndCountry } from "~/lib/format/text";
 import ImageGallery from "~/components/entity/ImageGallery";
 import AppRedirect from "~/components/app-store/AppRedirect";
@@ -10,6 +13,7 @@ import { ClubActions, ClubStickyBar } from "~/features/club-membership/component
 import { ClubMembershipProvider, type ClubTrigger } from "~/features/club-membership/components/ClubMembershipProvider";
 import { MembershipSection } from "~/features/club-membership/components/MembershipSection";
 import { getClubPage } from "~/features/clubs/server/getClubPage";
+import { getClubStatus } from "~/features/club-membership/server/getClubStatus";
 import { ClubDetailCard } from "~/features/clubs/components/ClubDetailCard";
 import { ClubMembersCard } from "~/features/clubs/components/ClubMembersCard";
 import { publicTiers } from "~/features/club-membership/logic/public-tiers";
@@ -54,7 +58,12 @@ export default async function ClubPage({
   const { id, tiers: tiersParam, priceChange, redirect_status: redirectStatus } = await searchParams;
   if (!id) notFound();
 
-  const { club, members, tierList } = await getClubPage(id);
+  const { api, user } = await serverApi();
+  const [{ club, members, tierList }] = await Promise.all([
+    getClubPage(id),
+    // A signed-in visitor's own standing, so their Join button is right at first paint.
+    user && prefetch({ ...clubStatusQuery(id), queryFn: () => getClubStatus(api, user.username, id) }),
+  ]);
 
   const publicClub: PublicClub = {
     id: club.id,
@@ -71,6 +80,7 @@ export default async function ClubPage({
   const hasMap = loc.latitude !== 0 && loc.longitude !== 0;
 
   return (
+    <Prefetched>
     <ClubMembershipProvider club={publicClub} tiers={publicTiers(tierList)} trigger={triggerFrom(tiersParam, priceChange, redirectStatus)}>
     <div className="relative min-h-dvh text-fg">
       <AppRedirect type="club" id={id} />
@@ -164,5 +174,6 @@ export default async function ClubPage({
       <ClubStickyBar />
     </div>
     </ClubMembershipProvider>
+    </Prefetched>
   );
 }

@@ -19,8 +19,12 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - colours come from role tokens in `src/styles/globals.css` (`bg-canvas`, `bg-fill`, `border-hairline`, `text-fg-muted`, `bg-primary`, …), and pages look exactly as before;
   - `src/test/design-system.test.ts` fails on a raw `stone-*`, `white` or `black` class and on an `<svg>` outside `Icon`, `BrandIcon` and `Spinner`;
   - `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon` and `states/NotFound` replace the copies.
+- **Ticket 0.5 is done** on `web/0.5-query-layer`:
+  - TanStack Query: `src/lib/query/` (the client and its defaults, keys, read options, the server prefetch); one cache per tab, emptied whenever the signed-in person changes;
+  - the event and club pages read a signed-in visitor's status on the server, so the Join button is right at first paint;
+  - `usePagedList` (iOS `PagedListViewModel`, its tests ported) and `usePageStack` (both join sheets) are in `src/hooks/`;
+  - the two join sheets are split into a shared flow hook, action hooks and a page switch.
 - **What is still old:**
-  - there is no TanStack Query (until 0.5)
   - there is no app shell (until 0.7)
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
@@ -85,9 +89,9 @@ The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
 | Where | What goes there |
 |---|---|
 | `src/app/` | **Routes only.** `page`, `layout`, `loading`, `error`, `not-found` and `route` files. They check access, load data and compose feature components. Route groups: `(main)` app shell, `(focus)` full-screen tasks, `(auth)` sign-in pages, plus `in-app/` and `api/`. |
-| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query from 0.5), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`). |
+| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query hooks and flow state), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`). |
 | `src/components/` | Shared UI: `ui/` primitives, `entity/` (pieces event, club and user pages share), `app-store/` (`StoreModal`, `AppRedirect`), and later `layout/` shell, `lists/`, `states/`. Never imports from `features/`. |
-| `src/lib/` | Infrastructure, the bottom layer: `api/` (backend), `app-api/` (the `/api` route contract: clients, types, zod schemas, error readers), `session/` (the client session), `auth/` and `http/` (server-only), `format/`, `links/`, `validation/`, and later `query/`, `config/`, `storage/`. |
+| `src/lib/` | Infrastructure, the bottom layer: `api/` (backend), `app-api/` (the `/api` route contract: clients, types, zod schemas, error readers), `session/` (the client session), `auth/` and `http/` (server-only), `query/` (the QueryClient, keys, read options, prefetch, paging), `format/`, `links/`, `validation/`, and later `config/`, `storage/`. |
 | `src/hooks/` | Cross-feature hooks. |
 
 **Import rules:**
@@ -151,7 +155,7 @@ Every call to the Togeda backend goes through a typed client built from the back
 2. Add a function named after its operationId to `src/lib/api/services/<tag>.ts`, wrapped in `unwrap("<operationId>", client.<METHOD>(...))`. For a new tag, add a new file and register it in `createTogedaApi` (`src/lib/api/index.ts`).
 3. Call it from a route handler (built with `defineRoute`, `src/lib/http/defineRoute.ts`) or a server loader. In a route, let failures throw: `defineRoute` maps them, bans and blocks included. Catch only a case the route answers differently (`users/me` turns a 404 into `needsProfile`), with `isNotFound`, `isConflict` and the others in `src/lib/api/errors.ts`.
 4. If the UI names the type, add an alias to `src/lib/api/types.ts`.
-5. If the browser calls a new route, add its input schema to `src/lib/app-api/schemas/<domain>.ts`, its types to `types/<domain>.ts` and a function to the domain's client (`src/lib/app-api/<domain>.ts`), then a query or mutation hook in the feature's `hooks/` (from 0.5).
+5. If the browser calls a new route, add its input schema to `src/lib/app-api/schemas/<domain>.ts`, its types to `types/<domain>.ts` and a function to the domain's client (`src/lib/app-api/<domain>.ts`), then its query options in `src/lib/query/<domain>.ts` (key from `keys.ts`, `unwrap()` turns a refusal into a thrown `AppApiError`) and the hook that reads it in the feature's `hooks/`.
 
 ### Refreshing the spec
 
@@ -206,6 +210,12 @@ The details and the header values are in ARCHITECTURE §4, §6 and §7. The chec
 - Only for harmless per-viewer preferences (filters, recents, drafts).
 - Wrap every access in try/catch and validate what you read back with zod.
 - Clear it on sign-out.
+
+**Query cache**
+- On the server, only `requestQueryClient()` (one per request); never a module-level client, which would carry one person's data to the next.
+- In the browser, one client per tab: `QueryProvider` empties it the moment the session changes (sign-in, sign-out, a 401), and per-user data shows only while signed in. Never swap the client: every `useQuery` keeps the one it started with.
+- A prefetch ends up in the page's HTML: prefetch only what that viewer's own `/api` route would return them.
+- Nothing from the cache is persisted, and no devtools ship.
 
 **CSP (from 0.4)**
 - No inline script without the nonce.
@@ -267,7 +277,10 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 - **TypeScript stays strict.** No `any`, and no `!` or `as` on backend data. Prefer `unknown`, then narrow.
 - **Server components by default;** `"use client"` only on interactive leaves. Load heavy, rarely opened UI (Stripe, Maps, the cropper, STOMP) with `next/dynamic` or on demand.
 - **State:**
-  - server state lives in TanStack Query **(from 0.5)**, with keys from `lib/query/keys.ts`
+  - server state lives in TanStack Query, with keys from `lib/query/keys.ts` and read options in `lib/query/<domain>.ts`
+  - a sheet's flow state (its pages, its copy of the viewer, busy flags) stays in the sheet: it decides once when it opens, and a background refresh never moves its page
+  - a read the flow makes itself (after an action, in a poll) uses `readFresh()`: fresh, one try, into the cache
+  - a paged list uses `usePagedList`; refresh it after a change with `refreshPagedList()`, not `invalidateQueries`
   - UI state stays local
   - a React context only for a flow-scoped state (a join sheet)
   - no global stores

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { toEventViewer } from "~/features/event-join/logic/viewer";
+import { getEventStatus } from "~/features/event-join/server/getEventStatus";
 import { defineRoute } from "~/lib/http/defineRoute";
 import { eventIdParams } from "~/lib/validation/params";
 import type { EventStatusResponse } from "~/lib/app-api/types/events";
@@ -10,22 +10,7 @@ export const GET = defineRoute({
   auth: "user",
   params: eventIdParams,
   async handler({ api, user, params }) {
-    const post = await api.posts.getPostById(params.eventId);
-    // The removed caption names the club when the club banned them (EventView.bottomBar).
-    let clubBanned = false;
-    if (post.bannedForCurrentUser === true && post.clubId) {
-      clubBanned = await api.clubs
-        .getClubById(post.clubId)
-        .then((club) => club.bannedForCurrentUser === true)
-        .catch(() => false);
-    }
-    return NextResponse.json<EventStatusResponse>({
-      // The spec requires currentUserStatus, but this route has always defaulted it.
-      currentUserStatus: post.currentUserStatus ?? "NONE",
-      currentUserRole: post.currentUserRole ?? "NORMAL",
-      currentUserArrivalStatus: post.currentUserArrivalStatus ?? "NONE",
-      event: toEventViewer(post, user.username, clubBanned),
-    });
+    return NextResponse.json<EventStatusResponse>(await getEventStatus(api, user.username, params.eventId));
   },
   errors: { fallback: "Failed to fetch status", forwardMessage: false },
 });

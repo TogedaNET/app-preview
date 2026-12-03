@@ -41,7 +41,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.2 | `session-cookies` | L | 0.1 | ✓ | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
 | 0.3 | `route-kit` | M | 0.2 | ✓ | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
-| 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
+| 0.5 | `query-layer` | M | 0.2 | ✓ | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
 | 0.6 | `design-tokens` | M | 0.1 | ✓ | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
 | 0.7 | `app-shell` | L | 0.5, 0.6 | | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
 | 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
@@ -256,6 +256,17 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - **Take the two join-sheet controllers apart** as their state moves onto queries: `MembershipSheet.tsx` (~1,180 lines) and `EventJoinSheet.tsx` (~760).
   - Pull out page navigation (one shared page-stack hook for both sheets), the seat hold, payment and the tier manager's actions.
   - Move the page switches into their own files.
+- **Done** on `web/0.5-query-layer`, cut from `web/0.6-design-tokens` (spec: `ios-port/query-layer/SPEC.md`).
+  - **Decided 2026-12-03:** the server prefetch is used now. The event and club pages read a signed-in visitor's status on the server (`getEventStatus`, `getClubStatus`, shared with the `/status` routes), so the Join button is right at first paint.
+  - **Built:**
+    - `lib/query/`: the client and its defaults, one tab client emptied whenever the session changes, `readFresh()`, keys, read options per domain, `server.tsx` (`requestQueryClient`, `prefetch`, `Prefetched`), `paged-list.ts`;
+    - `AppApiError` and `unwrap()` in `lib/app-api/errors.ts`;
+    - `hooks/usePagedList.ts` with the 9 iOS cases (plus one web case: a refresh with several pages loaded asks for page 0 alone), run against a real `QueryClient`;
+    - `hooks/usePageStack.ts`, used by both sheets;
+    - the event sheet as `useEventSheetFlow`, `useSeatHold`, `useEventPayment`, `useEventActions` and `EventSheetPages`; the membership sheet as `useMembershipFlow`, `useMembershipOpening`, `useMembershipFinish`, `useClubJoinActions`, `useManagerActions` and `MembershipPages`.
+  - **What moved onto the cache:** the viewer's event and club status (shared with `LocationMap`: one request instead of two), the club membership, tickets, flat and tier fees, and the ticket quote. Each sheet still keeps its own copy of what it decides with.
+  - **Small differences:** a read the page itself makes retries once on a network error or a 5xx; the event page refreshes when its tab becomes visible, not on window focus alone; a members-only event whose club tiers failed to load offers Try again instead of an empty list; after a join that makes the viewer a participant, the exact map appears without waiting for the page to refresh.
+  - **`fetchQuery`, `prefetchQuery` and `fetchInfiniteQuery` are deprecated** in TanStack Query 5.108: use `queryClient.query()` and `queryClient.infiniteQuery({ pages })`.
 
 ### 0.6 · Design tokens and primitives · `design-tokens`
 

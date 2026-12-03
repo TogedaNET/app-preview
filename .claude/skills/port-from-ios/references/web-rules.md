@@ -18,10 +18,12 @@ Server component ──serverApi() / serviceApi()──▶ backend (the user, or
   - The `*Api` calls take no token: the cookie rides along with every same-origin `fetch`.
   - Never add an `Authorization` header in browser code. `src/test/architecture.test.ts` fails on one.
 - **Who is signed in:**
-  - in client components, `useSession()` (`status`, `user.id`, and `key`, which changes on every sign-in and sign-out: key per-user fetches on it);
+  - in client components, `useSession()` (`status`, `user.id`, and `key`, which changes on every sign-in and sign-out; `QueryProvider` empties the tab's cache on it);
   - in server components, `getSession()` or `serverApi()`.
-- **Per-user data** (my status, my tickets, my membership) is still fetched in the browser through `src/lib/app-api/<domain>.ts` (`eventsApi`, `clubsApi`, `participationApi`, `authApi`, `uploadsApi`), once `useSession()` is signed in. Examples: `EventJoinProvider.tsx`, `UserBadge.tsx`.
-  - Server-rendered per-user pages (`serverApi()`) start with 3.1.
+- **Per-user data** (my status, my tickets, my membership) is read through TanStack Query (ARCHITECTURE §5): query options in `src/lib/query/<domain>.ts` wrap the `src/lib/app-api/<domain>.ts` call (`eventsApi`, `clubsApi`, …) with `unwrap()`, keyed from `src/lib/query/keys.ts`, and enabled once `useSession()` is signed in. Example: `EventJoinProvider.tsx` (`eventStatusQuery`).
+  - A page can hand per-user data to the browser with `prefetch()` and `<Prefetched>` (`src/lib/query/server.tsx`), using the same options with a server `queryFn` built on a `features/<x>/server` loader the route shares (the event and club pages, `getEventStatus`/`getClubStatus`). Prefetch only what that viewer's own route would return them: it ends up in the HTML.
+  - A sheet keeps its flow state (pages, its copy of the viewer, busy flags) in its own hooks; the reads it makes itself (after an action, in a poll) use `readFresh()`.
+  - Writes stay direct `*Api` calls (mutation hooks come with 2.1).
   - Use `serviceApi()` only for public data a logged-out visitor may see.
 - **Never put a token in a URL, a response body or a log.**
 - **The `*Api` clients never throw on HTTP errors.** It returns `{ ok, status, data }`; it throws only on a network failure. Always handle both branches, plus a `try/catch` for the network.
@@ -84,12 +86,12 @@ Checklist (each item is mandatory unless it says otherwise):
   - Disable the action while its request is pending, and show the processing label ("Joining…").
   - Treat 409 as done where iOS does (join).
 - **Races:**
-  - For live quotes, search and any request that can be superseded, debounce (300 ms is the repo standard). Then abort the previous request with `AbortController` and ignore stale answers with a sequence counter (`features/event-join/hooks/useTicketCheckout.ts`, the live quote).
-- **Holds and reservations:** release them on back, close, Escape, unmount and `pagehide`, with `keepalive: true` (`features/event-join/components/EventJoinSheet.tsx` `releaseHold`).
+  - For live quotes, search and any request that can be superseded, debounce (300 ms is the repo standard). Then cancel the previous request through the cache (`cancelQueries`/`removeQueries` abort its signal) and ignore stale answers with a sequence counter (`features/event-join/hooks/useTicketCheckout.ts`, the live quote). A read after a change goes through `readFresh()`, which waits out a read of the same key that started earlier.
+- **Holds and reservations:** release them on back, close, Escape, unmount and `pagehide`, with `keepalive: true` (`features/event-join/hooks/useSeatHold.ts`).
 - **After a mutation:**
-  - Update local state from the response.
+  - Update the flow's state from the response, and the cache: `setQueryData` with the fresh read (or the assumed result when it fails), or `invalidateQueries` for the keys the change touched. A paged list refreshes with `refreshPagedList()`.
   - Refresh the server-rendered page with `router.refresh()`.
-  - When the backend finishes the work asynchronously (a Stripe webhook), poll the status with a bounded loop (`features/event-join/hooks/prepare.ts` `refreshAfterPayment`: 2 more reads, 1 s apart, as iOS).
+  - When the backend finishes the work asynchronously (a Stripe webhook), poll the status with a bounded loop of `readFresh()` reads (`features/event-join/hooks/prepare.ts` `refreshAfterPayment`: 2 more reads, 1 s apart, as iOS).
 - **Signed-out visitors:**
   - An action that needs an account opens `AuthModal`, then resumes the same action after sign-in. It must not drop the user back at the start.
   - A link-preview visitor must never see a dead button.

@@ -127,14 +127,16 @@ src/
 │  ├─ session/                       the client session: SessionProvider/useSession (who, never a token)
 │  ├─ auth/                          server-only: cookies, session (getSession), refresh, verify-jwt, cognito
 │  ├─ http/                          server-only: csrf, rate-limit (+ store), route-helpers (validate, routeError), defineRoute
-│  ├─ query/                         QueryClient factory, query key factory, prefetch/hydrate helpers
+│  ├─ query/                         client (defaults, per-session tab client, readFresh), QueryProvider, keys,
+│  │                                 <domain>.ts read options, server.tsx (request client, prefetch, Prefetched),
+│  │                                 paged-list (the paging rules usePagedList runs)
 │  ├─ format/                        money, dates, numbers (K/M/B), text
 │  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
 │  ├─ config/                        /app/config (off-platform list, device blocking), cached
 │  ├─ storage/                       safe localStorage with zod read-back
 │  └─ validation/                    shared zod primitives: id params, trimmed text, coordinates
-├─ hooks/                            cross-feature hooks: useMediaQuery, useDebouncedValue,
-│                                    useIntersection, useOnline, useVisibility, useMounted
+├─ hooks/                            cross-feature hooks: usePagedList, usePageStack, useNow; later useMediaQuery,
+│                                    useDebouncedValue, useIntersection, useOnline, useVisibility, useMounted
 ├─ styles/globals.css                Tailwind v4 @theme tokens (§8)
 ├─ middleware.ts                     Node runtime: CSRF · session refresh · route protection · security headers (0.4)
 └─ env.js
@@ -252,30 +254,34 @@ Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-coo
 
 **Server pages** load through `features/<x>/server/*` loaders. Each loader:
 - calls `serverApi()`,
-- shapes the DTO for the view, dropping what the viewer may not see (for example, an exact location for someone who hasn't joined),
-- prefetches into a request-scoped `QueryClient` and hands it down with `<HydrationBoundary>`.
+- shapes the DTO for the view, dropping what the viewer may not see (for example, an exact location for someone who hasn't joined).
+
+A page that hands data to client components prefetches it into this request's `QueryClient` and wraps them in `<Prefetched>` (`lib/query/server.tsx`). It uses the browser's query options with a server `queryFn`, so the key and the data's shape match: the event and club pages do it for a signed-in visitor's status (`getEventStatus`, `getClubStatus`, shared with their `/status` routes). A prefetch never throws; what fails there the browser reads again.
 
 Independent loads go through `Promise.all`. A loader used by both `generateMetadata` and the page is wrapped in `cache()`.
 
-**Client hooks** live in `features/<x>/hooks/`, one per query or mutation, using `queryOptions()` and keys from `lib/query/keys.ts`:
+**Keys and read options** live in `lib/query/`: the key factory in `keys.ts`, and one `queryOptions()` per read in `<domain>.ts`, so a shared component (`LocationMap`) and a feature read the same cache entry. Keys start with the domain and the id, so `eventKeys.event(id)` reaches everything about one event:
 
 ```ts
 export const eventKeys = {
   all: ["events"] as const,
-  detail: (id: string) => [...eventKeys.all, "detail", id] as const,
-  participants: (id: string, tab: "all" | "mutual") => [...eventKeys.all, id, "participants", tab] as const,
+  event: (eventId: string) => [...eventKeys.all, eventId] as const,
+  status: (eventId: string) => [...eventKeys.event(eventId), "status"] as const,
 };
 ```
 
+**Client hooks** live in `features/<x>/hooks/`. A join sheet keeps its flow state (its pages, its copy of the viewer, busy flags) in its own hooks: it decides once when it opens, and a background refresh never moves its page. Its reads go through the cache with `readFresh()` (fresh, one try), so the page behind follows.
+
 | Behaviour | How |
 |---|---|
-| Defaults | `staleTime` 30 s, `refetchOnWindowFocus` on (iOS refreshes on foreground), `retry` 1 for reads and 0 for writes. |
-| Paging | `useInfiniteQuery` through `usePagedList`, the port of iOS `PagedListViewModel`: dedupe by id, keep rows until page 0 answers, drop stale replies. Same page sizes as iOS. |
-| Mutations | Optimistic where iOS is (like, save, pin, vote, archive), rolled back on error with iOS's message, then invalidate the keys the change touches. |
-| Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries). |
-| Races | Search and live quotes debounce, abort the previous request through the query signal, and ignore stale replies. |
+| Defaults | `staleTime` 30 s, refetch when the tab is shown again (iOS refreshes on foreground). Reads retry once on a network error or a 5xx and never on a 4xx; writes never retry; a server prefetch never retries. Reads that belong to an open flow (`FLOW_READ`) refresh only when the flow asks. |
+| Sessions | One client per tab (every `useQuery` keeps the client it started with, so it is never swapped). `QueryProvider` empties it while rendering the moment the session changes (sign-in, sign-out, a 401), before any component reads or fetches; per-user data shows only while signed in. |
+| Paging | `usePagedList` (`hooks/`), the port of iOS `PagedListViewModel`, on `useInfiniteQuery`: dedupe by id, a refresh swaps in page 0 alone once it arrives (`refreshPagedList`: cancel what's loading, then `infiniteQuery({ pages: 1 })`), a failed page makes Load more a manual retry, no automatic retry. Page size 15 unless iOS says otherwise. A list opened again with rows older than 30 s refreshes; coming back to the tab doesn't (iOS keeps every page until a pull, so nobody loses their place). After a change, call `refreshPagedList`, not `invalidateQueries` (which would refetch every loaded page). |
+| Mutations | Writes are direct `*Api` calls in the flow; afterwards the flow writes the fresh read into the cache (`setQueryData`) or invalidates the keys it touched, then `router.refresh()`. `useMutation`, optimistic where iOS is (like, save, pin, vote, archive) and rolled back with iOS's message, arrives with 2.1. |
+| Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries), each try a `readFresh`. |
+| Races | `readFresh()` lets a read of the same key already on its way land, then asks again, so an answer that started before a change never stands for after it. The ticket quote's requests are cancelled when a new checkout begins, and every sheet starts without an earlier sheet's quotes. Search will debounce and abort the previous request through the query signal. |
 
-`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and takes no token argument: the session cookie rides along. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
+`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and takes no token argument: the session cookie rides along. Query functions turn `!ok` into a thrown `AppApiError` with `unwrap()`, so TanStack Query sees the failure; `banMessage`, `isAccountBlocked` and `failureMessage` read an `AppApiError` like a failed answer.
 
 ## 6. Route handlers: `defineRoute`
 
@@ -403,6 +409,7 @@ These are the "bigger classes": generic pieces each feature configures instead o
 |---|---|---|---|
 | `defineRoute` | `lib/http` | rate limit, auth, schemas, error policy | every route handler |
 | query key factory + `usePagedList` | `lib/query`, `hooks` | key, `fetchPage`, page size | every list |
+| `usePageStack` | `hooks` | the page and step types | the event and club join sheets |
 | `InfiniteList` | `components/lists` | items, row renderer, skeleton, empty state | feeds, search, people lists, notifications, inbox, chat history (reversed), saved, profile and club lists |
 | `PeopleList` + `PersonRow` | `components/lists` | tabs (All/Mutual/No-tier), search, row actions or menu | participants, join requests, waitlist, members, club requests, friends, friend requests, bans, chat participants, message likes, poll voters, rate participants, new-group picker |
 | `EventCard` / `ClubCard` (full and compact) | `features/feed/components` | variant | feed, search, profile tabs, club events, saved, map preview, chat post previews |

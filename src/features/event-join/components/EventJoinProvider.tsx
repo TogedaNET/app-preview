@@ -1,18 +1,23 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { eventsApi } from "~/lib/app-api/events";
+import { AppApiError, isAccountBlocked } from "~/lib/app-api/errors";
 import type { EventViewer } from "~/lib/app-api/types/events";
-import { type ArrivalResult, arrivalMessage } from "../logic/arrival";
+import { eventStatusQuery } from "~/lib/query/events";
+import { arrivalMessage } from "../logic/arrival";
 import { type EventPageButton, type JoinPage, eventPageButton, outcomeAfter, removedMessage } from "../logic/rules";
+import { withViewer } from "../logic/viewer";
 import AuthModal from "~/features/auth/components/AuthModal";
 import { useSession } from "~/lib/session/SessionProvider";
 import { ContactOrganizerModal, StoreModal, useOpenInApp } from "~/components/app-store/StoreModal";
 import { Toast } from "~/components/ui/Toast";
 import { EventJoinSheet } from "./EventJoinSheet";
 import { EventWelcomeSheet } from "./EventWelcomeSheet";
-import { type Prepared, fetchEvent, prepareJoin, refreshAfterPayment } from "../hooks/prepare";
+import { checkArrival } from "../hooks/arrival-check";
+import { type Prepared, prepareJoin, refreshAfterPayment } from "../hooks/prepare";
 
 /**
  * What the event page asked for in its URL: back from a Stripe redirect (a ticket or flat payment, or
@@ -47,32 +52,6 @@ export function useEventJoin(): EventJoinValue {
   return value;
 }
 
-/** Where the browser is (iOS ArrivalCheck), then the 50 m check on the server. */
-async function checkArrival(postId: string): Promise<ArrivalResult> {
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return { kind: "noLocation" };
-  const position = await new Promise<GeolocationPosition | "denied" | null>((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      resolve,
-      (err) => resolve(err.code === err.PERMISSION_DENIED ? "denied" : null),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-    );
-  });
-  if (position === "denied") return { kind: "noPermission" };
-  if (!position) return { kind: "noLocation" };
-  try {
-    const res = await eventsApi.confirmArrival({
-      postId,
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-    });
-    if (!res.ok) return { kind: "failed" };
-    if (res.data.result === "tooFar") return { kind: "tooFar", meters: res.data.meters ?? 0 };
-    return res.data.success ? { kind: "confirmed" } : { kind: "failed" };
-  } catch {
-    return { kind: "failed" };
-  }
-}
-
 /**
  * One owner for the event page's join state: one viewer fetch, one sheet, one welcome. The page's
  * button and the mobile bar both read it.
@@ -91,15 +70,16 @@ export function EventJoinProvider({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const { key: sessionKey, signOut } = useSession();
   const signedIn = sessionKey !== null;
   const postId = publicEvent.id;
   const logout = useCallback(() => void signOut(), [signOut]);
 
-  const [viewer, setViewer] = useState<EventViewer | null>(null);
-  /** The session the viewer copy belongs to: set when its fetch finishes, even if it failed. */
-  const [viewerFor, setViewerFor] = useState<string | null>(null);
-  const [viewerKey, setViewerKey] = useState(0);
+  // The viewer's own copy of the event, once someone is signed in (prefetched by the page when it can),
+  // and again when the tab is shown after 10 s. The sheet's reads land here too.
+  const statusQuery = useQuery({ ...eventStatusQuery(postId), enabled: signedIn });
+  const viewer = signedIn ? (statusQuery.data?.event ?? null) : null;
   const [preparing, setPreparing] = useState(false);
   const [checkingArrival, setCheckingArrival] = useState(false);
   const [sheet, setSheet] = useState<{ prepared: Prepared; initialPage: JoinPage | null; key: number } | null>(null);
@@ -110,59 +90,36 @@ export function EventJoinProvider({
   const [contact, setContact] = useState(false);
   const { openInApp, showStore, closeStore } = useOpenInApp("event", postId);
 
-  // The viewer's own copy of the event, once someone is signed in, and again when the tab comes back.
-  useEffect(() => {
-    if (!sessionKey) {
-      setViewer(null);
-      return;
-    }
-    let cancelled = false;
-    void fetchEvent(postId).then((fresh) => {
-      if (cancelled) return;
-      if (fresh === "blocked") {
-        // Signed out with the reason, like iOS's blocked cover.
-        logout();
-        setSheet({
-          prepared: { event: publicEvent, membership: null, tickets: null, ticketsError: null, blocked: true },
-          initialPage: null,
-          key: Date.now(),
-        });
-      } else if (fresh) setViewer(fresh);
-      setViewerFor(sessionKey);
+  /** Signed out with the reason, like iOS's blocked cover. Once per session. */
+  const blockedSession = useRef<string | null>(null);
+  const onBlocked = useCallback(() => {
+    if (blockedSession.current === sessionKey) return;
+    blockedSession.current = sessionKey;
+    logout();
+    setSheet({
+      prepared: { event: publicEvent, membership: null, tickets: null, ticketsError: null, blocked: true },
+      initialPage: null,
+      key: Date.now(),
     });
-    return () => {
-      cancelled = true;
-    };
-    // publicEvent only fills the blocked page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postId, sessionKey, viewerKey, logout]);
+  }, [sessionKey, logout, publicEvent]);
 
-  // iOS refreshes on pull; the web refreshes when the tab is looked at again (at most every 10 s).
+  // The page's own read. An open sheet answers a block it meets itself, as before 0.5.
+  const blocked = statusQuery.error instanceof AppApiError && isAccountBlocked(statusQuery.error);
   useEffect(() => {
-    let last = Date.now();
-    const onVisible = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < 10_000) return;
-      last = Date.now();
-      setViewerKey((k) => k + 1);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", onVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", onVisible);
-    };
-  }, []);
+    if (blocked && !sheet) onBlocked();
+  }, [blocked, sheet, onBlocked]);
 
   const event = viewer ?? publicEvent;
-  const viewerReady = signedIn && viewerFor === sessionKey;
+  /** This viewer's copy has been asked for (it may have failed: then the public copy stands). */
+  const viewerReady = signedIn && statusQuery.isFetched;
 
   /** A fresh copy from the sheet: the button, and the server-rendered page (counts). */
   const publish = useCallback(
     (fresh: EventViewer) => {
-      setViewer(fresh);
+      queryClient.setQueryData(eventStatusQuery(postId).queryKey, (old) => withViewer(old, fresh));
       router.refresh();
     },
-    [router],
+    [queryClient, postId, router],
   );
 
   const openNow = useCallback(
@@ -170,16 +127,15 @@ export function EventJoinProvider({
       if (!signedIn) return;
       setPreparing(true);
       try {
-        const prepared = await prepareJoin(postId, viewer ?? publicEvent, opts);
-        if (prepared.blocked) logout();
-        // prepare() fetched it; the page behind should show the same.
-        if (!prepared.blocked) setViewer(prepared.event);
-        setSheet({ prepared, initialPage: null, key: Date.now() });
+        // prepare() reads through the cache, so the page behind shows the same copy.
+        const prepared = await prepareJoin(queryClient, postId, viewer ?? publicEvent, opts);
+        if (prepared.blocked) onBlocked();
+        else setSheet({ prepared, initialPage: null, key: Date.now() });
       } finally {
         setPreparing(false);
       }
     },
-    [signedIn, postId, viewer, publicEvent, logout],
+    [signedIn, queryClient, postId, viewer, publicEvent, onBlocked],
   );
 
   const open = useCallback(() => {
@@ -209,7 +165,7 @@ export function EventJoinProvider({
     if (!signedIn) return;
     setPreparing(true);
     try {
-      const fresh = await refreshAfterPayment(postId, viewer ?? publicEvent);
+      const fresh = await refreshAfterPayment(queryClient, postId, viewer ?? publicEvent);
       publish(fresh);
       const outcome = outcomeAfter(fresh, true);
       if (outcome === "joined") setWelcome(fresh);
@@ -223,7 +179,7 @@ export function EventJoinProvider({
     } finally {
       setPreparing(false);
     }
-  }, [signedIn, postId, viewer, publicEvent, publish]);
+  }, [signedIn, queryClient, postId, viewer, publicEvent, publish]);
 
   // The server rendered who is signed in, so only their own copy of the event is awaited.
   const loading = signedIn && !viewerReady;

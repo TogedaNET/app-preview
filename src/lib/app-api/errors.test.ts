@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { banMessage, failureMessage, isAccountBlocked } from "./errors";
+import { AppApiError, banMessage, failureMessage, isAccountBlocked, unwrap } from "./errors";
+
+describe("unwrap", () => {
+  it("returns the data of a success", () => {
+    expect(unwrap({ ok: true, status: 200, data: { success: true } })).toEqual({ success: true });
+  });
+  it("throws a refusal as an AppApiError with its status and body", () => {
+    const thrown = (() => {
+      try {
+        unwrap({ ok: false, status: 404, data: { error: "Not found" } });
+      } catch (err) {
+        return err;
+      }
+    })();
+    expect(thrown).toBeInstanceOf(AppApiError);
+    expect(thrown).toMatchObject({ ok: false, status: 404, data: { error: "Not found" } });
+  });
+  it("is read like a failed answer", () => {
+    expect(banMessage(new AppApiError(403, { code: "BANNED_FROM_EVENT", error: "Removed by host" }))).toBe("Removed by host");
+    expect(isAccountBlocked(new AppApiError(403, { code: "ACCOUNT_BANNED", caseId: "case-1" }))).toBe(true);
+    expect(failureMessage(new AppApiError(400, { error: "Only 2 left" }), "fallback")).toBe("Only 2 left");
+  });
+});
 
 const fail = (status: number, code?: string, error?: string) => ({ ok: false as const, status, data: { code, error } });
 const blocked = (status: number, code?: string, caseId?: string) => ({ ok: false as const, status, data: { code, caseId } });

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getClubStatus } from "~/features/club-membership/server/getClubStatus";
 import { defineRoute } from "~/lib/http/defineRoute";
 import { clubIdParams } from "~/lib/validation/params";
 import type { ClubStatusResponse } from "~/lib/app-api/types/clubs";
@@ -9,20 +10,7 @@ export const GET = defineRoute({
   auth: "user",
   params: clubIdParams,
   async handler({ api, user, params }) {
-    const club = await api.clubs.getClubById(params.clubId);
-    return NextResponse.json<ClubStatusResponse>({
-      // The spec requires currentUserStatus, but this route has always defaulted it.
-      currentUserStatus: club.currentUserStatus ?? "NONE",
-      currentUserRole: club.currentUserRole ?? "NORMAL",
-      hasTiers: club.hasTiers ?? false,
-      askToJoin: club.askToJoin,
-      bannedForCurrentUser: club.bannedForCurrentUser ?? false,
-      subscriptionTierId: club.currentUserSubscription?.tierId ?? null,
-      subscriptionTierName: club.currentUserSubscription?.tierName ?? null,
-      subscriptionStatus: club.currentUserSubscription?.status ?? null,
-      isOwner: club.owner.id === user.username,
-      membersCount: club.membersCount,
-    });
+    return NextResponse.json<ClubStatusResponse>(await getClubStatus(api, user.username, params.clubId));
   },
   errors: { fallback: "Failed to fetch status", forwardMessage: false },
 });

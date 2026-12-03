@@ -1,7 +1,32 @@
 // Reading a failed /api answer the way iOS reads the backend's (AppError.banMessage, AuthBlockedError).
 // Branches on status and code only, never on message text.
+import type { AppApiResult } from "./core";
+import type { ErrorResponse } from "./types/common";
 
 type FailedAnswer = { ok: false; status: number; data: { error?: string; code?: string; caseId?: string } };
+
+/**
+ * A route's refusal, thrown, so TanStack Query sees the failure (ARCHITECTURE §5). It has the shape
+ * of a failed answer, so the readers below take it as it is.
+ */
+export class AppApiError extends Error {
+  readonly ok = false;
+  readonly status: number;
+  readonly data: ErrorResponse;
+
+  constructor(status: number, data: ErrorResponse) {
+    super(`The route answered ${status}`);
+    this.name = "AppApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
+/** The answer's data, or an AppApiError for a refusal. For query functions. */
+export function unwrap<T>(result: AppApiResult<T>): T {
+  if (result.ok) return result.data;
+  throw new AppApiError(result.status, result.data);
+}
 
 const BAN_CODES: readonly string[] = ["BANNED_FROM_CLUB", "BANNED_FROM_EVENT"];
 

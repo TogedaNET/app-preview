@@ -7,12 +7,12 @@ const club = (clubId: string) => `/api/clubs/${q(clubId)}`;
 const tier = (clubId: string, tierId: string) => `${club(clubId)}/tiers/${q(tierId)}`;
 
 export const clubsApi = {
-  getClubStatus: (clubId: string) =>
-    call<ClubStatusResponse>(`${club(clubId)}/status`),
+  getClubStatus: (clubId: string, signal?: AbortSignal) =>
+    call<ClubStatusResponse>(`${club(clubId)}/status`, { signal }),
 
   /** The club, its tiers, the viewer's subscription and any pending price change. */
-  getClubMembership: (clubId: string) =>
-    call<ClubMembershipResponse>(`${club(clubId)}/membership`),
+  getClubMembership: (clubId: string, signal?: AbortSignal) =>
+    call<ClubMembershipResponse>(`${club(clubId)}/membership`, { signal }),
 
   getClubTierFees: (clubId: string, tierId: string, signal?: AbortSignal) =>
     call<ClubTierFeesResponse>(`${tier(clubId, tierId)}/fees`, { signal }),

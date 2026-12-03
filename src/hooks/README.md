@@ -1,3 +1,9 @@
 # `src/hooks`
 
-Cross-feature React hooks. Today `useNow.ts` (a clock that ticks while active). Ticket 0.5 adds `usePagedList` (the port of iOS `PagedListViewModel`); others (`useMediaQuery`, `useDebouncedValue`, `useIntersection`, `useOnline`, `useVisibility`) come when a ticket needs them. Imports only `src/lib/`.
+Cross-feature React hooks. Imports only `src/lib/`.
+
+- `useNow.ts`: a clock that ticks while active.
+- `usePagedList.ts`: one paged list (iOS `PagedListViewModel`); its rules and tests are in `src/lib/query/paged-list.ts`.
+- `usePageStack.ts`: a sheet's page stack and journey, shared by the event and club join sheets; its reducer is tested.
+
+Others (`useMediaQuery`, `useDebouncedValue`, `useIntersection`, `useOnline`, `useVisibility`) come when a ticket needs them.
