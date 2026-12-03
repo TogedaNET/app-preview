@@ -44,6 +44,11 @@ export type TicketOrder = Schemas["TicketOrder"];
 export type TicketOrderLine = Schemas["TicketOrderLine"];
 export type CheckoutHoldRelease = Schemas["CheckoutHoldReleaseDto"];
 
+// App config (/app/config).
+export type ClientConfig = Schemas["ClientConfigDto"];
+export type OffPlatformLinks = Schemas["OffPlatformLinks"];
+export type OffPlatformLinkRule = Schemas["OffPlatformLinkRule"];
+
 /** An operation's query parameters, for service function signatures. */
 export type OperationQuery<Op extends keyof Operations> = NonNullable<
   Operations[Op]["parameters"]["query"]

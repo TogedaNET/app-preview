@@ -15,6 +15,7 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - every `/api` route is built with `defineRoute` (`src/lib/http/defineRoute.ts`), and a test enforces it;
   - the routes are grouped by domain (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, `/api/users/me`);
   - every route has a rate limit, counted per person when signed in.
+- **Ticket 0.9 is done** on `web/0.9-app-config`: `getAppConfig()` (`src/lib/config/`, server-only) gives the off-platform link list and the device-blocking switch from `/app/config`, cached 5 minutes, with iOS's bundled list as the fallback.
 - **What is still old:**
   - there is no TanStack Query (until 0.5)
   - there is no app shell (until 0.7)
