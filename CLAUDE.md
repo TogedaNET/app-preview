@@ -28,7 +28,7 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
    - Mention unrelated dead code instead of deleting it.
    - Remove only what your own change orphaned.
 4. **Goal-driven.** Turn the task into checks (tests, `npm run check`, `npm run build`, browser QA) and loop until they pass.
-5. **Questions are not a go.** Answer a question without touching code, and start building only on an explicit go. When you ask, state the facts as found (files, what differs, consequences) so the user can decide without digging.
+5. **Questions are not a go.** Answer a question without touching code, and start building only on an explicit go. When you ask, write the question in plain, everyday words and keep it short: what the choice changes for a person, what can go wrong, and which option you recommend. The facts stay exact, but file names, line numbers and error codes go in the spec, not in the question.
 6. **Run read-only searches without preamble.**
 7. **No new dependency without asking.** Already approved: `@tanstack/react-query` (0.5), Google Maps JS with `@googlemaps/markerclusterer` (2.7), `@stomp/stompjs` (7.1).
 8. **No developer switches in the UI.** No backend pickers, debug panels or hidden toggles: developer choices go in env vars and npm scripts.

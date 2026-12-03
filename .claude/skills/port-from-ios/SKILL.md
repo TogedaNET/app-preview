@@ -106,7 +106,7 @@ Write `ios-port/<slug>/SPEC.md` from `references/spec-template.md`. The bar:
 Give the user, in chat:
 1. **How it will work**, in simple steps from the user's side ("a visitor opens the event, taps Get tickets, …"), then what changes on the server. This is not a file list.
 2. **What is adapted or left out,** and why: one line each.
-3. **Open questions**, with the facts found (files, what differs, consequences) and the options. Use AskUserQuestion when there are choices.
+3. **Open questions**, with the facts found (files, what differs, consequences) and the options. Use AskUserQuestion when there are choices, and write what it shows in plain words (see "When asking the user anything" below); the file-level facts stay here in the spec.
 4. The spec's path.
 
 Then stop. Start coding only after an explicit go. A question or a comment is not a go: answer it, update the spec, and wait again.
@@ -191,4 +191,4 @@ Order:
 - **Every state, every width, keyboard included.** A state in the spec that the browser QA didn't reach is reported as untested, not as done.
 - **No unfinished iOS work as done.** If the iOS code shows a piece is UI-only or not wired up, leave it out and say so.
 - **Surgical changes.** Don't refactor or fix unrelated code. Report pre-existing issues, and fix them only with the user's OK.
-- **When asking the user anything,** state the facts exactly as found (files, what differs, consequences) so they can decide without digging.
+- **When asking the user anything,** use plain, everyday words and keep it short: what the choice changes for a person, what can go wrong, and which option you recommend. The facts stay exact, but file names, line numbers, error codes and protocol names belong in the spec, not in the question.
