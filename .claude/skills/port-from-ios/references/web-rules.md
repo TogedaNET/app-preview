@@ -5,17 +5,25 @@ These rules add to `CLAUDE.md` (Backend API, rules 1–6), which always applies.
 ## How data moves
 
 ```
-Browser component ──eventsApi.x(token, …)──▶ /api/<route> (route handler)
-                                              │ userApi(req): verifies the Cognito JWT (JWKS)
-                                              ▼
-                                         auth.api.<tag>.<operationId>(…) ──openapi-fetch──▶ backend
-Server component (public page) ──serviceApi().<tag>.<operationId>(…)──▶ backend (read-only service account)
+Browser component ──eventsApi.x(…)──▶ middleware.ts (CSRF check on writes · refreshes an expiring session)
+                                       ▼
+                                  /api/<route> (route handler)
+                                       │ userApi(req): the session cookie, JWT verified
+                                       ▼
+                                  auth.api.<tag>.<operationId>(…) ──openapi-fetch──▶ backend
+Server component ──serverApi() / serviceApi()──▶ backend (the user, or the read-only service account)
 ```
 
-- **No server session.** Server components never know who is viewing.
-  - Anything per-user (my status, my tickets, my membership) is fetched in the browser through the clients in `src/lib/app-api/<domain>.ts` (`eventsApi`, `clubsApi`, `participationApi`, `authApi`, `uploadsApi`), after `useAuth()` has a token. Examples: `EventJoinProvider.tsx`, `UserBadge.tsx`.
+- **The session is in httpOnly cookies** (`togeda_at`, `togeda_rt`, `togeda_uid`; ARCHITECTURE §4). The browser never sees a token.
+  - The `*Api` calls take no token: the cookie rides along with every same-origin `fetch`.
+  - Never add an `Authorization` header in browser code. `src/test/architecture.test.ts` fails on one.
+- **Who is signed in:**
+  - in client components, `useSession()` (`status`, `user.id`, and `key`, which changes on every sign-in and sign-out: key per-user fetches on it);
+  - in server components, `getSession()` or `serverApi()`.
+- **Per-user data** (my status, my tickets, my membership) is still fetched in the browser through `src/lib/app-api/<domain>.ts` (`eventsApi`, `clubsApi`, `participationApi`, `authApi`, `uploadsApi`), once `useSession()` is signed in. Examples: `EventJoinProvider.tsx`, `UserBadge.tsx`.
+  - Server-rendered per-user pages (`serverApi()`) start with 3.1.
   - Use `serviceApi()` only for public data a logged-out visitor may see.
-- **The token** is `useAuth().token`, held in localStorage. It is passed explicitly as the first argument of each `*Api.*` call, which sends it as `Authorization: Bearer`. Never read the token in a server component, and never put it in a URL.
+- **Never put a token in a URL, a response body or a log.**
 - **The `*Api` clients never throw on HTTP errors.** It returns `{ ok, status, data }`; it throws only on a network failure. Always handle both branches, plus a `try/catch` for the network.
 
 ## Every new route handler
@@ -27,7 +35,7 @@ export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "<feature>:<action>", 20); // first, before any work
   if (limited) return limited;
 
-  const auth = await userApi(req);                          // 401 when the token is missing or invalid
+  const auth = await userApi(req);                          // 401 when the session cookie is missing or invalid
   if (auth.error) return auth.error;
 
   const parsed = await parseBody(req, someSchema);          // or parseParams(new URL(req.url).searchParams, schema)
@@ -74,7 +82,7 @@ Checklist (each item is mandatory unless it says otherwise):
 8. **Server-only helpers.** A new file under `src/lib/` that reads `env`, secrets or the backend starts with `import "server-only"`. Pure helpers shared with the browser don't, and live in plain modules (like `src/lib/format/money.ts`). Folders that are server-only as a whole: `src/lib/api`, `src/lib/auth`, `src/lib/http`, `src/lib/config`, `src/features/*/server`.
 9. **Bans and blocks.** If the operation can answer a ban or block:
    - `isBan` (403 `BANNED_FROM_EVENT` / `BANNED_FROM_CLUB`): show iOS's Removed state ("Removed" tile and caption), not a generic error.
-   - `isAccountBlocked` (403 with `caseId` and `errorCode` `ACCOUNT_BANNED` / `DEVICE_BLOCKED`): sign the user out (`useAuth().logout()`) and explain, as iOS's `BlockedDeviceView` does.
+   - `isAccountBlocked` (403 with `caseId` and `errorCode` `ACCOUNT_BANNED` / `DEVICE_BLOCKED`): sign the user out (`useSession().signOut()`) and explain, as iOS's `BlockedDeviceView` does.
 
 ## Every new client flow
 
@@ -101,7 +109,7 @@ Checklist (each item is mandatory unless it says otherwise):
 - **localStorage:**
   - Only for harmless per-viewer preferences (remembered filters, recents, drafts of non-sensitive text).
   - Wrap every read and write in try/catch, and validate what you read back with zod.
-  - Never store tokens other than the existing `togeda_token`, and never store personal data you don't need.
+  - Never store a token (they are httpOnly cookies since 0.2), and never store personal data you don't need.
 
 ## Dormant on prod (CLAUDE.md rule 5)
 
@@ -114,18 +122,13 @@ Checklist (each item is mandatory unless it says otherwise):
 
 ## Known pre-existing issues: don't copy, flag when touched
 
-They exist on `feature/web-app` as of 2026-12-03 (re-checked in ticket 0.1). If a port touches one, mention it in the spec and the report. Fix it only with the user's OK, as its own step. The last column is the ROADMAP ticket that fixes it.
+They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1 and 0.2; 0.2 fixed its rows). If a port touches one, mention it in the spec and the report. Fix it only with the user's OK, as its own step. The last column is the ROADMAP ticket that fixes it.
 
 | Issue | Where | Don't copy it as | Fixed in |
 |---|---|---|---|
-| Logout doesn't delete the refresh cookie: it is set with `path: "/api/auth"`, but `cookies.delete("togeda_refresh")` sends `Path=/` | `src/app/api/auth/logout/route.ts:6`, `src/app/api/auth/refresh/route.ts:41` | Delete cookies with the same `path` they were set with | 0.2 |
-| Verify's auto-login sets no refresh cookie | `src/app/api/auth/verify/route.ts:28-37` | | 0.2 |
-| The access token lives in localStorage (`togeda_token`) and is passed to every `*Api` call | `src/lib/session/AuthContext.tsx`, `src/features/auth/components/AuthModal.tsx` | httpOnly cookies (ARCHITECTURE §4) | 0.2 |
-| `/auth/callback` accepts any `#access_token` (dead implicit-flow page) | `src/app/auth/callback/page.tsx` | Never accept tokens from a URL | 0.2 |
-| JWT check verifies the issuer only (no `token_use` / `client_id`) | `src/lib/auth/verify-jwt.ts` | | 0.2 |
 | Server-side `isBan` / `isAccountBlocked` never called (the browser reads `code` through `src/lib/app-api/errors.ts` instead) | `src/lib/api/errors.ts` | Handle them (rule 9) | 0.3 |
 | No rate limit on `upload/presign`, `auth/google`, `auth/profile`, `auth/me`, `auth/logout` | `src/app/api/**` | Rule 1 | 0.3 |
-| `as string` and `!` on outside data | `src/app/api/upload/presign/route.ts:25-26`, `src/lib/auth/cognito.ts:12,28-29`, `src/lib/auth/verify-jwt.ts`, `src/lib/session/AuthContext.tsx`, `src/features/auth/hooks/usePhotoCrop.ts` | Rule 7 | 0.2, 0.3, 1.3 |
+| `as string` and `!` on outside data | `src/app/api/upload/presign/route.ts:24-26`, `src/features/auth/hooks/usePhotoCrop.ts` | Rule 7 | 0.3, 1.3 |
 | An id put into the Android deep link without encoding | `src/components/app-store/AppRedirect.tsx:62` | `encodeURIComponent` | 0.8 |
 | Exact coordinates sent to the browser for ask-to-join events | `src/app/event/page.tsx`, `src/app/club/page.tsx` → `src/components/entity/LocationMap.tsx` | Rule 6 | 3.1 |
 | The register screen asks for the browser's position as it opens (no user action) and sends it to `nominatim.openstreetmap.org` from the browser | `src/features/auth/hooks/useCityAutocomplete.ts` | Geolocation only after a user action; place lookups through `features/places` | 1.4, 1.5 |

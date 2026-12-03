@@ -1,6 +1,6 @@
 # `auth`
 
-Sign-in, register, verify, forgot password, Google and Apple sign-in, and the "sign in to continue" gate that resumes the action. The session client (`useAuth`, `useSession` from 0.2) is in `src/lib/session/`.
+Sign-in, register, verify, forgot password, Google and Apple sign-in, and the "sign in to continue" gate that resumes the action. The session client (`useSession`) is in `src/lib/session/`.
 
 - **Routes:** `/login`, `/register`, `/verify`, `/forgot-password`; `/api/auth/*`
 - **iOS:** `Authentication/View/IntroView.swift`, `Authentication/Login/*`, `Authentication/Registartion/RegistrationView.swift`, `RegistrationCodeView.swift`, `Services/AuthService.swift`, `Services/GoogleAuthService.swift`

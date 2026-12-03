@@ -38,7 +38,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 |---|---|---|---|---|---|
 | **0** | **Foundation** | | | | |
 | 0.1 | `restructure` | L | — | ✓ | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
-| 0.2 | `session-cookies` | L | 0.1 | | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
+| 0.2 | `session-cookies` | L | 0.1 | ✓ | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
 | 0.3 | `route-kit` | M | 0.2 | | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
 | 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
@@ -47,7 +47,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
 | 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
 | **1** | **Accounts and profiles** | | | | |
-| 1.1 | `auth-pages` | L | 0.8 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
+| 1.1 | `auth-pages` | L | 0.8, B7 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
 | 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |
 | 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
 | 1.4 | `places` | M | 0.4 | | Google Maps/Places loader, city search, reverse geocode |
@@ -117,6 +117,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | B4 | A WEB platform value | `deviceType` (`UserDto`, `addDeviceTokenForUser`) and `/app/config?platform` accept only `IOS` and `ANDROID`. |
 | B5 | Stripe Connect from the web | `getOnboardingLink` takes only `accountId`, so the backend picks the return and refresh URLs. Web onboarding needs them to point back to `app.togeda.net/settings/wallet`. |
 | B6 | Device blocking on the web | iOS proves the device with DeviceCheck and Android with Play Integrity. Define what a web client sends, or confirm it's exempt while `deviceBlocking.enabled` is on. |
+| B7 | Sign-in endpoints the web can use | So the web can sign in and refresh through the backend as iOS does, with its ban checks: `/cognito/login` and `/cognito/refreshToken` take the password and refresh token in a POST body instead of the query string (URLs land in access logs), and an unconfirmed account answers with an error code instead of only the text "user is not confirmed" (iOS matches the text, `LoginView.swift:157`). Until then the web signs in with Cognito directly (decided 2026-12-03, ticket 0.2). |
 
 ## Not on the web
 
@@ -201,6 +202,19 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - the dead implicit-flow `/auth/callback` page (deleted)
   - the issuer-only JWT check
 - **Verify:** sign in and out with email and Google; refresh across expiry (shorten the token in dev); every existing flow while signed in; a cross-origin POST is rejected.
+- **Done** on `web/0.2-session-cookies` (spec: `ios-port/session-cookies/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - sign-in and refresh stay with Cognito directly until 1.1 and B7;
+    - the refresh cookie lives until Cognito refuses it (400 days, the browser cap);
+    - people signed in on the old site sign in once more;
+    - the verify screen no longer reopens after a reload.
+  - **Corrections to ARCHITECTURE found on the way:**
+    - `serverApi()` and `userApi()` are in `lib/api/index.ts` (`lib/auth` holding them would be a folder cycle);
+    - `/api/auth/refresh` is gone, because the middleware refreshes;
+    - the middleware runs on Node;
+    - the CSRF check reads the `Host` and `x-forwarded-host` headers;
+    - the client session user is `{ id }` until the (main) layout supplies name and photo.
+  - **Removed localStorage keys:** besides the four above, `togeda_pending_password`, `togeda_joined_events` and `togeda_return_to`, which nothing wrote any more.
 
 ### 0.3 · Route kit · `route-kit`
 

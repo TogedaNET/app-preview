@@ -124,9 +124,9 @@ src/
 │  ├─ app-api/                       the route contract: core call(), <domain>.ts clients (eventsApi, clubsApi,
 │  │                                 participationApi, authApi, uploadsApi), types/<domain>.ts,
 │  │                                 schemas/<domain>.ts (zod the routes validate with), errors.ts
-│  ├─ session/                       the client session: AuthProvider/useAuth (SessionProvider/useSession from 0.2)
-│  ├─ auth/                          server-only: session cookies, getSession, verify-jwt, cognito
-│  ├─ http/                          server-only: defineRoute, rate-limit (+ store), csrf, parse, routeError
+│  ├─ session/                       the client session: SessionProvider/useSession (who, never a token)
+│  ├─ auth/                          server-only: cookies, session (getSession), refresh, verify-jwt, cognito
+│  ├─ http/                          server-only: csrf, rate-limit (+ store), route-helpers (parse, routeError), defineRoute (0.3)
 │  ├─ query/                         QueryClient factory, query key factory, prefetch/hydrate helpers
 │  ├─ format/                        money, dates, numbers (K/M/B), text
 │  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
@@ -136,7 +136,7 @@ src/
 ├─ hooks/                            cross-feature hooks: useMediaQuery, useDebouncedValue,
 │                                    useIntersection, useOnline, useVisibility, useMounted
 ├─ styles/globals.css                Tailwind v4 @theme tokens (§8)
-├─ middleware.ts                     session refresh · route protection · CSRF · security headers
+├─ middleware.ts                     Node runtime: CSRF · session refresh · route protection · security headers (0.4)
 └─ env.js
 ```
 
@@ -185,42 +185,66 @@ Checked on every `npm run check` by `src/test/architecture.test.ts` (layers, `se
 - `components/` → `lib/`, `hooks/`. Never `features/`.
 - `hooks/` → `lib/`.
 - `lib/` → `lib/` only.
-- Server-only code is `features/*/server/`, `lib/api|auth|http|config`, and `middleware.ts`. It starts with `import "server-only"`; middleware runs on the edge, so it needs no marker.
+- Server-only code is `features/*/server/`, `lib/api|auth|http|config`, and `middleware.ts`. It starts with `import "server-only"`. The middleware runs on Next's Node runtime (stable in 15.5), so it needs no marker and may import those folders.
 - Client code takes backend types only with `import type` from `~/lib/api/types`.
 - Route input schemas are part of the route contract, so they live in `lib/app-api/schemas/`, not in a slice: the request types derive from them and `lib/` may not import a slice. Form-only rules go in the slice's `logic/`.
 - No barrel `index.ts` files: they blur the client/server boundary and defeat tree-shaking. Import by path.
 
 ## 4. Session and auth
 
-The target is Stage 0.2, `session-cookies`.
+Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-cookies/SPEC.md`).
 
-**Cookies.** All are httpOnly, `SameSite=Lax` and `Path=/`, and Secure with a `__Host-` prefix in production. Safari won't keep Secure cookies on `http://localhost`, so dev uses plain names.
+**Cookies.** All are httpOnly, `SameSite=Lax` and `Path=/`, with no `Domain`. In production they are also Secure, with a `__Host-` prefix. Safari won't keep Secure cookies on `http://localhost`, so dev uses plain names. The name set follows `NODE_ENV`, never the request. `lib/auth/cookies.ts` owns the names and attributes, and clears with the same ones it sets.
 
 | Cookie | Holds | Lifetime |
 |---|---|---|
 | `togeda_at` | Cognito access token | the token's `exp` |
-| `togeda_rt` | Cognito refresh token | the Cognito refresh validity (30 days) |
+| `togeda_rt` | Cognito refresh token | 400 days, the browser cap: Cognito decides when it really ends, as on iOS (decided 2026-12-03) |
 | `togeda_uid` | Cognito username, needed for the SECRET_HASH on refresh | same as `togeda_rt` |
 
-**`middleware.ts`, on every matched request:**
-1. When `togeda_at` is missing or expires within 2 minutes and `togeda_rt` exists, it refreshes with Cognito, sets the new cookies on the response, and passes the new token on to the request. If the refresh fails, it clears all three.
-2. On signed-in-only paths without a session, it redirects to `/login?returnTo=<path>`. `returnTo` must be a same-origin relative path (`lib/links/safeReturnTo`), never a full URL.
-3. On every `/api` request that isn't GET or HEAD, it requires `Origin` (or `Sec-Fetch-Site: same-origin`) to match the app origin. GET routes never change data.
-4. It adds the security headers and the CSP nonce (§7).
+**Sign-in and refresh go to Cognito directly** (`USER_PASSWORD_AUTH`, `REFRESH_TOKEN_AUTH`, the web's own app client), as before 0.2. Google goes through the backend's `googleSignIn`. iOS uses the backend's `/cognito/login` and `/cognito/refreshToken` instead, which also check for bans there. The web moves to them in 1.1, once B7 lands (decided 2026-12-03).
+
+**`middleware.ts`, on every matched request** (Node runtime: SECRET_HASH needs `node:crypto`):
+1. **CSRF:** every `/api` request that isn't GET, HEAD or OPTIONS needs an `Origin` whose host equals `x-forwarded-host ?? host`, or, with no `Origin`, `Sec-Fetch-Site: same-origin`. Anything else is a 403 (`lib/http/csrf.ts`).
+   - The host comes from the headers because `req.nextUrl.host` is the server's own bind address.
+   - GET routes never change data.
+2. **Refresh:** when `togeda_at` is missing, invalid or expires within 2 minutes and `togeda_rt` exists (not on `/api/auth/*`), it refreshes with Cognito (`lib/auth/refresh.ts`).
+   - Concurrent requests share one call. A malformed cookie, or more than 10 attempts per IP per minute, means no call.
+   - The new token is verified, and its username must match `togeda_uid`.
+   - **Success:** the new cookie goes on the response, and on the request, so this same page or route sees it.
+   - **Refusal:** all three cookies are cleared.
+   - **Network failure:** the cookies stay.
+3. **Signed-in paths:** a signed-out request to one redirects to `/login?returnTo=<path>`, with `returnTo` from `lib/links/returnTo.ts` (`safeReturnTo`: a same-origin relative path, never a full URL). The list is empty until the first signed-in-only page.
+4. **Headers:** it adds the security headers and the CSP nonce (§7, from 0.4).
 
 **Server side:**
-- `getSession()` reads the cookies, verifies the JWT (JWKS cached; checks issuer, `token_use=access` and `client_id`) and is wrapped in React `cache()`.
-- `serverApi()` returns the backend acting as the user, or as the service account for public data.
-- Route handlers get the session from `defineRoute`.
+- `getSession()` (`lib/auth/session.ts`) reads the cookie and verifies the JWT, and is wrapped in React `cache()`.
+  - The JWKS is cached.
+  - It checks RS256, issuer, `exp`, `token_use=access` and `client_id`.
+- `lib/api/index.ts` builds the backend clients from it:
+  - `userApi(req)` for route handlers (401 without a session);
+  - `serverApi()` for server components: the backend acting as the user, or as the service account for a signed-out visitor.
+- They live in `lib/api`, not `lib/auth`, because `lib/api` already imports `lib/auth`.
+- Route handlers get the session from `defineRoute` (from 0.3).
 
 **Profile completeness:** `(main)/layout.tsx` checks `hasBasicInfo` (cached per request). A signed-in user with no profile goes to `/onboarding`, matching iOS's `authenticatedNoInformation`.
 
 **Browser side:**
-- `SessionProvider` gets `{ user: { id, username, firstName, photo }, status }` from the root layout and never holds a token.
-- `useSession()` replaces `useAuth()`.
-- Signing in posts to `/api/auth/*`, which sets the cookies. The client then calls `router.refresh()`.
+- `SessionProvider` gets the signed-in user from the root layout and never holds a token.
+  - In 0.2 the user is `{ id }`, the Cognito `username` claim. Name and photo still come from `/api/auth/me`; the (main) layout supplies them later.
+- `useSession()` gives `status`, `user`, `key`, `signedIn(user)` and `signOut()`.
+  - `key` changes on every sign-in and sign-out, and per-user fetches key on it.
+- It is seeded once from the server, then changed only by `signedIn`, `signOut`, or a 401 from any route (`SESSION_ENDED_EVENT` in `lib/app-api/core.ts`).
+  - It deliberately doesn't follow later server renders. The sign-in modal's About-you step has the cookie already, but counts as signed in only once the profile is saved.
+- Signing in posts to `/api/auth/*`, which sets the cookies and answers `{ success, user }`. The client calls `signedIn(user)`, which also runs `router.refresh()`.
 
-**Sign-out:** `POST /api/auth/logout` revokes the refresh token with Cognito (`RevokeToken`), clears every session cookie with the same attributes it was set with, and clears per-user localStorage (filters, recents, drafts), as iOS's `clearSession` does.
+**Sign-out:** `useSession().signOut()` flips to signed out at once, then calls `POST /api/auth/logout`.
+- The route revokes the refresh token with Cognito (`RevokeToken`, best effort) and clears every session cookie with the same attributes it was set with.
+- The client clears per-user localStorage (filters, recents, drafts, once they exist), as iOS's `clearSession` does. iOS doesn't revoke the refresh token.
+
+**Retired at launch (decided 2026-12-03):**
+- The pre-0.2 localStorage keys are deleted on load. The old `togeda_refresh` cookie (`Path=/api/auth`) is deleted by the next sign-in or sign-out, the only responses whose requests carry it. People signed in on the old site sign in once more.
+- The verify screen no longer reopens after a reload: login answers "not confirmed" and leads back to it.
 
 **Blocks:**
 - Any backend 403 with a `caseId` and an `errorCode` other than `BANNED_FROM_EVENT`/`BANNED_FROM_CLUB` is an account or device block.
@@ -254,7 +278,7 @@ export const eventKeys = {
 | Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries). |
 | Races | Search and live quotes debounce, abort the previous request through the query signal, and ignore stale replies. |
 
-`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and needs no token argument once the session is in cookies. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
+`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and takes no token argument: the session cookie rides along. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
 
 ## 6. Route handlers: `defineRoute`
 

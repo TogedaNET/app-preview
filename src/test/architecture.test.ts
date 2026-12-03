@@ -1,6 +1,6 @@
 // The folder rules of docs/web-app/ARCHITECTURE.md §3, checked on every `npm run check`:
 // which layer may import which, no slice reaching into another slice's server/ code, no cycles
-// between slices, and nothing back at the paths ticket 0.1 emptied.
+// between slices, nothing back at the paths tickets 0.1 and 0.2 emptied, and no token in the browser (0.2).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -88,7 +88,7 @@ describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
     expect([...new Set(cycles)]).toEqual([]);
   });
 
-  it("leaves the paths ticket 0.1 emptied empty", () => {
+  it("leaves the paths tickets 0.1 and 0.2 emptied empty", () => {
     const old = [
       "app/components",
       "lib/schemas.ts",
@@ -101,10 +101,28 @@ describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
       "lib/club-membership",
       "lib/app-api/index.ts",
       "lib/app-api/types.ts",
+      // 0.2: the session is in httpOnly cookies
+      "lib/session/AuthContext.tsx",
+      "app/auth/callback",
+      "app/api/auth/refresh",
     ];
     // Git keeps no empty folders, so only files count.
     const hasFiles = (p: string): boolean =>
       existsSync(p) && (statSync(p).isFile() || readdirSync(p).some((name) => hasFiles(join(p, name))));
     expect(old.filter((p) => hasFiles(join(SRC, p)))).toEqual([]);
+  });
+
+  it("keeps tokens out of the browser (0.2: they live in httpOnly cookies)", () => {
+    const sources = sourceFiles(SRC)
+      .filter((file) => !file.endsWith(".test.ts"))
+      .map((file) => ({ path: relative(SRC, file), text: readFileSync(file, "utf8") }));
+    // Only SessionProvider names the retired localStorage key, to delete it.
+    const oldTokenKey = sources.filter((f) => f.text.includes("togeda_token") && f.path !== "lib/session/SessionProvider.tsx");
+    // The browser never sends Authorization: only the server-only backend client does.
+    const authHeader = sources.filter(
+      (f) => /\bAuthorization\b|\bbearer\(/.test(f.text) && !f.path.startsWith("lib/api/"),
+    );
+    expect(oldTokenKey.map((f) => f.path)).toEqual([]);
+    expect(authHeader.map((f) => f.path)).toEqual([]);
   });
 });

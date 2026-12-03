@@ -8,8 +8,10 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 
 **Status (2026-12-03):**
 - **Ticket 0.1 is done** on `web/0.1-restructure`: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
+- **Ticket 0.2 is done** on `web/0.2-session-cookies`:
+  - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
+  - the browser knows only who is signed in (`useSession()`), and `<domain>Api` calls take no token.
 - **What is still old:**
-  - the access token lives in localStorage, and calls are `<domain>Api.x(token, …)` (until 0.2)
   - routes are hand-written, without `defineRoute` (until 0.3)
   - there is no TanStack Query (until 0.5)
   - there is no app shell (until 0.7)
@@ -109,10 +111,10 @@ Every call to the Togeda backend goes through a typed client built from the back
 - `src/lib/api/` is the server-only layer:
   - `client.ts`: base URL, timeout and middleware
   - `services/<tag>.ts`: one function per operationId
-  - `index.ts`: `serviceApi()`, `publicApi()` and `userApi(req)`
+  - `index.ts`: `serviceApi()`, `publicApi()`, `userApi(req)` (route handlers, from the session cookie) and `serverApi()` (server components: the user, or the service account when signed out)
   - `types.ts`: the spec aliases
 - `src/lib/app-api/` is the browser's typed client for our own `/api` routes:
-  - one client per domain (`eventsApi`, `participationApi`, `clubsApi`, `authApi`, `uploadsApi`)
+  - one client per domain (`eventsApi`, `participationApi`, `clubsApi`, `authApi`, `uploadsApi`); no token argument, because the session cookie rides along
   - the shared `call()` in `core.ts`
   - the response types in `types/<domain>.ts`, which each route declares with `NextResponse.json<T>()`
   - the zod schemas the routes validate with, in `schemas/<domain>.ts`
@@ -152,7 +154,7 @@ Every call to the Togeda backend goes through a typed client built from the back
 The details and the header values are in ARCHITECTURE §4, §6 and §7. The checklist for routes and client flows is in `.claude/skills/port-from-ios/references/web-rules.md`.
 
 **Tokens and secrets**
-- **(from 0.2)** Tokens live only in httpOnly, Secure, SameSite=Lax cookies.
+- Tokens live only in httpOnly, SameSite=Lax cookies (Secure, with the `__Host-` prefix, in production), owned by `lib/auth/cookies.ts`. Browser code reads who is signed in from `useSession()` and never sees a token.
 - Never put a token, password, personal data or secret in localStorage, a URL, a log line or a client bundle.
 - Only `NEXT_PUBLIC_*` values reach the browser, and only public keys go there.
 - Env is read through `src/env.js`.
@@ -163,7 +165,7 @@ The details and the header values are in ARCHITECTURE §4, §6 and §7. The chec
 - It answers a typed, minimal body (`Pick<>`), with `Cache-Control: private, no-store` when the data is per-user.
 
 **Requests**
-- GET never changes anything. Writes use POST, PUT, PATCH or DELETE, which the middleware checks for a same-origin `Origin` **(from 0.2)**.
+- GET never changes anything. Writes use POST, PUT, PATCH or DELETE, which the middleware checks for a same-origin `Origin` (`lib/http/csrf.ts`).
 
 **Never trust the browser** for amounts, identity or permissions:
 - The backend prices.
