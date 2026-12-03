@@ -15,14 +15,9 @@ export type AppApiResult<T, E = ErrorResponse> =
  */
 export const SESSION_ENDED_EVENT = "togeda:session-ended";
 
-export async function call<T, E = ErrorResponse>(
-  path: string,
-  init: RequestInit = {},
-  // Statuses the route answers with a success body even though they aren't 2xx (join: 409).
-  successStatuses: readonly number[] = [],
-): Promise<AppApiResult<T, E>> {
+export async function call<T, E = ErrorResponse>(path: string, init: RequestInit = {}): Promise<AppApiResult<T, E>> {
   const res = await fetch(path, init);
-  if (res.ok || successStatuses.includes(res.status)) {
+  if (res.ok) {
     // The one trusted boundary: the route declares this same T with NextResponse.json<T>().
     // A body that isn't JSON throws here, as res.json() always has.
     const data = (await res.json()) as T;

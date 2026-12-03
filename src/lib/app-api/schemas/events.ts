@@ -1,4 +1,5 @@
-// What the event routes accept (tickets, holds, check-in, host actions).
+// What the event routes accept in their body or query (tickets, holds, check-in, host actions).
+// The event itself is the path segment, checked by eventIdParams (~/lib/validation/params).
 import { z } from "zod";
 import type { OperationQuery, Schemas } from "~/lib/api/types";
 
@@ -28,25 +29,18 @@ export const ticketCartSchema = z.object({
     .transform((c) => (c === "" ? undefined : c)),
 }) satisfies z.ZodType<Schemas["TicketCartDto"], z.ZodTypeDef, unknown>;
 
-/** What the ticket-cart routes take: the cart plus the event it's for. */
-export const ticketCartRequestSchema = ticketCartSchema.extend({
-  postId: z.string().min(1).max(100),
-});
-
-export const releaseHoldParamSchema = z.object({
-  postId: z.string().min(1).max(100),
+/** The checkout whose seats to give back, when the browser knows its PaymentIntent. */
+export const releaseHoldQuerySchema = z.object({
   paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9]+$/).optional(),
 });
 
 // The browser's position: the route measures the distance to the event itself.
 export const confirmArrivalSchema = z.object({
-  postId: z.string().min(1).max(100),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 });
 
 /** The host starting or ending their event (startOrEndPost). */
 export const eventHostSchema = z.object({
-  postId: z.string().min(1).max(100),
   action: z.enum(["START", "END"]) satisfies z.ZodType<OperationQuery<"startOrEndPost">["action"]>,
 });

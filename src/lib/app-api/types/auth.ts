@@ -35,7 +35,7 @@ export type SignInResponse = { success: true; user: SessionUser };
 
 export type MeResponse = UserInfo;
 
-/** /api/auth/me answers 404 with this when the person has no profile yet. */
+/** /api/users/me answers 404 with this when the person has no profile yet. */
 export type MeNotFoundResponse = ErrorResponse & { needsProfile: true };
 
 /** user is null when the password wasn't sent: the account is confirmed and the person signs in. */

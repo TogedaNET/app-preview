@@ -1,6 +1,7 @@
 // The folder rules of docs/web-app/ARCHITECTURE.md §3, checked on every `npm run check`:
 // which layer may import which, no slice reaching into another slice's server/ code, no cycles
-// between slices, nothing back at the paths tickets 0.1 and 0.2 emptied, and no token in the browser (0.2).
+// between slices, nothing back at the paths tickets 0.1–0.3 emptied, no token in the browser (0.2),
+// every route handler built with defineRoute and `server-only` on every server file (0.3).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -88,7 +89,7 @@ describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
     expect([...new Set(cycles)]).toEqual([]);
   });
 
-  it("leaves the paths tickets 0.1 and 0.2 emptied empty", () => {
+  it("leaves the paths tickets 0.1, 0.2 and 0.3 emptied empty", () => {
     const old = [
       "app/components",
       "lib/schemas.ts",
@@ -105,6 +106,25 @@ describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
       "lib/session/AuthContext.tsx",
       "app/auth/callback",
       "app/api/auth/refresh",
+      // 0.3: the /api URLs regrouped by domain
+      "app/api/auth/me",
+      "app/api/auth/profile",
+      "app/api/cancel-join",
+      "app/api/club-membership",
+      "app/api/club-status",
+      "app/api/club-subscription",
+      "app/api/club-tier-fees",
+      "app/api/confirm-arrival",
+      "app/api/event-host",
+      "app/api/event-status",
+      "app/api/event-tickets",
+      "app/api/join",
+      "app/api/leave",
+      "app/api/payment-sheet",
+      "app/api/post-fees",
+      "app/api/ticket-cart",
+      "app/api/upload",
+      "lib/app-api/schemas/participation.ts",
     ];
     // Git keeps no empty folders, so only files count.
     const hasFiles = (p: string): boolean =>
@@ -124,5 +144,33 @@ describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
     );
     expect(oldTokenKey.map((f) => f.path)).toEqual([]);
     expect(authHeader.map((f) => f.path)).toEqual([]);
+  });
+
+  it("builds every route handler with defineRoute (0.3)", () => {
+    const routes = sourceFiles(join(SRC, "app", "api")).filter((file) => file.endsWith("route.ts"));
+    expect(routes.length).toBeGreaterThan(0);
+    const offenders = routes.flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      const handlers = [...text.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var)\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b(.*)$/gm)];
+      const bad = handlers.filter(([, , rest]) => !/^\s*=\s*defineRoute\(/.test(rest ?? ""));
+      const reexports = /^export\s*\{/m.test(text);
+      return handlers.length === 0 || bad.length > 0 || reexports ? [relative(SRC, file)] : [];
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("starts every server-only file with `import \"server-only\"` (0.3)", () => {
+    const server = sourceFiles(SRC)
+      .map((file) => relative(SRC, file))
+      .filter(
+        (path) =>
+          !path.endsWith(".test.ts") &&
+          (/^lib\/(api|auth|http)\//.test(path) || /^features\/[^/]+\/server\//.test(path)) &&
+          // Types only, so client components may `import type` them (CLAUDE.md, Backend API rule 1).
+          path !== "lib/api/types.ts",
+      );
+    expect(server.length).toBeGreaterThan(0);
+    const missing = server.filter((path) => !/^import "server-only";$/m.test(readFileSync(join(SRC, path), "utf8").split("\n").slice(0, 3).join("\n")));
+    expect(missing).toEqual([]);
   });
 });

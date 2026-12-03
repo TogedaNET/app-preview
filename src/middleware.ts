@@ -43,7 +43,7 @@ export async function middleware(req: NextRequest) {
     needsRefresh(access, Date.now() / 1000, REFRESH_WINDOW_SECONDS)
   ) {
     if (!looksLikeSession(refreshToken, username)) outcome = { kind: "refused" };
-    else if (hit(`session:refresh:${clientIp(req)}`, REFRESHES_PER_MINUTE)) {
+    else if (await hit(`session:refresh:${clientIp(req)}`, REFRESHES_PER_MINUTE)) {
       outcome = await refreshSession(refreshToken, username);
     }
     // Over the limit: Cognito isn't asked; the request goes on with what it has.

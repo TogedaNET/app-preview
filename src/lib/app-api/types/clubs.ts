@@ -16,16 +16,16 @@ import type {
   TierPriceChange,
 } from "~/lib/api/types";
 import type {
-  clubSubscriptionSchema,
   priceChangeDecisionSchema,
   subscribeTierSchema,
 } from "../schemas/clubs";
 
-export type SubscribeTierRequest = z.input<typeof subscribeTierSchema>;
+// The browser passes the club (and tier) with the body; the client puts them in the path.
+export type SubscribeTierRequest = { clubId: string } & z.input<typeof subscribeTierSchema>;
 
-export type ClubSubscriptionRequest = z.input<typeof clubSubscriptionSchema>;
+export type ClubSubscriptionRequest = { clubId: string };
 
-export type PriceChangeDecisionRequest = z.input<typeof priceChangeDecisionSchema>;
+export type PriceChangeDecisionRequest = { clubId: string; tierId: string } & z.input<typeof priceChangeDecisionSchema>;
 
 /**
  * "NONE" and "NORMAL" are the route's defaults when the backend leaves the fields out.

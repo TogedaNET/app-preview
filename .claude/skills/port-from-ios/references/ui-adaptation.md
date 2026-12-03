@@ -108,7 +108,7 @@ Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); tic
 | Lottie success checkmark | A short CSS/SVG check animation (`motion-safe:`) | No lottie-web without asking. |
 | Haptics | Nothing, or a pressed state | |
 | `TextField` with a keyboard toolbar | A `<form>` (Enter submits) of `Field`s with labels | |
-| PhotosUI and crop | File input plus `react-easy-crop` (see `AuthModal.tsx` cropper), then `/api/upload/presign` | Validate type and size before upload. |
+| PhotosUI and crop | File input plus `react-easy-crop` (see `AuthModal.tsx` cropper), then `/api/uploads/presign` | Validate type and size before upload. |
 | Add to calendar (EventKit) | A "Google Calendar" link plus an `.ics` download | |
 | `ShareLink` | `navigator.share` when available, else copy the link with a "Link copied" toast | |
 | Stripe PaymentSheet | `StripeCheckout` inside the `Sheet` | |

@@ -11,8 +11,11 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - **Ticket 0.2 is done** on `web/0.2-session-cookies`:
   - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
   - the browser knows only who is signed in (`useSession()`), and `<domain>Api` calls take no token.
+- **Ticket 0.3 is done** on `web/0.3-route-kit`:
+  - every `/api` route is built with `defineRoute` (`src/lib/http/defineRoute.ts`), and a test enforces it;
+  - the routes are grouped by domain (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, `/api/users/me`);
+  - every route has a rate limit, counted per person when signed in.
 - **What is still old:**
-  - routes are hand-written, without `defineRoute` (until 0.3)
   - there is no TanStack Query (until 0.5)
   - there is no app shell (until 0.7)
 
@@ -94,6 +97,7 @@ The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
 - Pages: `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]`, `/messages/[chatId]`, …
 - Share links always come from `lib/links` and keep the `https://app.togeda.net/in-app/<kind>?id=` form. The installed app opens those; otherwise the web renders the page in place.
 - Legacy `/event?id=` and `/club?id=` redirect.
+- Our own routes: `/api/<domain>/[id]/<action>` (`/api/events/[eventId]/cart/fees`, `/api/clubs/[clubId]/tiers/[tierId]/fees`). The signed-in person's own data is under `/api/users/me`. `/api/auth/*` is only for signing in and out: the middleware doesn't refresh the session there.
 
 **Signed-out visitors** see event and club pages and the welcome page at `/`. Everything else needs sign-in.
 
@@ -111,7 +115,7 @@ Every call to the Togeda backend goes through a typed client built from the back
 - `src/lib/api/` is the server-only layer:
   - `client.ts`: base URL, timeout and middleware
   - `services/<tag>.ts`: one function per operationId
-  - `index.ts`: `serviceApi()`, `publicApi()`, `userApi(req)` (route handlers, from the session cookie) and `serverApi()` (server components: the user, or the service account when signed out)
+  - `index.ts`: `serviceApi()`, `publicApi()` and `serverApi()` (server components: the user, or the service account when signed out). Route handlers get theirs from `defineRoute`.
   - `types.ts`: the spec aliases
 - `src/lib/app-api/` is the browser's typed client for our own `/api` routes:
   - one client per domain (`eventsApi`, `participationApi`, `clubsApi`, `authApi`, `uploadsApi`); no token argument, because the session cookie rides along
@@ -141,7 +145,7 @@ Every call to the Togeda backend goes through a typed client built from the back
 
 1. Check that it's in `openapi/openapi.yaml`. If not, refresh the spec with `/update-openapi prod`. If the endpoint is only on dev, it waits until it reaches prod (rule 5).
 2. Add a function named after its operationId to `src/lib/api/services/<tag>.ts`, wrapped in `unwrap("<operationId>", client.<METHOD>(...))`. For a new tag, add a new file and register it in `createTogedaApi` (`src/lib/api/index.ts`).
-3. Call it from a route handler or a server loader. Map failures with `routeError` (`src/lib/http/route-helpers.ts`; from 0.3, `defineRoute` does it), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
+3. Call it from a route handler (built with `defineRoute`, `src/lib/http/defineRoute.ts`) or a server loader. In a route, let failures throw: `defineRoute` maps them, bans and blocks included. Catch only a case the route answers differently (`users/me` turns a 404 into `needsProfile`), with `isNotFound`, `isConflict` and the others in `src/lib/api/errors.ts`.
 4. If the UI names the type, add an alias to `src/lib/api/types.ts`.
 5. If the browser calls a new route, add its input schema to `src/lib/app-api/schemas/<domain>.ts`, its types to `types/<domain>.ts` and a function to the domain's client (`src/lib/app-api/<domain>.ts`), then a query or mutation hook in the feature's `hooks/` (from 0.5).
 
@@ -160,9 +164,10 @@ The details and the header values are in ARCHITECTURE §4, §6 and §7. The chec
 - Env is read through `src/env.js`.
 
 **Every route handler**
-- **(from 0.3)** Built with `defineRoute`. Before that, follow the skeleton in `web-rules.md`.
-- It runs, in this order: a rate limit (mandatory for writes and costly reads), the session, zod validation of every input, the call, `routeError`.
-- It answers a typed, minimal body (`Pick<>`), with `Cache-Control: private, no-store` when the data is per-user.
+- Built with `defineRoute` (`src/lib/http/defineRoute.ts`; the skeleton is in `web-rules.md`). `src/test/architecture.test.ts` fails on a handler that isn't.
+- It runs, in this order: the session read (a local JWT check), the rate limit (required on every route; per person when signed in, else per IP; sign-in routes always per IP), 401, zod validation of the path, query and body, the call, the error mapping (`routeError`: bans, blocks, 409, 5xx).
+- `forwardMessage` is stated on every route: the backend's message goes to the person only when it is written for them. A ban's message always does, as on iOS.
+- It answers a typed, minimal body (`Pick<>`). Every answer carries `Cache-Control: private, no-store`.
 
 **Requests**
 - GET never changes anything. Writes use POST, PUT, PATCH or DELETE, which the middleware checks for a same-origin `Origin` (`lib/http/csrf.ts`).
@@ -298,4 +303,4 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 3. It waits for a go.
 4. It builds, tests and checks the result in Chrome.
 
-Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.1, including the re-checked known-issues table in `web-rules.md`.
+Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.3, including the re-checked known-issues table in `web-rules.md`.

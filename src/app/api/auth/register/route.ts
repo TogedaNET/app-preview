@@ -1,26 +1,22 @@
-import { type NextRequest, NextResponse } from "next/server";
-import { parseBody } from "~/lib/http/route-helpers";
-import { cognitoSignUp } from "~/lib/auth/cognito";
-import { rateLimit } from "~/lib/http/rate-limit";
+import { NextResponse } from "next/server";
+import { CognitoError, cognitoSignUp } from "~/lib/auth/cognito";
+import { defineRoute } from "~/lib/http/defineRoute";
 import { registerSchema } from "~/lib/app-api/schemas/auth";
-import type { SuccessResponse } from "~/lib/app-api/types/common";
+import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types/common";
 
-export async function POST(req: NextRequest) {
-  const limited = rateLimit(req, "auth:register", 5);
-  if (limited) return limited;
-
-  try {
-    const parsed = await parseBody(req, registerSchema);
-    if (parsed.error) return parsed.error;
-    const { email, password } = parsed.data;
-
-    await cognitoSignUp(email, password);
+export const POST = defineRoute({
+  rateLimit: { key: "auth:register", perMinute: 5 },
+  auth: "none",
+  body: registerSchema,
+  async handler({ body }) {
+    try {
+      await cognitoSignUp(body.email, body.password);
+    } catch (err) {
+      if (!(err instanceof CognitoError)) throw err;
+      // Cognito's own words, until ticket 1.1 maps its codes to iOS's copy.
+      return NextResponse.json<ErrorResponse>({ error: err.message, code: err.code }, { status: 400 });
+    }
     return NextResponse.json<SuccessResponse>({ success: true });
-  } catch (err) {
-    const error = err as NodeJS.ErrnoException & { message: string };
-    return NextResponse.json(
-      { error: error.message, code: error.code ?? "UnknownError" },
-      { status: 400 }
-    );
-  }
-}
+  },
+  errors: { fallback: "Registration failed", forwardMessage: false },
+});

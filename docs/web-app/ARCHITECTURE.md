@@ -126,7 +126,7 @@ src/
 │  │                                 schemas/<domain>.ts (zod the routes validate with), errors.ts
 │  ├─ session/                       the client session: SessionProvider/useSession (who, never a token)
 │  ├─ auth/                          server-only: cookies, session (getSession), refresh, verify-jwt, cognito
-│  ├─ http/                          server-only: csrf, rate-limit (+ store), route-helpers (parse, routeError), defineRoute (0.3)
+│  ├─ http/                          server-only: csrf, rate-limit (+ store), route-helpers (validate, routeError), defineRoute
 │  ├─ query/                         QueryClient factory, query key factory, prefetch/hydrate helpers
 │  ├─ format/                        money, dates, numbers (K/M/B), text
 │  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
@@ -221,17 +221,14 @@ Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-coo
 - `getSession()` (`lib/auth/session.ts`) reads the cookie and verifies the JWT, and is wrapped in React `cache()`.
   - The JWKS is cached.
   - It checks RS256, issuer, `exp`, `token_use=access` and `client_id`.
-- `lib/api/index.ts` builds the backend clients from it:
-  - `userApi(req)` for route handlers (401 without a session);
-  - `serverApi()` for server components: the backend acting as the user, or as the service account for a signed-out visitor.
-- They live in `lib/api`, not `lib/auth`, because `lib/api` already imports `lib/auth`.
-- Route handlers get the session from `defineRoute` (from 0.3).
+- `lib/api/index.ts` builds `serverApi()` from it, for server components: the backend acting as the user, or as the service account for a signed-out visitor. It lives in `lib/api`, not `lib/auth`, because `lib/api` already imports `lib/auth`.
+- Route handlers get the session and the backend acting as the user from `defineRoute` (§6), which reads the access-token cookie with `readSession()`.
 
 **Profile completeness:** `(main)/layout.tsx` checks `hasBasicInfo` (cached per request). A signed-in user with no profile goes to `/onboarding`, matching iOS's `authenticatedNoInformation`.
 
 **Browser side:**
 - `SessionProvider` gets the signed-in user from the root layout and never holds a token.
-  - In 0.2 the user is `{ id }`, the Cognito `username` claim. Name and photo still come from `/api/auth/me`; the (main) layout supplies them later.
+  - In 0.2 the user is `{ id }`, the Cognito `username` claim. Name and photo still come from `/api/users/me`; the (main) layout supplies them later.
 - `useSession()` gives `status`, `user`, `key`, `signedIn(user)` and `signOut()`.
   - `key` changes on every sign-in and sign-out, and per-user fetches key on it.
 - It is seeded once from the server, then changed only by `signedIn`, `signOut`, or a 401 from any route (`SESSION_ENDED_EVENT` in `lib/app-api/core.ts`).
@@ -282,28 +279,39 @@ export const eventKeys = {
 
 ## 6. Route handlers: `defineRoute`
 
-Every handler is built with one helper (`lib/http/defineRoute.ts`, Stage 0.3), so the security steps can't be forgotten:
+Every handler is built with one helper (`lib/http/defineRoute.ts`, Stage 0.3), so the security steps can't be forgotten. `src/test/architecture.test.ts` fails on a route handler that isn't.
 
 ```ts
+// src/app/api/events/[eventId]/join/route.ts
 export const POST = defineRoute({
-  rateLimit: { key: "events:join", perMinute: 10 },   // required for writes and costly reads
-  auth: "user",                                        // "user" | "service" | "none"
-  body: joinSchema,                                    // or query: …, params: …
-  async handler({ api, body, params }) {
-    const res = await api.posts.tryToJoinPost(params.eventId);
-    return json<JoinResponse>(pickJoin(res));          // T comes from lib/app-api/types/<domain>.ts
+  rateLimit: { key: "events:join", perMinute: 10 },    // required on every route
+  auth: "user",                                        // "user" | "none"
+  params: eventIdParams,                               // and/or query: …, body: … (zod)
+  async handler({ api, params }) {
+    await api.posts.tryToJoinPost(params.eventId);
+    return NextResponse.json<SuccessResponse>({ success: true }); // T from lib/app-api/types/<domain>.ts
   },
-  errors: { fallback: "Couldn't join the event", forwardMessage: true, conflictIsSuccess: true },
+  errors: { fallback: "Couldn't join the event. Please try again.", forwardMessage: true, conflictIsSuccess: true },
 });
 ```
 
 It does, in order:
-1. Rate limit, keyed by user id when signed in, else by IP. The store sits behind an interface so Redis can replace memory in one file.
-2. Session.
-3. zod validation (400 `{ error }`).
-4. The handler.
-5. Error mapping through `routeError`, with the `isNotFound`/`isConflict`/`isBan`/`isAccountBlocked` branches.
-6. `Cache-Control: private, no-store` on user data.
+1. **Session** (`auth: "user"`): the access-token cookie, verified locally. The pool's keys are cached, and jose refetches them at most every 30 s, so this costs no network call.
+2. **Rate limit**, keyed by the person when step 1 found one, else by IP. `auth: "none"` routes (signing in and out) always key by IP, so collecting sessions can't buy more password guesses. 429 `{ error }` over the limit. The store sits behind an interface (`RateLimitStore` in `lib/http/rate-limit.ts`), so Redis (8.3) replaces memory in one line.
+3. **401** `{ error: "Unauthorized" }` when the route needs a session and there is none.
+4. **zod** on the path segments, the query and the JSON body: 400 `{ error }`.
+5. **The handler.** It gets `{ req, api, user, params, query, body }`. It may catch a case of its own and lets the rest throw.
+6. **Error mapping** (`routeError` in `lib/http/route-helpers.ts`):
+   - a club or event ban (`isBan`): 403 with the backend's message, whatever `forwardMessage` says, as iOS's `AppError.banMessage`;
+   - an account or device block (`isAccountBlocked`): 403 `{ code, caseId }`;
+   - a 409 on a route with `conflictIsSuccess`: 200 `{ success: true }`;
+   - any other backend error: its status (5xx becomes 502), `{ error, code }`, the backend's message only when `forwardMessage` is true;
+   - anything else: 500 with the fallback, and one log line with the route key and the error's name.
+7. **`Cache-Control: private, no-store`** on every answer.
+
+`auth: "service"` (the read-only service account) is added when a route first needs it.
+
+**URLs:** `/api/<domain>/[id]/<action>`, for example `/api/events/[eventId]/cart/fees` and `/api/clubs/[clubId]/tiers/[tierId]/fees`. The signed-in person's own data is under `/api/users/me`. `/api/auth/*` is only for signing in and out, because the middleware doesn't refresh the session there. The `*Api` clients in `lib/app-api` build the paths; `src/test/api-routes.test.ts` checks that each client call reaches a route with the method it exports.
 
 ## 7. Security
 

@@ -1,8 +1,5 @@
 import "server-only";
-import { type NextRequest, NextResponse } from "next/server";
-import type { ErrorResponse } from "~/lib/app-api/types/common";
-import { sessionCookies } from "~/lib/auth/cookies";
-import { getSession, readSession } from "~/lib/auth/session";
+import { getSession } from "~/lib/auth/session";
 import type { VerifiedUser } from "~/lib/auth/verify-jwt";
 import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
@@ -26,29 +23,13 @@ export function createTogedaApi(auth: ApiAuth) {
 
 export type TogedaApi = ReturnType<typeof createTogedaApi>;
 
+// Route handlers get the backend acting as the signed-in person from defineRoute (~/lib/http/defineRoute).
+
 /** The read-only service account, for public pages. */
 export const serviceApi = () => createTogedaApi({ kind: "service" });
 
 /** No Authorization header, for operations with no security in the spec. */
 export const publicApi = () => createTogedaApi({ kind: "none" });
-
-/**
- * For route handlers: the backend acting as the signed-in person (the session cookie, verified),
- * or `{ error }` with the 401 to return as is.
- */
-export async function userApi(
-  req: NextRequest,
-): Promise<
-  | { api: TogedaApi; user: VerifiedUser; error?: never }
-  | { error: NextResponse<ErrorResponse>; api?: never; user?: never }
-> {
-  const session = await readSession(req.cookies.get(sessionCookies.names.access)?.value);
-  if (!session) return { error: NextResponse.json<ErrorResponse>({ error: "Unauthorized" }, { status: 401 }) };
-  return {
-    api: createTogedaApi({ kind: "user", token: session.accessToken }),
-    user: session.user,
-  };
-}
 
 /**
  * For server components: the backend acting as the signed-in person, or as the read-only service

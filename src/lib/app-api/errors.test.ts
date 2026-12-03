@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { banMessage, failureMessage, isAccountBlocked } from "./errors";
 
 const fail = (status: number, code?: string, error?: string) => ({ ok: false as const, status, data: { code, error } });
+const blocked = (status: number, code?: string, caseId?: string) => ({ ok: false as const, status, data: { code, caseId } });
 
 describe("banMessage", () => {
   it("is the message of a ban 403, with iOS's fallback", () => {
@@ -13,13 +14,19 @@ describe("banMessage", () => {
     expect(banMessage(fail(403))).toBeNull();
     expect(banMessage(fail(400, "BANNED_FROM_CLUB"))).toBeNull();
   });
-  it("spots a blocked account or device", () => {
-    expect(isAccountBlocked(fail(403, "ACCOUNT_BANNED"))).toBe(true);
-    expect(isAccountBlocked(fail(403, "DEVICE_BLOCKED"))).toBe(true);
-    expect(isAccountBlocked(fail(403, "BANNED_FROM_CLUB"))).toBe(false);
+  it("spots a blocked account or device by its case, as iOS does", () => {
+    expect(isAccountBlocked(blocked(403, "ACCOUNT_BANNED", "case-1"))).toBe(true);
+    expect(isAccountBlocked(blocked(403, "DEVICE_BLOCKED", "case-1"))).toBe(true);
+    // The spec: an unrecognised code is still a block.
+    expect(isAccountBlocked(blocked(403, "SOME_FUTURE_BLOCK", "case-1"))).toBe(true);
+  });
+  it("leaves bans and ordinary refusals alone", () => {
+    expect(isAccountBlocked(blocked(403, "BANNED_FROM_CLUB", "case-1"))).toBe(false);
+    expect(isAccountBlocked(blocked(403, "ACCOUNT_BANNED"))).toBe(false);
+    expect(isAccountBlocked(blocked(403, undefined, "case-1"))).toBe(false);
     expect(isAccountBlocked(fail(403))).toBe(false);
     expect(isAccountBlocked(fail(403, "TIER_SUBSCRIPTION_REQUIRED"))).toBe(false);
-    expect(isAccountBlocked(fail(401, "ACCOUNT_BANNED"))).toBe(false);
+    expect(isAccountBlocked(blocked(401, "ACCOUNT_BANNED", "case-1"))).toBe(false);
   });
 });
 

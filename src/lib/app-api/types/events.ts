@@ -16,14 +16,15 @@ import type {
 import type {
   confirmArrivalSchema,
   eventHostSchema,
-  ticketCartRequestSchema,
+  ticketCartSchema,
 } from "../schemas/events";
 
-export type ConfirmArrivalRequest = z.input<typeof confirmArrivalSchema>;
+// The browser passes the event with the body; the client puts it in the path.
+export type ConfirmArrivalRequest = { postId: string } & z.input<typeof confirmArrivalSchema>;
 
-export type TicketCartRequest = z.input<typeof ticketCartRequestSchema>;
+export type TicketCartRequest = { postId: string } & z.input<typeof ticketCartSchema>;
 
-export type EventHostRequest = z.input<typeof eventHostSchema>;
+export type EventHostRequest = { postId: string } & z.input<typeof eventHostSchema>;
 
 /**
  * The event as the signed-in viewer sees it: what the join sheet decides with (iOS reloads the

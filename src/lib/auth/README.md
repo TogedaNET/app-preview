@@ -8,4 +8,4 @@
 - `verify-jwt.ts`: the access-token check (RS256, issuer, `exp`, `token_use`, `client_id`).
 - `cognito.ts`: the Cognito calls (plain fetch), `CognitoError`.
 
-The backend clients built from the session (`userApi`, `serverApi`) are in `src/lib/api/index.ts`.
+The backend client built from the session for server components (`serverApi`) is in `src/lib/api/index.ts`; route handlers get theirs from `defineRoute` (`src/lib/http/defineRoute.ts`).

@@ -39,7 +39,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | **0** | **Foundation** | | | | |
 | 0.1 | `restructure` | L | — | ✓ | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
 | 0.2 | `session-cookies` | L | 0.1 | ✓ | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
-| 0.3 | `route-kit` | M | 0.2 | | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
+| 0.3 | `route-kit` | M | 0.2 | ✓ | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
 | 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
 | 0.6 | `design-tokens` | M | 0.1 | | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
@@ -224,6 +224,18 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - The rate limiter keys on the user id when signed in, and its store sits behind an interface.
 - `Cache-Control: private, no-store` on user data.
 - `forwardMessage` decided per route (web-rules §4).
+- **Done** on `web/0.3-route-kit` (spec: `ios-port/route-kit/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - the URLs are regrouped now: 34 route files, one handler each, under `/api/auth`, `/api/users/me`, `/api/events/[eventId]`, `/api/clubs/[clubId]` and `/api/uploads`;
+    - the session is read (a local JWT check) before the rate limit, so the limit counts per person; sign-in routes always count per IP.
+  - **What changed on the way:**
+    - `/api/auth/me` and `/api/auth/profile` became `/api/users/me` and `/api/users/me/profile`, because the middleware doesn't refresh the session under `/api/auth/`;
+    - the flat-price payment sheet is a POST (it creates a PaymentIntent);
+    - join's 409 answers 200, and `call()` lost its success-status argument;
+    - the browser's `isAccountBlocked` follows iOS: a 403 with a `caseId` and any code that isn't a ban;
+    - a ban's message reaches the Removed page on every route;
+    - `userApi(req)`, `rateLimit()`, `parseBody()` and `parseParams()` are gone, all replaced by `defineRoute`.
+  - **New checks:** `src/test/architecture.test.ts` requires `defineRoute` on every handler and `import "server-only"` on every server file; `src/test/api-routes.test.ts` checks each client call against the route files.
 
 ### 0.4 · Security headers · `security-headers`
 

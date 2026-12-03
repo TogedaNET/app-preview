@@ -1,0 +1,125 @@
+// Every browser client call (src/lib/app-api) reaches a route that exists, with the method that
+// route exports, and every route has a client call (ticket 0.3 regrouped the /api URLs).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { authApi } from "~/lib/app-api/auth";
+import { clubsApi } from "~/lib/app-api/clubs";
+import { eventsApi } from "~/lib/app-api/events";
+import { participationApi } from "~/lib/app-api/participation";
+import { uploadsApi } from "~/lib/app-api/uploads";
+
+const API = resolve(__dirname, "../app/api");
+
+const cart = { items: [{ ticketId: "t1", quantity: 2 }] };
+const profile = {
+  firstName: "A",
+  lastName: "B",
+  gender: "FEMALE" as const,
+  birthDate: "2000-01-01",
+  visibleGender: true,
+  occupation: "",
+  phoneNumber: "",
+  profilePhotos: [],
+  subToEmail: false,
+  location: { name: "", address: "", city: "", state: "", country: "", latitude: 0, longitude: 0 },
+  interests: [],
+};
+
+// [name, call, the route file it must reach, the method, the JSON body it must send]
+const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> = [
+  ["authApi.getMe", () => authApi.getMe(), "users/me", "GET"],
+  ["authApi.saveProfile", () => authApi.saveProfile(profile), "users/me/profile", "POST", profile],
+  ["authApi.googleSignIn", () => authApi.googleSignIn("code"), "auth/google", "POST", { code: "code" }],
+  ["authApi.login", () => authApi.login({ email: "a@b.co", password: "p" }), "auth/login", "POST"],
+  ["authApi.register", () => authApi.register({ email: "a@b.co", password: "password" }), "auth/register", "POST"],
+  ["authApi.verify", () => authApi.verify({ email: "a@b.co", code: "123456" }), "auth/verify", "POST"],
+  ["authApi.resendCode", () => authApi.resendCode({ email: "a@b.co" }), "auth/resend", "POST"],
+  ["authApi.logout", () => authApi.logout(), "auth/logout", "POST"],
+
+  ["eventsApi.getEventStatus", () => eventsApi.getEventStatus("EV1"), "events/[eventId]/status", "GET"],
+  ["eventsApi.getPostFees", () => eventsApi.getPostFees("EV1"), "events/[eventId]/fees", "GET"],
+  ["eventsApi.getPaymentSheet", () => eventsApi.getPaymentSheet("EV1"), "events/[eventId]/payment-sheet", "POST"],
+  ["eventsApi.getEventTickets", () => eventsApi.getEventTickets("EV1"), "events/[eventId]/tickets", "GET"],
+  ["eventsApi.getTicketCartFees", () => eventsApi.getTicketCartFees({ postId: "EV1", ...cart }), "events/[eventId]/cart/fees", "POST", cart],
+  ["eventsApi.joinWithTicketCart", () => eventsApi.joinWithTicketCart({ postId: "EV1", ...cart }), "events/[eventId]/cart/join", "POST", cart],
+  ["eventsApi.getTicketCartPaymentSheet", () => eventsApi.getTicketCartPaymentSheet({ postId: "EV1", ...cart }), "events/[eventId]/cart/payment-sheet", "POST", cart],
+  ["eventsApi.releaseCheckoutHold", () => eventsApi.releaseCheckoutHold("EV1", "pi_1"), "events/[eventId]/cart/hold", "DELETE"],
+  ["eventsApi.confirmArrival", () => eventsApi.confirmArrival({ postId: "EV1", latitude: 1, longitude: 2 }), "events/[eventId]/arrival", "POST", { latitude: 1, longitude: 2 }],
+  ["eventsApi.startOrEndEvent", () => eventsApi.startOrEndEvent({ postId: "EV1", action: "START" }), "events/[eventId]/start-or-end", "POST", { action: "START" }],
+  ["eventsApi.deleteEvent", () => eventsApi.deleteEvent("EV1"), "events/[eventId]", "DELETE"],
+
+  ["participationApi.join event", () => participationApi.join({ type: "event", id: "EV1" }), "events/[eventId]/join", "POST"],
+  ["participationApi.leave event", () => participationApi.leave({ type: "event", id: "EV1" }), "events/[eventId]/leave", "POST"],
+  ["participationApi.cancelJoin event", () => participationApi.cancelJoin({ id: "EV1" }), "events/[eventId]/cancel-join", "POST"],
+  ["participationApi.join club", () => participationApi.join({ type: "club", id: "CL1" }), "clubs/[clubId]/join", "POST"],
+  ["participationApi.leave club", () => participationApi.leave({ type: "club", id: "CL1" }), "clubs/[clubId]/leave", "POST"],
+  ["participationApi.cancelJoin club", () => participationApi.cancelJoin({ type: "club", id: "CL1" }), "clubs/[clubId]/cancel-join", "POST"],
+
+  ["clubsApi.getClubStatus", () => clubsApi.getClubStatus("CL1"), "clubs/[clubId]/status", "GET"],
+  ["clubsApi.getClubMembership", () => clubsApi.getClubMembership("CL1"), "clubs/[clubId]/membership", "GET"],
+  ["clubsApi.getClubTierFees", () => clubsApi.getClubTierFees("CL1", "TI1"), "clubs/[clubId]/tiers/[tierId]/fees", "GET"],
+  ["clubsApi.subscribeToTier", () => clubsApi.subscribeToTier({ clubId: "CL1", tierId: "TI1", timing: "IMMEDIATE" }), "clubs/[clubId]/subscription", "POST", { tierId: "TI1", timing: "IMMEDIATE" }],
+  ["clubsApi.updateSubscriptionCard", () => clubsApi.updateSubscriptionCard({ clubId: "CL1" }), "clubs/[clubId]/subscription/card", "POST"],
+  ["clubsApi.retrySubscriptionPayment", () => clubsApi.retrySubscriptionPayment({ clubId: "CL1" }), "clubs/[clubId]/subscription/retry-payment", "POST"],
+  ["clubsApi.cancelPendingTierSwitch", () => clubsApi.cancelPendingTierSwitch({ clubId: "CL1" }), "clubs/[clubId]/subscription/pending-tier", "DELETE"],
+  ["clubsApi.resolvePriceChange", () => clubsApi.resolvePriceChange({ clubId: "CL1", tierId: "TI1", decision: "accept" }), "clubs/[clubId]/tiers/[tierId]/price-change", "POST", { decision: "accept" }],
+
+  ["uploadsApi.uploadPhoto", () => uploadsApi.uploadPhoto(new FormData()), "uploads/presign", "POST"],
+];
+
+/** The request a client call sends, with the test ids turned back into the route's [segments]. */
+async function sent(call: () => Promise<unknown>) {
+  const fetchMock = vi.fn(async (..._args: [string, RequestInit?]) => new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+  await call();
+  const [url, init] = fetchMock.mock.calls[0] ?? ["", undefined];
+  const [path = "", query] = url.split("?");
+  const route = path
+    .replace(/^\/api\//, "")
+    .replace(/^events\/EV1/, "events/[eventId]")
+    .replace(/^clubs\/CL1/, "clubs/[clubId]")
+    .replace("/tiers/TI1", "/tiers/[tierId]");
+  const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+  return { route, query, method: init?.method ?? "GET", body };
+}
+
+function routeFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return routeFiles(path);
+    return name === "route.ts" ? [relative(API, dir)] : [];
+  });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the /api routes and their browser clients", () => {
+  it.each(calls)("%s reaches its route", async (_, call, route, method, body) => {
+    const request = await sent(call);
+    expect(request.route).toBe(route);
+    expect(request.method).toBe(method);
+    if (body !== undefined) expect(request.body).toEqual(body);
+
+    const file = join(API, route, "route.ts");
+    expect(existsSync(file), `${route}/route.ts`).toBe(true);
+    expect(readFileSync(file, "utf8")).toContain(`export const ${method} = defineRoute(`);
+  });
+
+  it("puts the checkout in the hold's query, not the event", async () => {
+    expect((await sent(() => eventsApi.releaseCheckoutHold("EV1", "pi_1"))).query).toBe("paymentIntentId=pi_1");
+    expect((await sent(() => eventsApi.releaseCheckoutHold("EV1"))).query).toBeUndefined();
+  });
+
+  it("encodes ids in the path", async () => {
+    const fetchMock = vi.fn(async (..._args: [string, RequestInit?]) => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await eventsApi.getEventStatus("a/b?c");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/events/a%2Fb%3Fc/status");
+  });
+
+  it("has a client call for every route", () => {
+    const reached = new Set(calls.map(([, , route]) => route));
+    expect(routeFiles(API).filter((route) => !reached.has(route))).toEqual([]);
+  });
+});

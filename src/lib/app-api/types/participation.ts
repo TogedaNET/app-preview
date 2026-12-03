@@ -1,15 +1,12 @@
 // Our own /api routes, joining, leaving and cancelling a request (events and clubs): the types both sides check against.
-// Each route answers with NextResponse.json<T>() and ../participation.ts returns the same T.
-// Types only: safe for client components.
-import type { z } from "zod";
-import type {
-  cancelJoinSchema,
-  joinSchema,
-  leaveSchema,
-} from "../schemas/participation";
+// The routes take the event or club in the path (/api/events/[eventId]/join, /api/clubs/[clubId]/join, …);
+// ../participation.ts picks the path from `type`. Types only: safe for client components.
 
-export type JoinRequest = z.input<typeof joinSchema>;
+export type ParticipationTarget = { type: "event" | "club"; id: string };
 
-export type LeaveRequest = z.input<typeof leaveSchema>;
+export type JoinRequest = ParticipationTarget;
 
-export type CancelJoinRequest = z.input<typeof cancelJoinSchema>;
+export type LeaveRequest = ParticipationTarget;
+
+/** A missing type means an event. */
+export type CancelJoinRequest = { type?: ParticipationTarget["type"]; id: string };
