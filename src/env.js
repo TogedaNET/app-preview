@@ -14,8 +14,9 @@ export const env = createEnv({
     COGNITO_SERVICE_PASSWORD: z.string().min(1),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     // The middleware refreshes an access token that expires within this many seconds (default 120).
-    // Only QA sets it, e.g. 3590 to refresh on every request.
-    SESSION_REFRESH_WINDOW_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
+    // Only QA sets it: at least the pool's access-token lifetime (24 h on the dev pool, 2026-12-03)
+    // makes every request refresh.
+    SESSION_REFRESH_WINDOW_SECONDS: z.coerce.number().int().min(0).max(86_400).optional(),
   },
 
   client: {

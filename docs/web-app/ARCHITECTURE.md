@@ -198,11 +198,11 @@ Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-coo
 
 | Cookie | Holds | Lifetime |
 |---|---|---|
-| `togeda_at` | Cognito access token | the token's `exp` |
+| `togeda_at` | Cognito access token | the token's `exp`: 24 h on this pool (measured 2026-12-03), so a copied access token outlives a sign-out by up to a day, as on iOS |
 | `togeda_rt` | Cognito refresh token | 400 days, the browser cap: Cognito decides when it really ends, as on iOS (decided 2026-12-03) |
 | `togeda_uid` | Cognito username, needed for the SECRET_HASH on refresh | same as `togeda_rt` |
 
-**Sign-in and refresh go to Cognito directly** (`USER_PASSWORD_AUTH`, `REFRESH_TOKEN_AUTH`, the web's own app client), as before 0.2. Google goes through the backend's `googleSignIn`. iOS uses the backend's `/cognito/login` and `/cognito/refreshToken` instead, which also check for bans there. The web moves to them in 1.1, once B7 lands (decided 2026-12-03).
+**Sign-in and refresh go to Cognito directly** (`USER_PASSWORD_AUTH`, `REFRESH_TOKEN_AUTH`, the web's own app client), as before 0.2. Google goes through the backend's `googleSignIn`, whose tokens come from the same app client (checked in 0.2 QA), so one refresh path serves both. iOS uses the backend's `/cognito/login` and `/cognito/refreshToken` instead, which also check for bans there. The web moves to them in 1.1, once B7 lands (decided 2026-12-03).
 
 **`middleware.ts`, on every matched request** (Node runtime: SECRET_HASH needs `node:crypto`):
 1. **CSRF:** every `/api` request that isn't GET, HEAD or OPTIONS needs an `Origin` whose host equals `x-forwarded-host ?? host`, or, with no `Origin`, `Sec-Fetch-Site: same-origin`. Anything else is a 403 (`lib/http/csrf.ts`).
