@@ -15,6 +15,9 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - every `/api` route is built with `defineRoute` (`src/lib/http/defineRoute.ts`), and a test enforces it;
   - the routes are grouped by domain (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, `/api/users/me`);
   - every route has a rate limit, counted per person when signed in.
+- **Ticket 0.4 is done** on `web/0.4-security-headers`:
+  - every page and `/api` answer carries a nonce CSP (`src/lib/http/csp.ts`, set by the middleware) and the fixed security headers (`next.config.js`);
+  - the CORS headers are gone: `/api` is same-origin only.
 - **What is still old:**
   - there is no TanStack Query (until 0.5)
   - there is no app shell (until 0.7)
@@ -203,9 +206,9 @@ The details and the header values are in ARCHITECTURE §4, §6 and §7. The chec
 - Wrap every access in try/catch and validate what you read back with zod.
 - Clear it on sign-out.
 
-**CSP (from 0.4)**
-- No inline script without the nonce.
-- A new third-party origin goes into the CSP on purpose, in the same change that needs it.
+**CSP**
+- No inline script, inline event handler or `eval`. Scripts that our code adds with `createElement` need no nonce (`'strict-dynamic'`). The first inline script or `<Script>` reads the nonce from the request then (`x-nonce`, ARCHITECTURE §7).
+- A new third-party origin goes into `src/lib/http/csp.ts` on purpose, in the same change that needs it, with a comment saying what loads it.
 
 **Location:** ask for geolocation only after a user action. Never send precise coordinates the feature doesn't need.
 
@@ -303,4 +306,4 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 3. It waits for a go.
 4. It builds, tests and checks the result in Chrome.
 
-Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.3, including the re-checked known-issues table in `web-rules.md`.
+Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.4, including the re-checked known-issues table in `web-rules.md`.

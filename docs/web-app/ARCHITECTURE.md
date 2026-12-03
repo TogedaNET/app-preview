@@ -215,7 +215,7 @@ Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-coo
    - **Refusal:** all three cookies are cleared.
    - **Network failure:** the cookies stay.
 3. **Signed-in paths:** a signed-out request to one redirects to `/login?returnTo=<path>`, with `returnTo` from `lib/links/returnTo.ts` (`safeReturnTo`: a same-origin relative path, never a full URL). The list is empty until the first signed-in-only page.
-4. **Headers:** it adds the security headers and the CSP nonce (§7, from 0.4).
+4. **CSP:** it makes a nonce and sets the Content-Security-Policy on the request (for Next.js) and on every response it returns, its own 403 and 307 included (§7). The fixed security headers come from `next.config.js`.
 
 **Server side:**
 - `getSession()` (`lib/auth/session.ts`) reads the cookie and verifies the JWT, and is wrapped in React `cache()`.
@@ -317,19 +317,33 @@ It does, in order:
 
 The rules live in `CLAUDE.md` § Security. Stage 0 builds:
 - the cookie session, CSRF check and rate limits above;
-- security headers on every response.
+- security headers on every response (0.4, spec `ios-port/security-headers/SPEC.md`).
 
-| Header | Value |
-|---|---|
-| `Content-Security-Policy` | Nonce-based: `default-src 'self'`; scripts `'self' 'nonce-…' 'strict-dynamic'` plus js.stripe.com, maps.googleapis.com, accounts.google.com and appleid.cdn-apple.com; `connect-src 'self'` plus Stripe, Google Maps/Places, `wss://api.togeda.net` and the S3 buckets; `img-src 'self' data: blob:` plus the S3 buckets and Google; frames limited to Stripe, Google and Apple; `frame-ancestors 'none'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'` |
-| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
-| `X-Content-Type-Options` | `nosniff` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(self "https://js.stripe.com")` |
-| `Cross-Origin-Opener-Policy` | `same-origin-allow-popups`, for the Google and Apple popups |
-| CORS | The current `Access-Control-Allow-*` headers on `/api` are removed; the API is same-origin only. |
+| Header | Value | Set by |
+|---|---|---|
+| `Content-Security-Policy` | Nonce-based, below | `middleware.ts`, from `lib/http/csp.ts` |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` (no `preload` until launch) | `next.config.js`, every path |
+| `X-Content-Type-Options` | `nosniff` | same |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`, every browser's default, so the Google keys' referrer restrictions see what they always saw | same |
+| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(self "https://js.stripe.com")` | same |
+| `Cross-Origin-Opener-Policy` | `same-origin-allow-popups`, so the Google sign-in popup (and Apple's, 1.2) can answer the page | same |
+| CORS | None: `/api` is same-origin only. | |
 
-A nonce-based CSP makes every page render dynamically, which the per-user pages do anyway.
+**The CSP** (`lib/http/csp.ts`, one comment per origin saying what loads it):
+- `script-src 'self' 'nonce-…' 'strict-dynamic'`, plus `'unsafe-eval'` under `next dev` only (React's dev call stacks). The host names after `'strict-dynamic'` only matter to browsers too old to know it.
+- `style-src 'self' 'unsafe-inline'` plus Google sign-in's stylesheet: a nonce can't cover `style="…"` attributes, which many components render (decided 2026-12-03).
+- `img-src 'self' data: blob:` plus the three photo buckets (`togeda-profile-photos`, `togeda-post-photos`, `togeda-club-photos`) and Stripe Link.
+- `connect-src 'self'` plus Stripe (`api.stripe.com`, Link, and `fonts.googleapis.com` for the Geist CSS Stripe.js fetches for its card form), Google sign-in, Maps JS and, until 1.4, `nominatim.openstreetmap.org`.
+- `frame-src`: Stripe (`js.stripe.com`, `hooks.stripe.com` for 3-D Secure, Link), Google sign-in and `www.google.com/maps/embed/`.
+- `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
+
+**How the nonce travels:** the middleware makes 128 random bits per request and puts the CSP on the request headers, where Next.js finds the nonce and stamps it on every script it renders, and on the response. Stripe, Google sign-in and Maps are added by our own code with `createElement`, which `'strict-dynamic'` trusts, so their loaders take no nonce. The app has no inline script or `<Script>`. The first one sets an `x-nonce` request header in the middleware and reads it with `headers()`.
+
+**Added by the ticket that needs it,** not before: Apple sign-in (`appleid.cdn-apple.com`, 1.2), browser uploads to S3 (`connect-src`, 1.3, if the browser PUTs directly), the full Google map (`*.gstatic.com`, `worker-src blob:`, 1.4/2.7), the realtime socket (`wss://api.togeda.net`, 7.1). 1.4 also drops `nominatim`.
+
+**Rendering:** a nonce needs a per-request render. Every page already is one, because the root layout reads the session cookie, so 0.4 cost nothing here. Static or cached HTML would need the nonce dropped for that page.
+
+**Not covered:** `/.well-known/apple-app-site-association` is proxied from the backend, and Next.js passes the backend's headers through there. It is a JSON file for Apple's servers, not a page.
 
 ## 8. Design system and app shell
 

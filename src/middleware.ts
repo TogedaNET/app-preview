@@ -1,12 +1,14 @@
 // Runs before every page and /api request (see `config.matcher`): the CSRF check on /api writes,
-// the session refresh, and the signed-in-only paths. On Node, not the edge: the refresh needs
-// node:crypto (SECRET_HASH) and the in-memory rate limiter.
+// the session refresh, the signed-in-only paths and the nonce CSP. The fixed security headers are
+// in next.config.js, so they reach the files this matcher skips too. On Node, not the edge: the
+// refresh needs node:crypto (SECRET_HASH) and the in-memory rate limiter.
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "~/env.js";
 import type { ErrorResponse } from "~/lib/app-api/types/common";
 import { sessionCookies } from "~/lib/auth/cookies";
 import { looksLikeSession, needsRefresh, type RefreshOutcome, refreshSession } from "~/lib/auth/refresh";
 import { verifyAccessToken } from "~/lib/auth/verify-jwt";
+import { contentSecurityPolicy, newNonce } from "~/lib/http/csp";
 import { isAllowedApiRequest } from "~/lib/http/csrf";
 import { clientIp, hit } from "~/lib/http/rate-limit";
 import { loginPath } from "~/lib/links/returnTo";
@@ -23,9 +25,10 @@ const isSignedInPath = (pathname: string) =>
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  const csp = contentSecurityPolicy(newNonce(), { dev: env.NODE_ENV === "development" });
 
   if (pathname.startsWith("/api/") && !isAllowedApiRequest(req.method, req.headers)) {
-    return NextResponse.json<ErrorResponse>({ error: "Forbidden" }, { status: 403 });
+    return withCsp(NextResponse.json<ErrorResponse>({ error: "Forbidden" }, { status: 403 }), csp);
   }
 
   const names = sessionCookies.names;
@@ -60,25 +63,29 @@ export async function middleware(req: NextRequest) {
 
   if (!signedIn && isSignedInPath(pathname)) {
     // A relative Location: behind the proxy, req.nextUrl carries the server's bind address.
-    return new NextResponse(null, { status: 307, headers: { Location: loginPath(pathname + search) } });
+    const res = new NextResponse(null, { status: 307, headers: { Location: loginPath(pathname + search) } });
+    return withCsp(res, csp);
   }
 
+  // Next.js takes the nonce from the request's CSP and puts it on every script it renders.
+  const headers = new Headers(req.headers); // with the cookie changes above
+  headers.set("content-security-policy", csp);
+  const res = withCsp(NextResponse.next({ request: { headers } }), csp);
   if (outcome?.kind === "refreshed") {
-    const res = NextResponse.next({ request: req });
     sessionCookies.set(res.cookies, {
       accessToken: outcome.accessToken,
       accessExpiresAt: outcome.accessExpiresAt,
       refreshToken: outcome.refreshToken,
       username: outcome.username,
     });
-    return res;
   }
-  if (outcome?.kind === "refused") {
-    const res = NextResponse.next({ request: req });
-    sessionCookies.clear(res.cookies);
-    return res;
-  }
-  return NextResponse.next();
+  if (outcome?.kind === "refused") sessionCookies.clear(res.cookies);
+  return res;
+}
+
+function withCsp(res: NextResponse, csp: string): NextResponse {
+  res.headers.set("Content-Security-Policy", csp);
+  return res;
 }
 
 export const config = {

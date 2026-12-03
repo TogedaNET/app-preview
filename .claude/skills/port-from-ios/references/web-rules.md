@@ -104,6 +104,9 @@ Checklist (each item is mandatory unless it says otherwise):
   - Only for harmless per-viewer preferences (remembered filters, recents, drafts of non-sensitive text).
   - Wrap every read and write in try/catch, and validate what you read back with zod.
   - Never store a token (they are httpOnly cookies since 0.2), and never store personal data you don't need.
+- **Content-Security-Policy (0.4):**
+  - A new third-party script, frame, image host, font or fetch target goes into `src/lib/http/csp.ts` in the same change, with a comment saying what loads it. QA reads the console for "violates the following Content Security Policy".
+  - No inline `<script>`, `on*=` handler, `javascript:` URL or `eval`. A script added with `createElement` from our own code runs without a nonce (`'strict-dynamic'`).
 
 ## Dormant on prod (CLAUDE.md rule 5)
 
@@ -116,7 +119,7 @@ Checklist (each item is mandatory unless it says otherwise):
 
 ## Known pre-existing issues: don't copy, flag when touched
 
-They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1, 0.2 and 0.3; each fixed its rows). If a port touches one, mention it in the spec and the report. Fix it only with the user's OK, as its own step. The last column is the ROADMAP ticket that fixes it.
+They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1 to 0.4; each fixed its rows). If a port touches one, mention it in the spec and the report. Fix it only with the user's OK, as its own step. The last column is the ROADMAP ticket that fixes it.
 
 | Issue | Where | Don't copy it as | Fixed in |
 |---|---|---|---|
@@ -126,6 +129,5 @@ They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1, 0.2
 | `register`, `resend` and `verify` answer with Cognito's own message text | `src/app/api/auth/*` | iOS's copy per code | 1.1 |
 | An id put into the Android deep link without encoding | `src/components/app-store/AppRedirect.tsx:62` | `encodeURIComponent` | 0.8 |
 | Exact coordinates sent to the browser for ask-to-join events | `src/app/event/page.tsx`, `src/app/club/page.tsx` → `src/components/entity/LocationMap.tsx` | Rule 6 | 3.1 |
-| The register screen asks for the browser's position as it opens (no user action) and sends it to `nominatim.openstreetmap.org` from the browser | `src/features/auth/hooks/useCityAutocomplete.ts` | Geolocation only after a user action; place lookups through `features/places` | 1.4, 1.5 |
-| No security headers (CSP, HSTS, frame-ancestors, nosniff, Referrer-Policy) | `next.config.js` | | 0.4 |
+| The register screen asks for the browser's position as it opens (no user action) and sends it to `nominatim.openstreetmap.org` from the browser | `src/features/auth/hooks/useCityAutocomplete.ts` | Geolocation only after a user action; place lookups through `features/places`. Its origin is in the CSP's `connect-src` until then: remove it there too | 1.4, 1.5 |
 | No `generateMetadata` / Open Graph on public pages; `/favicon.ico` missing | `src/app/event/page.tsx`, `src/app/club/page.tsx`, `src/app/layout.tsx` | New public pages get `generateMetadata` | 0.8 |

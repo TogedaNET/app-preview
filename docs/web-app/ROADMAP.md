@@ -40,7 +40,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.1 | `restructure` | L | — | ✓ | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
 | 0.2 | `session-cookies` | L | 0.1 | ✓ | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
 | 0.3 | `route-kit` | M | 0.2 | ✓ | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
-| 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
+| 0.4 | `security-headers` | S | 0.2 | ✓ | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
 | 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
 | 0.6 | `design-tokens` | M | 0.1 | | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
 | 0.7 | `app-shell` | L | 0.5, 0.6 | | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
@@ -239,9 +239,16 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 
 ### 0.4 · Security headers · `security-headers`
 
-- The ARCHITECTURE §7 headers in `middleware.ts`, with a nonce passed to `<Script>` and Stripe and Google loaders.
+- The ARCHITECTURE §7 headers: the nonce CSP from `middleware.ts`, the fixed headers from `next.config.js`.
 - The CORS block in `next.config.js` is removed.
 - **Verify:** no CSP violations in the console across every existing flow (Stripe payment, Google sign-in, maps embed).
+- **Done** on `web/0.4-security-headers` (spec: `ios-port/security-headers/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - inline styles stay allowed (`'unsafe-inline'` in `style-src`): a nonce can't cover `style="…"` attributes;
+    - photos only from the three S3 buckets, by name;
+    - no nonce is passed to the Stripe, Google or Maps loaders: `'strict-dynamic'` trusts what our code adds, and the app has no `<Script>`.
+  - **Found in QA:** Stripe.js fetches the Geist CSS for its card form from our page, so `fonts.googleapis.com` is in `connect-src`.
+  - Only origins in use today are listed. 1.2, 1.3, 1.4 and 7.1 add theirs (ARCHITECTURE §7).
 
 ### 0.5 · Query layer · `query-layer`
 
@@ -333,7 +340,7 @@ Routes `/login`, `/register`, `/verify`, `/forgot-password`, plus an in-context 
 
 ### 1.2 · Apple sign-in · `apple-sign-in`
 
-Sign in with Apple JS (popup), then `appleSignIn`. It needs B1 and an Apple Services ID with the `app.togeda.net` return URL. First and last name come from Apple on the first sign-in only, so pass them to onboarding, as iOS does.
+Sign in with Apple JS (popup), then `appleSignIn`. It needs B1 and an Apple Services ID with the `app.togeda.net` return URL. First and last name come from Apple on the first sign-in only, so pass them to onboarding, as iOS does. Add Apple's script and popup origins to `src/lib/http/csp.ts`.
 
 ### 1.3 · Media pipeline · `media`
 
@@ -343,14 +350,16 @@ Sign in with Apple JS (popup), then `appleSignIn`. It needs B1 and an Apple Serv
   - "Use profile picture as cover" where iOS offers it.
 - **`ImageCropper`:** `react-easy-crop`, fixed 600 × 1000 (`CROPPING_WIDTH`/`HEIGHT`), with a batch review for several picks (iOS `BatchCropView`).
 - **Encoding:** downsample to ≤2048 px, re-encode to JPEG 0.9 on a canvas. Re-encoding strips EXIF, including GPS. Chat images get height ≤1000.
-- **Upload:** `/api/uploads/presign` (bucket allow-list: post, club and profile photos; uuid key; type and size checked) → PUT to S3 → the final URL is built from the bucket and key, as iOS does. Progress, retry of failed items only, and cancel.
+- **Upload:** `/api/uploads/presign` (bucket allow-list: post, club and profile photos; uuid key; type and size checked) → PUT to S3 → the final URL is built from the bucket and key, as iOS does. Progress, retry of failed items only, and cancel. If the browser PUTs to S3 itself, add the buckets to `connect-src` in `src/lib/http/csp.ts` (today the server uploads).
 - **`ImageViewer`:** full screen, swipe, keyboard arrows, download.
 - **Endpoint:** `generatePresignedPutUrl`.
 - **iOS:** `Components/PhotosView/*`, `Helpers/ImageHelpers.swift`, `Services/ImageService.swift`.
 
 ### 1.4 · Places · `places`
 
-- Load Google Maps JS on demand, with the CSP nonce and key restrictions.
+- Load Google Maps JS on demand, with key restrictions. It needs no nonce: our code adds the script, and `'strict-dynamic'` trusts it (0.4).
+- Add what the map needs to `src/lib/http/csp.ts` (Google's Maps CSP guide: `*.gstatic.com` images and fonts, `worker-src blob:`), and drop `nominatim.openstreetmap.org` from `connect-src`.
+- The Maps key refuses `localhost:3001` (seen in 0.4 QA): add it to the key's allowed referrers, or QA Places elsewhere.
 - `PlaceSearch` in two modes:
   - **cities** for the feed, onboarding and profile: city plus country, biased toward places within about 1,000 km of the user.
   - **places** for venues and map search.
@@ -903,6 +912,7 @@ ARCHITECTURE §9. In short:
 - Unread messages count (rooms) and notifications count live.
 - Online and offline status (`changeUserStatus`) on visibility changes, as iOS does.
 - **Before coding,** spike the connection against dev with a browser Origin (B2).
+- Add `wss://api.togeda.net` (and the dev socket for local QA) to `connect-src` in `src/lib/http/csp.ts`.
 - **iOS:** `Managers/WebSocketManager.swift`, `android-handoff/chat-reliability/`.
 
 ### 7.2 · Inbox · `inbox`
