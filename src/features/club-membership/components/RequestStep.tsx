@@ -2,6 +2,7 @@
 
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
+import { Card } from "~/components/ui/Card";
 import { Icon, type IconName } from "~/components/ui/Icon";
 import { ClubSummaryCard, type PublicClub } from "./parts";
 import { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
@@ -14,15 +15,15 @@ function StepRow({ icon, title, subtitle, state }: { icon: IconName; title: stri
       ? "bg-emerald-500/15 text-emerald-300"
       : state === "active"
         ? "bg-blue-500/15 text-blue-300"
-        : "border border-white/15 bg-white/5 text-stone-400";
+        : "border border-hairline-strong bg-glass text-fg-muted";
   return (
     <li className="flex items-center gap-3">
       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${disc}`}>
         <Icon name={state === "done" ? "check" : icon} className="h-3.5 w-3.5" strokeWidth={2.25} />
       </span>
       <div className="min-w-0">
-        <p className={`text-sm font-semibold ${state === "upcoming" ? "text-stone-400" : "text-white"}`}>{title}</p>
-        <p className="text-xs text-stone-400">{subtitle}</p>
+        <p className={`text-sm font-semibold ${state === "upcoming" ? "text-fg-muted" : "text-fg"}`}>{title}</p>
+        <p className="text-xs text-fg-muted">{subtitle}</p>
       </div>
       <span className="sr-only">{state === "done" ? "(done)" : state === "active" ? "(current step)" : "(next)"}</span>
     </li>
@@ -68,7 +69,7 @@ export function RequestStep({
         subtitle={explanation}
       />
       <ClubSummaryCard club={club} />
-      <ol className="flex flex-col gap-3.5 rounded-2xl border border-white/10 bg-white/5 p-4">
+      <Card as="ol" padding="md" className="flex flex-col gap-3.5">
         <StepRow
           icon="paper-airplane"
           title="Send a request"
@@ -91,7 +92,7 @@ export function RequestStep({
             state="upcoming"
           />
         )}
-      </ol>
+      </Card>
       {error && <Banner tone="error">{error}</Banner>}
       <SheetFooter>
         {isPending ? (

@@ -8,7 +8,7 @@ export function RichText({ text }: { text: string }) {
     <>
       {parts.map((part, i) =>
         i % 2 === 1 ? (
-          <strong key={i} className="font-semibold text-white">
+          <strong key={i} className="font-semibold text-fg">
             {part}
           </strong>
         ) : (

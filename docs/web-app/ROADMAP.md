@@ -42,7 +42,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.3 | `route-kit` | M | 0.2 | ✓ | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
 | 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
-| 0.6 | `design-tokens` | M | 0.1 | | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
+| 0.6 | `design-tokens` | M | 0.1 | ✓ | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
 | 0.7 | `app-shell` | L | 0.5, 0.6 | | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
 | 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
 | 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
@@ -270,6 +270,15 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - event-join parts' `Card`/`Divider`/`MessageState`
   - `SuccessCheck`
   - in `lib/format/dates.ts`: `parseDate` = `parseDateTime` and `dayMonth` = `formatShortDate`
+- **Done** on `web/0.6-design-tokens` (spec: `ios-port/design-tokens/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - 23 role tokens (ARCHITECTURE §8), so nothing on screen moved; a one-off alpha uses `fg/<n>`;
+    - only the primitives with users now: `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon`, `states/NotFound`. The rest is built by the ticket that first uses it: `Avatar` and `Menu` in 0.7, the error states in 0.8, `Field`/`TextArea`, `Switch` and `Tabs` in 1.1, skeleton shapes in 2.1, 3.1 and 3.3;
+    - two merges changed a few pixels: the sign-in modal's spinners are the shared `Spinner`, and the ticket list's empty and failed states are `EmptyState`.
+  - **What changed on the way:**
+    - `NoticeBlock` stays in club-membership: it ports TierCheckoutView's private `infoBlock`, not iOS `NoticeList`;
+    - every class swap was checked to compile to the same CSS, and every page state to the same computed styles;
+    - `src/test/design-system.test.ts` refuses raw `stone-*`, `white` and `black` classes and any `<svg>` outside `Icon`, `BrandIcon` and `Spinner`.
 
 ### 0.7 · App shell · `app-shell`
 
@@ -281,6 +290,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - The tab bar hides on chat rooms and `(focus)` routes.
 - `TopBar` variants: Home, pushed page with back, title only.
 - Create (+) opens a `Menu` or sheet with "Create Event" and "Create Club" (iOS `CreateMenuPopup`). Until Stage 5 the items aren't built.
+- New primitives, moved here from 0.6: `Avatar` (iOS `ImageSize` 28/32/40/50/60/80, an initial fallback; the Profile tab) and `Menu` (Create +, the account menu that replaces `UserBadge`'s dropdown).
 - Signed-out `/`: a welcome page with sign in, register and get the app, using copy from iOS `IntroView`.
 - `GetTheAppBanner`: phones, dismissible for 30 days. `StoreModal` stays only for app-only actions.
 - `manifest.ts`, icons, `theme-color`, `viewport-fit=cover`.
@@ -294,6 +304,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - `/in-app/user` asks a signed-out visitor to sign in.
 - `generateMetadata` (title, description, OG image from the first photo) for event and club.
 - `sitemap.ts`/`robots.ts`; `not-found.tsx` and `error.tsx` per group.
+- `components/states/`, moved here from 0.6: `ErrorState` (with retry), `ServerError` and `Offline`, with iOS's copy (`InternalServerErrorView`, `NoInternetConnectionView`); `NotFound` exists.
 - `lib/links`: `shareUrl(kind, id)` always produces `https://app.togeda.net/in-app/<kind>?id=`, encoded. Every share and copy-link uses it.
 - **Verify:** old links, `/in-app` links and new links all land on the right page; the share button produces `/in-app` links.
 
@@ -310,6 +321,8 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 ### 1.1 · Auth pages · `auth-pages`
 
 Routes `/login`, `/register`, `/verify`, `/forgot-password`, plus an in-context `AuthDialog` that wraps the same forms and resumes the action after sign-in.
+
+New primitives, moved here from 0.6: `Field`/`TextArea`, `Switch` and `Tabs` (segmented control). The forms are built on them, and `AuthModal` (with its own inputs, toggles, spinner colours and `green-*` tints) goes away.
 
 **Login:**
 - Email must be valid and the password ≥6 characters.
@@ -482,7 +495,7 @@ Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters
 | Friends | `getActivityFeed` | 30 | 🥳 |
 
 - **Paging:** the next page loads 7 rows before the end. Events are de-duplicated, and a page of only duplicates loads the next one at once.
-- **States:** skeletons, error with Refresh (👀), "No more posts".
+- **States:** skeletons, error with Refresh (👀), "No more posts". The card skeleton is new here (moved from 0.6; iOS `CardSkeleton`).
 - **EventCard (iOS `PostCell` parity):**
   - image, owner header
   - tags: price, date, time, participants, city truncated at 25, access, "Confirm Location", "Tier Limit"
@@ -582,7 +595,7 @@ Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters
 
 ### 3.1 · Event page · `event-page`
 
-Signed-in parity of `/event/[eventId]`. The public view stays as it is.
+Signed-in parity of `/event/[eventId]`. The public view stays as it is. The hero and page skeleton is new here (moved from 0.6).
 
 **Loads in parallel:** `getPostById`, the club (when `clubId`), join requests or the waitlist count, `getPostParticipants`, `getMutualFriendsInPost`.
 
@@ -628,6 +641,7 @@ Signed-in parity of `/event/[eventId]`. The public view stays as it is.
 
 **`/event/[id]/participants`:**
 - All and Mutual tabs, search (`searchPostParticipants`), page 15.
+- The person-row skeletons are new here (moved from 0.6; iOS `UserListSkeleton`).
 - **Host and co-host:**
   - arrival Arrived, Not Shown or Reset (`updateParticipantLocationStatus`); Reset is allowed after the end
   - Remove, or Remove and Ban for free events (`removeParticipant`), then pull people in from the waitlist

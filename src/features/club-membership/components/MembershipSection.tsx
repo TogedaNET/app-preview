@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "~/components/ui/Section";
 import { TierCapsule } from "./TierCapsule";
 import { useClubMembership } from "./ClubMembershipProvider";
 
@@ -11,15 +12,12 @@ export function MembershipSection() {
   const { tiers, open } = useClubMembership();
   if (tiers.length === 0) return null;
   return (
-    <section aria-labelledby="membership-heading" className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
-      <h2 id="membership-heading" className="mb-4 text-xs font-semibold uppercase tracking-widest text-stone-400">
-        Membership
-      </h2>
+    <Section title="Membership" blur>
       <div className="flex flex-wrap gap-2">
         {tiers.map((tier) => (
           <TierCapsule key={tier.id} tier={tier} onClick={() => open(tier.id)} />
         ))}
       </div>
-    </section>
+    </Section>
   );
 }

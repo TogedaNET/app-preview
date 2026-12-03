@@ -1,6 +1,6 @@
 // The tier manager a member of a tier club uses (iOS ClubTiersListView).
 import type { ClubSubscriptionStatus } from "~/lib/api/types";
-import { formatLongDate, parseDateTime } from "~/lib/format/dates";
+import { formatLongDate, parseDate } from "~/lib/format/dates";
 import { activeSubscription, type SubscriptionLike, type TierLike } from "./subscription";
 
 export type ManagerMode = "notSubscribed" | "activeMember" | "pendingCancel";
@@ -98,7 +98,7 @@ export function renewalLine(
   current: TierLike | null,
 ): string | null {
   if (mode !== "activeMember" || sub?.pendingTierId) return null;
-  const end = parseDateTime(sub?.currentPeriodEnd);
+  const end = parseDate(sub?.currentPeriodEnd);
   if (!end || (current?.monthlyPrice ?? 0) <= 0) return null;
   return `Renews on ${formatLongDate(end)}`;
 }
@@ -108,7 +108,7 @@ export type PendingBanner =
   | { kind: "cancel"; text: string };
 
 const dateOrPeriodEnd = (value: string | null | undefined) => {
-  const date = parseDateTime(value);
+  const date = parseDate(value);
   return date ? formatLongDate(date) : "the end of your period";
 };
 

@@ -156,7 +156,7 @@ export function SheetFrame({
     <div inert={suspended || undefined} className="fixed inset-0 z-9999 flex items-end justify-center sm:items-center sm:p-4">
       <div
         aria-hidden
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm motion-safe:transition-opacity motion-safe:starting:opacity-0"
+        className="absolute inset-0 bg-scrim/70 backdrop-blur-sm motion-safe:transition-opacity motion-safe:starting:opacity-0"
         onClick={canClose ? onClose : undefined}
       />
       <div
@@ -168,7 +168,7 @@ export function SheetFrame({
         aria-busy={busy || undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-stone-900 text-white outline-none [color-scheme:dark] sm:max-h-[88dvh] sm:rounded-3xl motion-safe:transition-all motion-safe:duration-200 motion-safe:starting:translate-y-8 motion-safe:starting:opacity-0 sm:motion-safe:starting:translate-y-0 sm:motion-safe:starting:scale-95 ${size === "sm" ? "sm:max-w-sm" : "sm:max-w-md"}`}
+        className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline bg-surface text-fg outline-none [color-scheme:dark] sm:max-h-[88dvh] sm:rounded-3xl motion-safe:transition-all motion-safe:duration-200 motion-safe:starting:translate-y-8 motion-safe:starting:opacity-0 sm:motion-safe:starting:translate-y-0 sm:motion-safe:starting:scale-95 ${size === "sm" ? "sm:max-w-sm" : "sm:max-w-md"}`}
       >
         {children}
       </div>
@@ -201,7 +201,7 @@ export function SheetHeader({
 }) {
   return (
     <div className="shrink-0 px-5 pt-3 sm:pt-4">
-      <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+      <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
       <div className="flex min-h-10 items-center gap-2">
         {onBack ? (
           <button
@@ -209,7 +209,7 @@ export function SheetHeader({
             onClick={onBack}
             disabled={busy}
             aria-label="Back"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill-strong text-fg transition-colors hover:bg-fill-strong-hover disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Icon name="chevron-left" className="h-4.5 w-4.5" strokeWidth={2} />
           </button>
@@ -218,7 +218,7 @@ export function SheetHeader({
         )}
         <h2
           id={titleId}
-          className={hideTitle ? "sr-only" : "min-w-0 flex-1 truncate text-center text-base font-semibold text-white"}
+          className={hideTitle ? "sr-only" : "min-w-0 flex-1 truncate text-center text-base font-semibold text-fg"}
         >
           {title}
         </h2>
@@ -229,7 +229,7 @@ export function SheetHeader({
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill-strong text-fg transition-colors hover:bg-fill-strong-hover disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Icon name="x-mark" className="h-4.5 w-4.5" strokeWidth={2} />
           </button>
@@ -245,10 +245,10 @@ export function SheetHeader({
           aria-valuemax={progress.count}
           aria-valuenow={progress.step}
           aria-valuetext={`Step ${progress.step} of ${progress.count}`}
-          className="mt-3 h-1 overflow-hidden rounded-full bg-white/10"
+          className="mt-3 h-1 overflow-hidden rounded-full bg-fill-strong"
         >
           <div
-            className="h-full rounded-full bg-white motion-safe:transition-[width] motion-safe:duration-300"
+            className="h-full rounded-full bg-primary motion-safe:transition-[width] motion-safe:duration-300"
             style={{ width: `${(progress.step / progress.count) * 100}%` }}
           />
         </div>
@@ -331,7 +331,7 @@ export function Sheet({
       />
       <SheetBody>{children}</SheetBody>
       {footer && (
-        <div className="shrink-0 border-t border-white/10 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
+        <div className="shrink-0 border-t border-hairline px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
           {footer}
         </div>
       )}

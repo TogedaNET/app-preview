@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { BrandIcon } from "~/components/ui/BrandIcon";
+import { Icon } from "~/components/ui/Icon";
 
 // The "get the app" and "contact the organizer" dialogs, and opening a page in the installed app.
 
@@ -23,9 +25,7 @@ export function detectPlatform(): Platform {
 
 export function PlusIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="h-5 w-5 shrink-0">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-    </svg>
+    <Icon name="plus" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
   );
 }
 
@@ -53,32 +53,30 @@ export function StoreModal({ type, onClose, variant = "join" }: { type: "event" 
       onClick={onClose}
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-scrim/70 backdrop-blur-sm" />
 
       {/* Sheet */}
       <div
-        className="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl bg-stone-900 border border-white/10 p-6 pb-10 sm:pb-6 shadow-2xl"
+        className="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl bg-surface border border-hairline p-6 pb-10 sm:pb-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle (mobile) */}
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
 
         {/* Close */}
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover transition-colors"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
+          <Icon name="x-mark" className="h-4 w-4" strokeWidth={2} />
         </button>
 
         {/* Togeda wordmark / icon */}
         <div className="mb-5 flex flex-col items-center gap-3 text-center">
           <img src="/togeda-logo.png" alt="Togeda" className="h-16 w-16 rounded-2xl" />
           <div>
-            <p className="text-lg font-bold text-white">{title}</p>
-            <p className="mt-1 text-sm text-stone-400">
+            <p className="text-lg font-bold text-fg">{title}</p>
+            <p className="mt-1 text-sm text-fg-muted">
               {subtitle}
             </p>
           </div>
@@ -90,39 +88,28 @@ export function StoreModal({ type, onClose, variant = "join" }: { type: "event" 
             href={APP_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-2xl bg-white px-5 py-3.5 transition-all hover:bg-stone-100 active:scale-[0.98]"
+            className="flex items-center gap-3 rounded-2xl bg-primary px-5 py-3.5 transition-all hover:bg-primary-hover active:scale-[0.98]"
           >
-            <svg viewBox="0 0 24 24" className="h-7 w-7 shrink-0 fill-stone-900">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-            </svg>
+            <BrandIcon name="apple" className="h-7 w-7 shrink-0 fill-on-primary" />
             <div className="flex-1">
-              <p className="text-[11px] font-medium text-stone-500">Download on the</p>
-              <p className="text-base font-bold text-stone-900 leading-tight">App Store</p>
+              <p className="text-[11px] font-medium text-fg-faint">Download on the</p>
+              <p className="text-base font-bold text-on-primary leading-tight">App Store</p>
             </div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 text-stone-400">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-            </svg>
+            <Icon name="chevron-right" className="h-4 w-4 text-fg-muted" strokeWidth={2} />
           </a>
 
           <a
             href={PLAY_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-2xl bg-white px-5 py-3.5 transition-all hover:bg-stone-100 active:scale-[0.98]"
+            className="flex items-center gap-3 rounded-2xl bg-primary px-5 py-3.5 transition-all hover:bg-primary-hover active:scale-[0.98]"
           >
-            <svg viewBox="0 0 24 24" className="h-7 w-7 shrink-0" fill="none">
-              <path d="M3 20.5v-17c0-.83 1-.9 1.4-.4l14 8.5c.4.25.4.85 0 1.1l-14 8.5c-.4.4-1.4.33-1.4-.7z" fill="#4CAF50" />
-              <path d="M3 3.5l9.5 9.5L3 22" fill="#F44336" />
-              <path d="M17 12L3 3.5" fill="#FFEB3B" opacity=".9" />
-              <path d="M17 12L3 20.5" fill="#2196F3" opacity=".9" />
-            </svg>
+            <BrandIcon name="google-play" className="h-7 w-7 shrink-0" />
             <div className="flex-1">
-              <p className="text-[11px] font-medium text-stone-500">Get it on</p>
-              <p className="text-base font-bold text-stone-900 leading-tight">Google Play</p>
+              <p className="text-[11px] font-medium text-fg-faint">Get it on</p>
+              <p className="text-base font-bold text-on-primary leading-tight">Google Play</p>
             </div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 text-stone-400">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-            </svg>
+            <Icon name="chevron-right" className="h-4 w-4 text-fg-muted" strokeWidth={2} />
           </a>
         </div>
       </div>
@@ -156,30 +143,28 @@ export function ContactOrganizerModal({
 
   return createPortal(
     <div className="fixed inset-0 z-9999 flex items-end justify-center sm:items-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-scrim/70 backdrop-blur-sm" />
       <div
-        className="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl bg-stone-900 border border-white/10 p-6 pb-10 sm:pb-6 shadow-2xl"
+        className="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl bg-surface border border-hairline p-6 pb-10 sm:pb-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover transition-colors"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
+          <Icon name="x-mark" className="h-4 w-4" strokeWidth={2} />
         </button>
 
         <div className="mb-6">
-          <p className="text-lg font-bold text-white">Contact Organizer</p>
+          <p className="text-lg font-bold text-fg">Contact Organizer</p>
           {ownerName && (
-            <p className="mt-1 text-sm text-stone-400">
-              Get in touch with <span className="font-medium text-stone-300">{ownerName}</span>
+            <p className="mt-1 text-sm text-fg-muted">
+              Get in touch with <span className="font-medium text-fg-soft">{ownerName}</span>
             </p>
           )}
           {!ownerName && (
-            <p className="mt-1 text-sm text-stone-400">Reach out to the {noun} directly.</p>
+            <p className="mt-1 text-sm text-fg-muted">Reach out to the {noun} directly.</p>
           )}
         </div>
 
@@ -187,16 +172,14 @@ export function ContactOrganizerModal({
           {/* Via app */}
           <button
             onClick={() => { onClose(); onOpenApp(); }}
-            className="flex items-center gap-4 rounded-2xl bg-white/8 border border-white/10 px-5 py-4 text-left transition-all hover:bg-white/12 active:scale-[0.98]"
+            className="flex items-center gap-4 rounded-2xl bg-fill border border-hairline px-5 py-4 text-left transition-all hover:bg-fill-hover active:scale-[0.98]"
           >
             <img src="/togeda-logo.png" alt="Togeda" className="h-10 w-10 rounded-xl shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white">Message in Togeda</p>
-              <p className="text-xs text-stone-400 mt-0.5">Open the app to send a direct message</p>
+              <p className="text-sm font-semibold text-fg">Message in Togeda</p>
+              <p className="text-xs text-fg-muted mt-0.5">Open the app to send a direct message</p>
             </div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 text-stone-500 shrink-0">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-            </svg>
+            <Icon name="chevron-right" className="h-4 w-4 text-fg-faint shrink-0" strokeWidth={2} />
           </button>
 
           {/* Via email */}
@@ -204,31 +187,25 @@ export function ContactOrganizerModal({
             <a
               href={`mailto:${ownerEmail}`}
               onClick={onClose}
-              className="flex items-center gap-4 rounded-2xl bg-white/8 border border-white/10 px-5 py-4 text-left transition-all hover:bg-white/12 active:scale-[0.98]"
+              className="flex items-center gap-4 rounded-2xl bg-fill border border-hairline px-5 py-4 text-left transition-all hover:bg-fill-hover active:scale-[0.98]"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5 text-stone-300">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
-                </svg>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill-strong">
+                <Icon name="envelope" className="h-5 w-5 text-fg-soft" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white">Send an Email</p>
-                <p className="truncate text-xs text-stone-400 mt-0.5">{ownerEmail}</p>
+                <p className="text-sm font-semibold text-fg">Send an Email</p>
+                <p className="truncate text-xs text-fg-muted mt-0.5">{ownerEmail}</p>
               </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 text-stone-500 shrink-0">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-              </svg>
+              <Icon name="chevron-right" className="h-4 w-4 text-fg-faint shrink-0" strokeWidth={2} />
             </a>
           ) : (
-            <div className="flex items-center gap-4 rounded-2xl bg-white/5 border border-white/8 px-5 py-4 opacity-40">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5 text-stone-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
-                </svg>
+            <div className="flex items-center gap-4 rounded-2xl bg-glass border border-fg/8 px-5 py-4 opacity-40">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill-strong">
+                <Icon name="envelope" className="h-5 w-5 text-fg-muted" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white">Send an Email</p>
-                <p className="text-xs text-stone-500 mt-0.5">Email not available</p>
+                <p className="text-sm font-semibold text-fg">Send an Email</p>
+                <p className="text-xs text-fg-faint mt-0.5">Email not available</p>
               </div>
             </div>
           )}

@@ -21,7 +21,7 @@ export function TierCapsule({
     borderColor: `${accent}73`,
   };
   const className =
-    "inline-flex items-center rounded-full border bg-white/5 px-2.5 py-1 text-xs font-semibold text-white";
+    "inline-flex items-center rounded-full border bg-glass px-2.5 py-1 text-xs font-semibold text-fg";
   if (!onClick) {
     return (
       <span style={style} className={className}>
@@ -34,7 +34,7 @@ export function TierCapsule({
       type="button"
       onClick={onClick}
       style={style}
-      className={`${className} min-h-8 transition-transform hover:brightness-125 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60`}
+      className={`${className} min-h-8 transition-transform hover:brightness-125 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
     >
       {tier.name}
     </button>

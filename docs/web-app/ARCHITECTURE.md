@@ -333,19 +333,28 @@ A nonce-based CSP makes every page render dynamically, which the per-user pages 
 
 ## 8. Design system and app shell
 
-**Tokens.** The palette stays dark-only and Geist, but components use semantic names defined once in `@theme`, never raw `stone-*`:
+**Tokens.** The palette stays dark-only and Geist, but components use role names defined once in `src/styles/globals.css` (`@theme inline`, ticket 0.6), never raw `stone-*`, `white` or `black`. Each compiles to exactly the CSS of the class it replaced, so moving onto them changed no pixel. `src/test/design-system.test.ts` enforces them.
 
-| Token | Value | iOS counterpart |
-|---|---|---|
-| `canvas` | stone-950 | `testColor` (page) |
-| `surface` | stone-900 | sheets, sidebar |
-| `elevated` | stone-800 | inputs, menus |
-| `fill` / `fill-hover` | white/8, white/12 | `main-secondary-color` (rows, tags, square buttons) |
-| `glass` | white/5 + `backdrop-blur` | `.bar` / `.ultraThinMaterial` |
-| `hairline` | white/10 | low-opacity strokes |
-| `fg`, `fg-body`, `fg-muted`, `fg-faint` | white, stone-200, stone-400, stone-500 | primary, body, `.secondary`, tertiary |
+| Token | Value | Role | iOS counterpart |
+|---|---|---|---|
+| `canvas` | stone-950 | page background; bottom bars (`/90`, `/95`) and the photo veil (`/80`) | `testColor` (page) |
+| `surface` | stone-900 | sheets, dropdowns, toasts | sheets, sidebar |
+| `elevated` | stone-800 | things on a surface: suggestions, the busy card, the no-photo box | menus |
+| `raised` | stone-700 | the "+N" avatar bubble | |
+| `glass` | white/5 | glass cards (with `backdrop-blur-sm` over a photo); hover wash on quiet buttons | `.bar` / `.ultraThinMaterial` |
+| `fill` / `fill-hover` | white/8, white/12 | rows, chips, inputs | `main-secondary-color` (rows, tags, square buttons) |
+| `fill-strong` / `fill-strong-hover` | white/10, white/20 | round icon buttons, skeletons, image placeholders, neutral icon discs | nav buttons |
+| `hairline` | white/10 | borders and dividers | low-opacity strokes |
+| `hairline-strong` | white/15 | secondary button and chip borders | |
+| `focus` | white/60 | the keyboard focus ring | |
+| `scrim` | black, always with an alpha | dim layers: `/70` behind dialogs, `/90` photo viewer | |
+| `fg`, `fg-bright`, `fg-body`, `fg-soft` | white, stone-100, stone-200, stone-300 | primary text; toast text; body; chips and dialog text | primary, body |
+| `fg-muted`, `fg-faint`, `fg-ghost` | stone-400, stone-500, stone-600 | `.secondary`; tertiary (large or non-essential text only); decorative only | `.secondary`, tertiary |
+| `primary`, `primary-hover`, `on-primary` | white, stone-100, stone-900 | the primary button and selected fills, and what sits on them | `blackAndWhite` fill with `testColor` text |
 
-Tints stay Tailwind's: emerald for success, amber for pending or warning, red for destructive, blue for info.
+- **A one-off alpha** uses `fg/<n>` or `scrim/<n>` (`border-fg/20`). A role that repeats gets a name here instead.
+- **Tints stay Tailwind's:** emerald for success, amber for pending or warning, red for destructive, blue for info.
+- **Icons** are `Icon` (Heroicons outline by name) and `BrandIcon` (Google, Apple, Google Play); the same test refuses an inline `<svg>` anywhere else.
 
 **Phone (< 768 px), the iOS shell:**
 - **Bottom tab bar:** Home, Map, Create (+), Messages (unread badge), Profile (avatar).

@@ -19,6 +19,8 @@ import { euro } from "~/lib/format/money";
 import { tierAccent } from "../logic/tier-format";
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
+import { Card } from "~/components/ui/Card";
+import { Divider } from "~/components/ui/Divider";
 import { Spinner } from "~/components/ui/Spinner";
 import { LazyStripeCheckout, stripeFor } from "~/features/payments/components/LazyStripeCheckout";
 import { NoticeBlock, TierRow } from "./parts";
@@ -186,8 +188,8 @@ export function CheckoutStep({
           onSuccess={onStripeSuccess}
           onCancel={() => setStripeStep(null)}
         />
-        <p className="text-center text-xs text-stone-500">
-          Secured by <span className="font-semibold text-stone-400">Stripe</span>
+        <p className="text-center text-xs text-fg-faint">
+          Secured by <span className="font-semibold text-fg-muted">Stripe</span>
         </p>
       </div>
     );
@@ -203,33 +205,33 @@ export function CheckoutStep({
         text={notice.text}
       />
       {targetPaid && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 px-4.5 py-4">
+        <Card className="flex flex-col gap-3 px-4.5 py-4">
           <Row label="Subtotal" value={euro(prices.subtotal)} />
           <div>
             <Row label="Estimated tax" value="€0.00" muted />
-            <p className="mt-1 flex items-center gap-1 text-xs text-stone-500">
+            <p className="mt-1 flex items-center gap-1 text-xs text-fg-faint">
               <span aria-hidden>✓</span> Tax covered by the club owner
             </p>
           </div>
           {prices.credit !== null && <Row label="Credit available" value={`−${euro(prices.credit)}`} />}
-          <div className="h-px bg-white/10" />
+          <Divider />
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-white">Total</span>
-            <span className="text-lg font-bold tabular-nums text-white">{euro(prices.total)}</span>
+            <span className="text-sm font-semibold text-fg">Total</span>
+            <span className="text-lg font-bold tabular-nums text-fg">{euro(prices.total)}</span>
           </div>
           {prices.remainingCredit !== null && (
-            <p className="text-xs text-stone-500">{euro(prices.remainingCredit)} credit remains for future charges.</p>
+            <p className="text-xs text-fg-faint">{euro(prices.remainingCredit)} credit remains for future charges.</p>
           )}
-        </div>
+        </Card>
       )}
       {error && <Banner tone="error">{error}</Banner>}
       {success && <Banner tone="success">{success}</Banner>}
 
       {finishing && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-stone-900/60 backdrop-blur-[2px]">
-          <div role="status" className="flex flex-col items-center gap-2.5 rounded-2xl border border-white/10 bg-stone-800/90 px-6 py-5">
-            <Spinner className="h-5 w-5 text-white" />
-            <span className="text-sm font-semibold text-white">Activating your membership…</span>
+        <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-surface/60 backdrop-blur-[2px]">
+          <div role="status" className="flex flex-col items-center gap-2.5 rounded-2xl border border-hairline bg-elevated/90 px-6 py-5">
+            <Spinner className="h-5 w-5 text-fg" />
+            <span className="text-sm font-semibold text-fg">Activating your membership…</span>
           </div>
         </div>
       )}
@@ -272,8 +274,8 @@ export function CheckoutStep({
 function Row({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={`text-sm ${muted ? "text-stone-400" : "text-stone-200"}`}>{label}</span>
-      <span className={`text-sm font-semibold tabular-nums ${muted ? "text-stone-400" : "text-white"}`}>{value}</span>
+      <span className={`text-sm ${muted ? "text-fg-muted" : "text-fg-body"}`}>{label}</span>
+      <span className={`text-sm font-semibold tabular-nums ${muted ? "text-fg-muted" : "text-fg"}`}>{value}</span>
     </div>
   );
 }

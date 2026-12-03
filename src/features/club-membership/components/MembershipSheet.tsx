@@ -14,7 +14,7 @@ import {
   progress,
 } from "../logic/entry";
 import { banMessage, isAccountBlocked } from "~/lib/app-api/errors";
-import { formatLongDate, parseDateTime } from "~/lib/format/dates";
+import { formatLongDate, parseDate } from "~/lib/format/dates";
 import {
   EVENT_CLUB_REMOVED_MESSAGE,
   MEMBERSHIP_STARTS_LATER,
@@ -744,7 +744,7 @@ export function MembershipSheet({
     if (outcome === "switchedScheduled") {
       const m = await refreshManager(true);
       const sub = m?.subscription ?? subscription;
-      const start = parseDateTime(sub?.pendingTierStartDate ?? sub?.currentPeriodEnd);
+      const start = parseDate(sub?.pendingTierStartDate ?? sub?.currentPeriodEnd);
       setNotice(`Scheduled — ${target.name} starts ${start ? formatLongDate(start) : "the end of your period"}.`);
       return;
     }
@@ -897,8 +897,8 @@ export function MembershipSheet({
       case "activating":
         return (
           <div role="status" className="flex flex-col items-center gap-3 py-12">
-            <Spinner className="h-6 w-6 text-white" />
-            <p className="text-sm font-semibold text-white">Activating your membership…</p>
+            <Spinner className="h-6 w-6 text-fg" />
+            <p className="text-sm font-semibold text-fg">Activating your membership…</p>
           </div>
         );
       case "request":
@@ -1020,8 +1020,8 @@ export function MembershipSheet({
               onSuccess={() => void onCardSaved()}
               onCancel={back}
             />
-            <p className="text-center text-xs text-stone-500">
-              Secured by <span className="font-semibold text-stone-400">Stripe</span>
+            <p className="text-center text-xs text-fg-faint">
+              Secured by <span className="font-semibold text-fg-muted">Stripe</span>
             </p>
           </div>
         );

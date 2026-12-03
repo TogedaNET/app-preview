@@ -9,6 +9,45 @@ html, body {
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
+/*
+ * The colour roles (ARCHITECTURE §8). Components use these, never raw stone-*, white or black:
+ * src/test/design-system.test.ts fails on those. `inline` makes each utility compile to exactly
+ * what the raw class did (bg-fill is bg-white/8), opacity modifiers included (bg-canvas/80).
+ * A one-off alpha uses fg/<n> or scrim/<n>; a role that repeats gets a name here.
+ */
+@theme inline {
+  /* Solid surfaces, darkest first. */
+  --color-canvas: var(--color-stone-950); /* page background */
+  --color-surface: var(--color-stone-900); /* sheets, dropdowns, toasts */
+  --color-elevated: var(--color-stone-800); /* things on a surface: suggestions, busy card */
+  --color-raised: var(--color-stone-700); /* the "+N" avatar bubble */
+
+  /* White overlays on the dark surfaces. */
+  --color-glass: --alpha(var(--color-white) / 5%); /* glass cards; hover wash on quiet buttons */
+  --color-fill: --alpha(var(--color-white) / 8%); /* rows, chips, inputs */
+  --color-fill-hover: --alpha(var(--color-white) / 12%);
+  --color-fill-strong: --alpha(var(--color-white) / 10%); /* icon buttons, skeletons, image placeholders, neutral discs */
+  --color-fill-strong-hover: --alpha(var(--color-white) / 20%);
+  --color-hairline: --alpha(var(--color-white) / 10%); /* borders and dividers */
+  --color-hairline-strong: --alpha(var(--color-white) / 15%); /* secondary button and chip borders */
+  --color-focus: --alpha(var(--color-white) / 60%); /* the keyboard focus ring */
+  --color-scrim: var(--color-black); /* dim layers, always with an alpha: /70 behind dialogs */
+
+  /* Text, brightest first. fg-faint only for large or non-essential text; fg-ghost never for text that must be read. */
+  --color-fg: var(--color-white);
+  --color-fg-bright: var(--color-stone-100);
+  --color-fg-body: var(--color-stone-200);
+  --color-fg-soft: var(--color-stone-300);
+  --color-fg-muted: var(--color-stone-400);
+  --color-fg-faint: var(--color-stone-500);
+  --color-fg-ghost: var(--color-stone-600);
+
+  /* The primary action: a white fill with dark text (iOS blackAndWhite + testColor). */
+  --color-primary: var(--color-white);
+  --color-primary-hover: var(--color-stone-100);
+  --color-on-primary: var(--color-stone-900);
+}
+
 @keyframes marquee {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }

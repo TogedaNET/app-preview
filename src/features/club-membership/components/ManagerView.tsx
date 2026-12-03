@@ -158,19 +158,19 @@ export function ManagerView({
       <div className="mb-1">
         {isAdmin ? (
           <>
-            <p className="text-sm font-semibold text-white">{`You're an admin of ${club.title}.`}</p>
-            <p className="mt-0.5 text-xs text-stone-400">Full access to all tier perks — no subscription needed.</p>
+            <p className="text-sm font-semibold text-fg">{`You're an admin of ${club.title}.`}</p>
+            <p className="mt-0.5 text-xs text-fg-muted">Full access to all tier perks — no subscription needed.</p>
           </>
         ) : mode === "notSubscribed" ? (
-          <p className="text-sm text-stone-400">Select a membership tier to join this club.</p>
+          <p className="text-sm text-fg-muted">Select a membership tier to join this club.</p>
         ) : mode === "activeMember" ? (
           <>
             {subscription?.tierName && (
-              <p className="text-sm text-stone-400">
-                You&apos;re on <span className="font-semibold text-white">{subscription.tierName}</span>
+              <p className="text-sm text-fg-muted">
+                You&apos;re on <span className="font-semibold text-fg">{subscription.tierName}</span>
               </p>
             )}
-            {renewal && <p className="mt-0.5 text-xs text-stone-400">{renewal}</p>}
+            {renewal && <p className="mt-0.5 text-xs text-fg-muted">{renewal}</p>}
           </>
         ) : null}
       </div>
@@ -188,7 +188,7 @@ export function ManagerView({
       {isAdmin && (
         <>
           <TierRow tier={ADMIN_TIER} selected hidePricePill />
-          <h3 className="mt-1 text-xs font-semibold text-stone-400">Member tiers</h3>
+          <h3 className="mt-1 text-xs font-semibold text-fg-muted">Member tiers</h3>
         </>
       )}
 
@@ -210,7 +210,7 @@ export function ManagerView({
       {showBar && (
         <SheetFooter>
           {priceChange && differs && (
-            <p className="text-center text-xs text-stone-400">Accept or decline the pending price change before you can switch tiers.</p>
+            <p className="text-center text-xs text-fg-muted">Accept or decline the pending price change before you can switch tiers.</p>
           )}
           {cta && (
             <Button
@@ -237,7 +237,7 @@ function LeaveLink({ disabled, onLeave }: { disabled: boolean; onLeave: () => vo
       type="button"
       disabled={disabled}
       onClick={onLeave}
-      className="mx-auto rounded-lg px-3 py-1.5 text-sm font-semibold text-red-400 hover:text-red-300 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      className="mx-auto rounded-lg px-3 py-1.5 text-sm font-semibold text-red-400 hover:text-red-300 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       Cancel and leave club
     </button>

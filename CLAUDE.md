@@ -15,6 +15,10 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - every `/api` route is built with `defineRoute` (`src/lib/http/defineRoute.ts`), and a test enforces it;
   - the routes are grouped by domain (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, `/api/users/me`);
   - every route has a rate limit, counted per person when signed in.
+- **Ticket 0.6 is done** on `web/0.6-design-tokens`:
+  - colours come from role tokens in `src/styles/globals.css` (`bg-canvas`, `bg-fill`, `border-hairline`, `text-fg-muted`, `bg-primary`, …), and pages look exactly as before;
+  - `src/test/design-system.test.ts` fails on a raw `stone-*`, `white` or `black` class and on an `<svg>` outside `Icon`, `BrandIcon` and `Spinner`;
+  - `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon` and `states/NotFound` replace the copies.
 - **What is still old:**
   - there is no TanStack Query (until 0.5)
   - there is no app shell (until 0.7)
@@ -215,7 +219,8 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 
 **Look**
 - **Dark-only, Geist** (the user's choice, 2026-12-03). No light theme and no `dark:` variants.
-- **(from 0.6)** New code uses the semantic tokens (`bg-canvas`, `bg-surface`, `bg-fill`, `border-hairline`, `text-fg-muted`, …), never raw `stone-*`.
+- **Colours come from the role tokens** in `src/styles/globals.css` (ARCHITECTURE §8): `bg-canvas`, `bg-surface`, `bg-glass`, `bg-fill`, `border-hairline`, `text-fg-muted`, `bg-primary`, `ring-focus`, …, never raw `stone-*`, `white` or `black`. A one-off alpha uses `fg/<n>` (`border-fg/20`); a role that repeats gets a name. A test enforces it.
+- **Icons** come from `Icon` (Heroicons by name; add the ones you need) or `BrandIcon` (logos), never an inline `<svg>`.
 - **No shadows,** the same rule as iOS. Get depth from glass (`bg-glass backdrop-blur`), hairline borders and tints.
 - **Monochrome with semantic tints:** emerald for success or price, amber for pending or warning, red for destructive or ended, blue for info.
 - **Shapes:** `rounded-xl` for buttons and inputs, `rounded-2xl` for cards, `rounded-full` for pills and avatars.

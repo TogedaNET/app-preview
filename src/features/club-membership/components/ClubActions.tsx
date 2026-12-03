@@ -87,15 +87,15 @@ export function ClubActions() {
   return (
     <div className="flex flex-col gap-3">
       <ActionButton action={action} size="lg" />
-      {action.kind === "removed" && <p className="text-center text-sm text-stone-400">{CLUB_REMOVED_MESSAGE}</p>}
+      {action.kind === "removed" && <p className="text-center text-sm text-fg-muted">{CLUB_REMOVED_MESSAGE}</p>}
       {joinError && (
         <p role="alert" className="rounded-xl bg-red-500/15 px-4 py-3 text-center text-sm text-red-300">
           {joinError}
         </p>
       )}
       {club.membersCount > 1 && (
-        <p className="text-center text-sm text-stone-400">
-          <span className="font-semibold text-white">{club.membersCount.toLocaleString()}</span> members
+        <p className="text-center text-sm text-fg-muted">
+          <span className="font-semibold text-fg">{club.membersCount.toLocaleString()}</span> members
         </p>
       )}
     </div>
@@ -107,12 +107,12 @@ export function ClubStickyBar() {
   const action = useClubMembership();
   const current = useClubAction();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-stone-950/95 backdrop-blur-md md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas/95 backdrop-blur-md md:hidden">
       <div className="mx-auto flex w-full max-w-300 items-center gap-3 px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-semibold text-white">{action.club.title}</span>
-          <span className="text-xs text-stone-400">
-            <span className="font-semibold text-white">{action.club.membersCount.toLocaleString()}</span> members
+          <span className="truncate text-sm font-semibold text-fg">{action.club.title}</span>
+          <span className="text-xs text-fg-muted">
+            <span className="font-semibold text-fg">{action.club.membersCount.toLocaleString()}</span> members
           </span>
         </div>
         <div className="ml-auto shrink-0">

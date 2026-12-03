@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayMonth,
   formatDeadline,
   formatFullDate,
   formatLongDate,
@@ -8,7 +7,6 @@ import {
   isToday,
   parseCalendarDate,
   parseDate,
-  parseDateTime,
 } from "./dates";
 
 describe("dates", () => {
@@ -29,23 +27,20 @@ describe("dates", () => {
   });
 });
 
-describe("parseDate and parseDateTime", () => {
-  it("read a backend date-time and refuse what isn't one", () => {
+describe("parseDate", () => {
+  it("reads a backend date-time and refuses what isn't one", () => {
     expect(parseDate("2026-12-05T17:30:00Z")?.toISOString()).toBe("2026-12-05T17:30:00.000Z");
-    expect(parseDateTime("2026-12-05T17:30:00Z")?.toISOString()).toBe("2026-12-05T17:30:00.000Z");
-    for (const read of [parseDate, parseDateTime]) {
-      expect(read(undefined)).toBeNull();
-      expect(read(null)).toBeNull();
-      expect(read("")).toBeNull();
-      expect(read("not a date")).toBeNull();
-    }
+    expect(parseDate(undefined)).toBeNull();
+    expect(parseDate(null)).toBeNull();
+    expect(parseDate("")).toBeNull();
+    expect(parseDate("not a date")).toBeNull();
   });
 });
 
-describe("dayMonth", () => {
+describe("formatShortDate", () => {
   it("writes d MMM", () => {
-    expect(dayMonth(new Date(2026, 11, 12, 18, 0))).toBe("12 Dec");
-    expect(dayMonth(new Date(2026, 8, 3))).toBe("3 Sep");
+    expect(formatShortDate(new Date(2026, 11, 12, 18, 0))).toBe("12 Dec");
+    expect(formatShortDate(new Date(2026, 8, 3))).toBe("3 Sep");
   });
 });
 

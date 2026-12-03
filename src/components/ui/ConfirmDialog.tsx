@@ -49,7 +49,7 @@ export function ConfirmDialog({
         </div>
       }
     >
-      <p id={messageId} className="text-sm leading-relaxed text-stone-300">
+      <p id={messageId} className="text-sm leading-relaxed text-fg-soft">
         {message}
       </p>
     </Sheet>

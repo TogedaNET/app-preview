@@ -1,6 +1,6 @@
 // How close an on-sale ticket is to the end of its sales period (iOS TicketSaleDeadline.swift).
 // Only the labels change with it; the server still decides what can be bought.
-import { dayMonth, parseDate } from "~/lib/format/dates";
+import { formatShortDate, parseDate } from "~/lib/format/dates";
 import { joinNames } from "~/lib/format/text";
 
 export type SaleDeadline = "later" | "soon" | "finalHour" | "passed";
@@ -40,7 +40,7 @@ export function saleEndLabel(end: Date, now: Date): { text: string; deadline: Sa
   const deadline = saleDeadline(end, now) ?? "later";
   switch (deadline) {
     case "later":
-      return { text: `On sale until ${dayMonth(end)}`, deadline };
+      return { text: `On sale until ${formatShortDate(end)}`, deadline };
     case "passed":
       return { text: "Sales ended", deadline };
     default:
@@ -58,7 +58,7 @@ export function saleEndTimeText(date: Date, now: Date): string {
   if (sameDay(date, now)) return `today at ${time}`;
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   if (sameDay(date, tomorrow)) return `tomorrow at ${time}`;
-  return `on ${DAYS[date.getDay()]}, ${dayMonth(date)} at ${time}`;
+  return `on ${DAYS[date.getDay()]}, ${formatShortDate(date)} at ${time}`;
 }
 
 type CartTicket = { name: string; salesEndDate?: string | null };

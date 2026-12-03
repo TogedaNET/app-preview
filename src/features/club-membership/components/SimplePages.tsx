@@ -2,7 +2,9 @@
 
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
-import { ClubSummaryCard, type PublicClub, SuccessCheck } from "./parts";
+import { Card } from "~/components/ui/Card";
+import { SuccessCheck } from "~/components/ui/SuccessCheck";
+import { ClubSummaryCard, type PublicClub } from "./parts";
 import { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
 
 /** Join a free club that doesn't approve members (iOS ClubFreeJoinPage). */
@@ -113,7 +115,7 @@ export function ClubUnavailablePage({
         title="Couldn't check your membership"
         subtitle="This event is for members of its club, and we couldn't load the club to check yours. Check your connection and try again."
       />
-      <p className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white">{eventTitle}</p>
+      <Card as="p" className="px-4 py-3 text-sm font-semibold text-fg">{eventTitle}</Card>
       {error && <Banner tone="error">{error}</Banner>}
       <SheetFooter>
         <Button size="lg" fullWidth loading={busy} loadingLabel="Checking…" onClick={onRetry}>
@@ -130,8 +132,8 @@ export function JoinedResult({ club, tierName, onDone }: { club: PublicClub; tie
     <div className="flex flex-col gap-6">
       <div role="status" className="flex flex-col items-center gap-2 text-center">
         <SuccessCheck />
-        <h3 className="mt-2 text-xl font-semibold text-white">{`Welcome to ${club.title}!`}</h3>
-        <p className="text-sm text-stone-400">{tierName ? `You're a member on ${tierName}.` : "You're now a member."}</p>
+        <h3 className="mt-2 text-xl font-semibold text-fg">{`Welcome to ${club.title}!`}</h3>
+        <p className="text-sm text-fg-muted">{tierName ? `You're a member on ${tierName}.` : "You're now a member."}</p>
       </div>
       <ClubSummaryCard club={club} />
       <SheetFooter>

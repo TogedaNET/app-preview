@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import type { EventViewer } from "~/lib/app-api/types/events";
 import { eventShareLink, googleCalendarUrl, icsFile } from "~/lib/links/calendar";
 import { welcomeDateLines } from "../logic/dates";
-import { SuccessCheck } from "~/features/club-membership/components/parts";
+import { Card } from "~/components/ui/Card";
+import { Divider } from "~/components/ui/Divider";
 import { Icon, type IconName } from "~/components/ui/Icon";
 import { Sheet } from "~/components/ui/Sheet";
+import { SuccessCheck } from "~/components/ui/SuccessCheck";
 
 /** Shows the details 2 s after the checkmark (iOS: the animation, then a short hold), at once with reduced motion. */
 function useDetailsShown(): boolean {
@@ -31,10 +33,10 @@ function useDetailsShown(): boolean {
 function InfoRow({ icon, title, subtitle }: { icon: IconName; title: string; subtitle: string }) {
   return (
     <div className="flex items-center gap-3">
-      <Icon name={icon} className="h-6 w-6 shrink-0 text-stone-400" />
+      <Icon name={icon} className="h-6 w-6 shrink-0 text-fg-muted" />
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-white">{title}</p>
-        <p className="text-xs font-semibold text-stone-400">{subtitle}</p>
+        <p className="text-sm font-semibold text-fg">{title}</p>
+        <p className="text-xs font-semibold text-fg-muted">{subtitle}</p>
       </div>
     </div>
   );
@@ -57,18 +59,18 @@ function ActionRow({
 }) {
   const body = (
     <>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill-strong text-fg">
         <Icon name={icon} className="h-4.5 w-4.5" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1 text-left">
-        <span className="block text-sm font-semibold text-white">{title}</span>
-        <span className="block text-xs text-stone-400">{subtitle}</span>
+        <span className="block text-sm font-semibold text-fg">{title}</span>
+        <span className="block text-xs text-fg-muted">{subtitle}</span>
       </span>
-      <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-stone-500" strokeWidth={2} />
+      <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-fg-faint" strokeWidth={2} />
     </>
   );
   const cls =
-    "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
+    "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-glass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   if (href) {
     return (
       <a
@@ -148,7 +150,7 @@ export function EventWelcomeSheet({
       {!shown ? (
         <div role="status" className="flex flex-col items-center gap-4 py-14 text-center">
           <SuccessCheck />
-          <p className="text-xl font-bold text-white">You successfully joined the event!</p>
+          <p className="text-xl font-bold text-fg">You successfully joined the event!</p>
         </div>
       ) : (
         <div className="flex flex-col gap-5 motion-safe:transition-opacity motion-safe:duration-500 motion-safe:starting:opacity-0">
@@ -160,22 +162,22 @@ export function EventWelcomeSheet({
                 width={150}
                 height={200}
                 decoding="async"
-                className="h-50 w-37.5 rounded-xl bg-white/10 object-cover"
+                className="h-50 w-37.5 rounded-xl bg-fill-strong object-cover"
               />
             ) : null}
-            <p className="mt-2 text-xl font-bold text-white">{event.title}</p>
+            <p className="mt-2 text-xl font-bold text-fg">{event.title}</p>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <Card padding="md" className="flex flex-col gap-3">
             <InfoRow icon="calendar" title={dates.title} subtitle={dates.subtitle} />
-            <hr className="ml-9 border-white/10" />
+            <Divider className="ml-9" />
             <InfoRow icon="map-pin" title={event.place || locationName} subtitle={event.venue?.address ?? locationName} />
-          </div>
+          </Card>
 
           {googleUrl && (
             <section className="flex flex-col gap-2">
-              <h3 className="px-1 text-sm font-semibold text-white">Save in your calendar so you don&apos;t forget</h3>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-2">
+              <h3 className="px-1 text-sm font-semibold text-fg">Save in your calendar so you don&apos;t forget</h3>
+              <Card className="p-2">
                 <ActionRow icon="calendar" title="Open in Google Calendar" subtitle="Save & get reminders" href={googleUrl} />
                 {icsUrl && (
                   <ActionRow
@@ -186,15 +188,15 @@ export function EventWelcomeSheet({
                     download={`${event.title.replace(/[^\w\- ]+/g, "").trim() || "event"}.ics`}
                   />
                 )}
-              </div>
+              </Card>
             </section>
           )}
 
           <section className="flex flex-col gap-2">
-            <h3 className="px-1 text-sm font-semibold text-white">Share with your friends</h3>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-2">
+            <h3 className="px-1 text-sm font-semibold text-fg">Share with your friends</h3>
+            <Card className="p-2">
               <ActionRow icon="share" title="Share link" subtitle="Send this event to your friends" onClick={() => void share()} />
-            </div>
+            </Card>
           </section>
         </div>
       )}

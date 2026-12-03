@@ -7,6 +7,7 @@ import AuthModal from "./AuthModal";
 import { StoreModal } from "~/components/app-store/StoreModal";
 import type { UserInfo } from "~/lib/api/types";
 import { authApi } from "~/lib/app-api/auth";
+import { Icon } from "~/components/ui/Icon";
 
 const DEEP_LINK_SCHEME = "togedaapp";
 const ANDROID_PACKAGE = "net.togeda.app";
@@ -115,13 +116,13 @@ export default function UserBadge() {
         <div className="fixed right-4 top-4 z-9998 flex items-center gap-2">
           <button
             onClick={handleOpenInApp}
-            className="rounded-full bg-white/10 border border-white/20 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm transition-all hover:bg-white/20 active:scale-95"
+            className="rounded-full bg-fill-strong border border-fg/20 px-4 py-2 text-sm font-semibold text-fg shadow-lg backdrop-blur-sm transition-all hover:bg-fill-strong-hover active:scale-95"
           >
             Open in App
           </button>
           <button
             onClick={() => setShowAuth(true)}
-            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-stone-900 shadow-lg transition-all hover:bg-stone-100 active:scale-95"
+            className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary shadow-lg transition-all hover:bg-primary-hover active:scale-95"
           >
             Log in
           </button>
@@ -143,7 +144,7 @@ export default function UserBadge() {
       {/* Open in App button */}
       <button
         onClick={handleOpenInApp}
-        className="rounded-full bg-white/10 border border-white/20 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm transition-all hover:bg-white/20 active:scale-95"
+        className="rounded-full bg-fill-strong border border-fg/20 px-4 py-2 text-sm font-semibold text-fg shadow-lg backdrop-blur-sm transition-all hover:bg-fill-strong-hover active:scale-95"
       >
         Open in App
       </button>
@@ -151,12 +152,12 @@ export default function UserBadge() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Account"
-        className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/20 shadow-lg transition-transform hover:scale-105 active:scale-95"
+        className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full ring-2 ring-fg/20 shadow-lg transition-transform hover:scale-105 active:scale-95"
       >
         {photo ? (
           <img src={photo} alt={fullName} className="h-10 w-10 object-cover rounded-full" />
         ) : (
-          <span className="flex h-full w-full items-center justify-center bg-white text-sm font-bold text-stone-900">
+          <span className="flex h-full w-full items-center justify-center bg-primary text-sm font-bold text-on-primary">
             {initial}
           </span>
         )}
@@ -164,37 +165,37 @@ export default function UserBadge() {
 
       {/* Dropdown panel */}
       {open && (
-        <div className="absolute right-0 top-12 w-72 rounded-2xl border border-white/10 bg-stone-900 shadow-2xl overflow-hidden">
+        <div className="absolute right-0 top-12 w-72 rounded-2xl border border-hairline bg-surface shadow-2xl overflow-hidden">
           {/* Header */}
-          <div className="flex items-center gap-3 p-4 border-b border-white/10">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-white/10">
+          <div className="flex items-center gap-3 p-4 border-b border-hairline">
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-hairline">
               {photo ? (
                 <img src={photo} alt={fullName} className="h-10 w-10 object-cover rounded-full" />
               ) : (
-                <span className="flex h-full w-full items-center justify-center bg-white text-sm font-bold text-stone-900">
+                <span className="flex h-full w-full items-center justify-center bg-primary text-sm font-bold text-on-primary">
                   {initial}
                 </span>
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">{fullName}</p>
-              <p className="truncate text-xs text-stone-400">{email}</p>
+              <p className="truncate text-sm font-semibold text-fg">{fullName}</p>
+              <p className="truncate text-xs text-fg-muted">{email}</p>
               {info?.occupation && (
-                <p className="truncate text-xs text-stone-500 mt-0.5">{info.occupation}</p>
+                <p className="truncate text-xs text-fg-faint mt-0.5">{info.occupation}</p>
               )}
             </div>
           </div>
 
           {/* Stats */}
           {info && (
-            <div className="grid grid-cols-2 divide-x divide-white/10 border-b border-white/10">
+            <div className="grid grid-cols-2 divide-x divide-hairline border-b border-hairline">
               <div className="flex flex-col items-center py-3">
-                <span className="text-base font-bold text-white">{info.friendsCount}</span>
-                <span className="text-[11px] text-stone-500">Friends</span>
+                <span className="text-base font-bold text-fg">{info.friendsCount}</span>
+                <span className="text-[11px] text-fg-faint">Friends</span>
               </div>
               <div className="flex flex-col items-center py-3">
-                <span className="text-base font-bold text-white">{info.participatedPostsCount}</span>
-                <span className="text-[11px] text-stone-500">Events joined</span>
+                <span className="text-base font-bold text-fg">{info.participatedPostsCount}</span>
+                <span className="text-[11px] text-fg-faint">Events joined</span>
               </div>
             </div>
           )}
@@ -203,11 +204,9 @@ export default function UserBadge() {
           <div className="p-2">
             <button
               onClick={() => { void signOut(); setOpen(false); }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-stone-400 transition-colors hover:bg-white/8 hover:text-white"
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-fg-muted transition-colors hover:bg-fill hover:text-fg"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-4 w-4 shrink-0">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-              </svg>
+              <Icon name="leave" className="h-4 w-4 shrink-0" />
               Log out
             </button>
           </div>
