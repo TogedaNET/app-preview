@@ -13,9 +13,9 @@ The site is **dark-only**. There are no `dark:` variants and no light theme; don
 | Text | primary `text-white`; body `text-stone-200`; secondary `text-stone-400`; tertiary `text-stone-500`, only for large or non-essential text (contrast) | |
 | Glass card | `rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm` | `src/app/event/page.tsx` detail cards |
 | Section eyebrow | `mb-3 text-xs font-semibold uppercase tracking-widest text-stone-400` | event page sections, modal cards |
-| Primary button | `bg-white text-stone-900 font-bold`; hover `bg-stone-100`; press `active:scale-[0.98]`; `disabled:opacity-50` | `JoinCTA.tsx`, `StripeCheckout.tsx` |
-| Secondary button | `border border-white/15 text-stone-300 hover:bg-white/5` | `PaymentModal.tsx` |
-| Tinted state | `bg-{c}-500/20 border border-{c}-500/30 text-{c}-300` (buttons); `bg-{c}-500/15 text-{c}-300` (banners) | `JoinCTA.tsx`, `PaymentModal.tsx` |
+| Primary button | `bg-white text-stone-900 font-bold`; hover `bg-stone-100`; press `active:scale-[0.98]`; `disabled:opacity-50` | `src/components/ui/Button.tsx` |
+| Secondary button | `border border-white/15 text-stone-300 hover:bg-white/5` | `src/components/ui/Button.tsx` |
+| Tinted state | `bg-{c}-500/20 border border-{c}-500/30 text-{c}-300` (buttons); `bg-{c}-500/15 text-{c}-300` (banners) | `src/components/ui/Button.tsx`, `Banner.tsx` |
 | Pill or chip | `rounded-full bg-white/8 px-3 py-1 text-xs font-medium text-stone-300` | interest chips |
 | Input | `rounded-xl bg-white/8 border border-white/10 px-4 py-3 text-sm text-white placeholder-stone-500 focus:border-white/30` | `AuthModal.tsx` `inputCls` |
 | Radii | pills and avatars `rounded-full`; inputs, buttons and banners `rounded-xl`; cards and large CTAs `rounded-2xl`; sheets `rounded-t-3xl sm:rounded-3xl` | |
@@ -57,18 +57,18 @@ The site is **dark-only**. There are no `dark:` variants and no light theme; don
 | `PageHeader` (52pt tinted icon, title2, subheadline) | a centered tinted icon, `h2 text-xl font-bold`, `text-sm text-stone-400` |
 | iOS orange / green / red / blue | amber / emerald / red / blue |
 
-## UI primitives (`src/app/components/ui/`)
+## UI primitives (`src/components/ui/`)
 
-The repo has no shared primitives yet. It has six hand-rolled modal shells, three spinners and icons pasted inline.
+Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); ticket 0.6 adds the rest. Some older code still has small copies of its own (`NoticeList`/`NoticeBlock`, the auth modal's icons): use the primitive, and note the copy as a follow-up.
 
-- **Look first.** Check `src/app/components/ui/` for what earlier ports created. Use it, and extend it (a new variant or prop) rather than fork it.
+- **Look first.** Check `src/components/ui/` for what earlier ports created. Use it, and extend it (a new variant or prop) rather than fork it.
 - **Create on first need.** If the feature needs one of the primitives below and it doesn't exist, create it there with the established classes above, then use it.
 - **Existing call sites.** Don't move old ones onto new primitives unless the user asks; list them in the report as follow-ups.
 - **Moving an existing piece** (such as `ModalSheet` or `Spinner` out of `payment/StripeCheckout.tsx`): keep a re-export at the old path so old imports still compile. Old screens then inherit the new behaviour, so add them to the QA script.
 
 | Primitive | Contract |
 |---|---|
-| `Sheet` | Grown from `ModalSheet` (`src/app/components/payment/StripeCheckout.tsx`).<br>• Layout: a bottom sheet below `sm`; a centered dialog from `sm` (`max-w-md`, `max-h-[92dvh]`, scrolling body, pinned footer slot).<br>• Semantics: `role="dialog"`, `aria-modal`, `aria-labelledby` on the title.<br>• Closing: Escape and a backdrop click close it; a `dismissible={false}` prop disables both for steps that must not be abandoned.<br>• Focus: moves into the sheet on open, is trapped inside, and returns to the trigger on close.<br>• Body scroll is locked while open.<br>• Close button with `aria-label="Close"`. A drag handle shows on mobile only.<br>• Enter/exit animation (`motion-safe:` slide up on mobile, fade and scale on desktop). |
+| `Sheet` | `src/components/ui/Sheet.tsx`.<br>• Layout: a bottom sheet below `sm`; a centered dialog from `sm` (`max-w-md`, `max-h-[92dvh]`, scrolling body, pinned footer slot).<br>• Semantics: `role="dialog"`, `aria-modal`, `aria-labelledby` on the title.<br>• Closing: Escape and a backdrop click close it; a `dismissible={false}` prop disables both for steps that must not be abandoned.<br>• Focus: moves into the sheet on open, is trapped inside, and returns to the trigger on close.<br>• Body scroll is locked while open.<br>• Close button with `aria-label="Close"`. A drag handle shows on mobile only.<br>• Enter/exit animation (`motion-safe:` slide up on mobile, fade and scale on desktop). |
 | `ConfirmDialog` | Built on `Sheet` for iOS `.alert` / `confirmationDialog`: title, message, Cancel (focused first) and a confirm button that is red for destructive actions. Never `window.confirm`. |
 | `Button` | Variants `primary`, `secondary`, `ghost`, `danger`, and `tinted` (with a tone). Sizes `lg` (CTA: `rounded-2xl py-4 text-base`), `md` (`rounded-xl py-3 text-sm`) and `sm` (pill). A `loading` prop shows `Spinner`, sets `aria-busy` and disables the button. Always has a `focus-visible` ring. |
 | `Spinner` | Moved from `StripeCheckout.tsx`. `role="status"` with an sr-only label when it stands alone. |
@@ -78,7 +78,7 @@ The repo has no shared primitives yet. It has six hand-rolled modal shells, thre
 | `Toast` | Provider plus `useToast()`, the web form of iOS `BannerService`: success, error and warning, top-center, 3 s, pauses on hover or focus, in an `aria-live="polite"` region. Mount the provider in `layout.tsx` the first time it is needed. |
 | `Card`, `Section` | The glass card, and a section with an eyebrow title rendered as a real heading. |
 | `Pill` | Tones for status, price, discount and chips. |
-| `Stepper` | Moved from `TicketCheckoutModal.tsx`: −/+ with aria-labels, `tabular-nums` value, `aria-live`, min/max. |
+| `Stepper` | `QuantityStepper` (`src/components/ui/QuantityStepper.tsx`): −/+ with aria-labels, `tabular-nums` value, `aria-live`, min/max. |
 | `Avatar` | `img` with an initial fallback. Sizes follow iOS `ImageSize` (28/32/40/50/60/80). |
 | `Skeleton` | `motion-safe:animate-pulse rounded-* bg-white/10` blocks shaped like the real content (iOS has a skeleton for every list). |
 | `EmptyState` | Icon, title, one line of explanation and an optional action. The copy comes from iOS. |
@@ -112,7 +112,7 @@ The repo has no shared primitives yet. It has six hand-rolled modal shells, thre
 | Add to calendar (EventKit) | A "Google Calendar" link plus an `.ics` download | |
 | `ShareLink` | `navigator.share` when available, else copy the link with a "Link copied" toast | |
 | Stripe PaymentSheet | `StripeCheckout` inside the `Sheet` | |
-| Tab bar | None on today's site. If a feature needs signed-in navigation, propose it in the spec and ask. | |
+| Tab bar | The app shell from ticket 0.7 (`src/components/layout/`): bottom tabs on phones, a sidebar on desktop (ARCHITECTURE §8). | |
 
 **Route or sheet?**
 - **A route** for content that can be linked to, shared, bookmarked or reloaded, and for anything long: lists with paging, profiles, settings, edit forms with more than a screen of fields.
@@ -132,7 +132,7 @@ The repo has no shared primitives yet. It has six hand-rolled modal shells, thre
 - **Mobile affordances:**
   - Touch targets of at least 44 px.
   - A sticky bottom CTA bar where iOS has one: `fixed inset-x-0 bottom-0 md:hidden` with `pb-[max(1rem,env(safe-area-inset-bottom))]`.
-  - Show or hide by **viewport** (`md:hidden`), not by user-agent sniffing. `StickyJoinBar`'s user-agent check is a known issue.
+  - Show or hide by **viewport** (`md:hidden`), not by user-agent sniffing.
 - **Units and images:**
   - `dvh`, not `vh`, for full-height layouts.
   - Images: `loading="lazy" decoding="async"`, with explicit `width`/`height` or an aspect-ratio box so nothing shifts while loading.
@@ -175,7 +175,7 @@ Before writing UI, list these for each screen in the spec. Each one must be desi
 - **Copy is iOS's, verbatim:** titles, buttons, captions, errors, notices, empty states. Take it from the Swift source, not from memory.
   - Change wording only where the platform differs ("Tap" → "Select"; describe the control instead of a gesture), and list each change in the spec.
   - Use "…" (U+2026) for processing labels.
-- **Money:** match iOS's `formatMoney` / `eventPriceLabel` (`€20`, `€20.50`, `Free`, `€10 – €25`). Reuse `src/lib/pricing.ts`, and extend it rather than adding another formatter.
+- **Money:** match iOS's `formatMoney` / `eventPriceLabel` (`€20`, `€20.50`, `Free`, `€10 – €25`). Reuse `src/lib/format/money.ts`, and extend it rather than adding another formatter.
 - **Dates:**
   - Reuse `EventDateFormatter` / `DateFormatter` (en-GB, the viewer's time zone) for event dates, so the site stays consistent.
   - Port iOS's relative labels ("Today", "Tomorrow") and countdowns exactly, with tests.

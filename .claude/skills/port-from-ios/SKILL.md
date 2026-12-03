@@ -77,8 +77,8 @@ Report blockers and app-only pieces to the user **before** writing the spec, wit
 
 ### 5. Map the web side
 - Find what to reuse:
-  - components in `src/app/components/`, and primitives in `src/app/components/ui/` if earlier ports created them
-  - services (`src/lib/api/services/`), routes (`src/app/api/`), `appApi` calls and `src/lib` helpers (`pricing.ts`, `schemas.ts`)
+  - the feature's slice in `src/features/<slice>/` (its README says what it owns), shared UI in `src/components/` (primitives in `ui/`, shared page pieces in `entity/`), and the building blocks in `docs/web-app/ARCHITECTURE.md` §10
+  - services (`src/lib/api/services/`), routes (`src/app/api/`), the browser clients (`src/lib/app-api/<domain>.ts`) and `src/lib` helpers (`format/`, `links/`, `app-api/schemas/`)
 - Find where the feature plugs in: which page, which component, which entry point.
 - Note every item in `web-rules.md` § Known pre-existing issues that the feature touches.
 
@@ -113,10 +113,10 @@ Then stop. Start coding only after an explicit go. A question or a comment is no
 
 ### 9. Implement, phase by phase
 Order:
-1. aliases (`src/lib/api/types.ts`), services, zod schemas
-2. routes and `appApi`
-3. pure logic in `src/lib/<feature>/` plus its Vitest tests
-4. the UI primitives the feature needs (`src/app/components/ui/`)
+1. aliases (`src/lib/api/types.ts`), services, zod schemas (`src/lib/app-api/schemas/<domain>.ts`)
+2. routes and the browser client (`src/lib/app-api/<domain>.ts`)
+3. pure logic in `src/features/<slice>/logic/` plus its Vitest tests
+4. the UI primitives the feature needs (`src/components/ui/`)
 5. screens and components
 6. entry points and wiring
 
@@ -186,7 +186,7 @@ Order:
   - Never hand-edit `openapi/openapi.yaml` or `src/lib/api/generated/`.
   - Anything dev-only stays dormant on prod.
 - **Shared primitives over copies.**
-  - New UI uses `src/app/components/ui/`, creating a primitive the first time a feature needs it.
+  - New UI uses `src/components/ui/`, creating a primitive the first time a feature needs it.
   - Never paste another modal shell, spinner, button style or icon path.
 - **Every state, every width, keyboard included.** A state in the spec that the browser QA didn't reach is reported as untested, not as done.
 - **No unfinished iOS work as done.** If the iOS code shows a piece is UI-only or not wired up, leave it out and say so.

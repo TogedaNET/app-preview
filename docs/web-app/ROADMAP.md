@@ -27,7 +27,7 @@ The **Items** of a ticket are its behaviour checklist; the Swift source still wi
 - the email and Google `AuthModal`
 - the event join sheet with tickets, promo codes and holds
 - club join and the tier manager with Stripe
-- the UI primitives in `src/app/components/ui/`
+- the UI primitives (now in `src/components/ui/`)
 - 17 Vitest files (154 tests)
 
 Tickets marked *delta* start from that code and port what iOS does differently.
@@ -37,7 +37,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | # | Ticket | Size | Needs | Status | What |
 |---|---|---|---|---|---|
 | **0** | **Foundation** | | | | |
-| 0.1 | `restructure` | L | — | | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
+| 0.1 | `restructure` | L | — | ✓ | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
 | 0.2 | `session-cookies` | L | 0.1 | | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
 | 0.3 | `route-kit` | M | 0.2 | | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
@@ -165,7 +165,7 @@ Move the code into the layout in ARCHITECTURE §3, with **no behaviour change**.
   - `EventJoinSheet.tsx` (783)
   - `event-join/checkout.tsx` (584)
 - Split support files:
-  - `src/lib/schemas.ts` → each feature's `schemas.ts`; the shared primitives go to `lib/validation`.
+  - `src/lib/schemas.ts` → `lib/app-api/schemas/<domain>.ts`; the shared id params go to `lib/validation`.
   - `lib/app-api/index.ts` and `types.ts` → per-domain modules.
   - `api-helpers.ts`, `rate-limit.ts` → `lib/http/`.
   - `verify-jwt.ts`, `cognito-utils.ts` → `lib/auth/`, each with `import "server-only"`.
@@ -173,6 +173,14 @@ Move the code into the layout in ARCHITECTURE §3, with **no behaviour change**.
 - Add a `README.md` per touched slice, kept in step with the code.
 - Update `.claude/skills/port-from-ios/references/*` to the new paths, and the "no shared primitives yet" and "no tab bar" lines.
 - **Verify:** `npm run check` and `npm run build` pass; Chrome QA of the event page, the join flows (free, request, ticketed), the club page and tiers, login, register and Google, at three widths.
+- **Done** on `web/0.1-restructure` (spec: `ios-port/restructure/SPEC.md`).
+  - As agreed while building it, only the standalone pieces were cut. AuthModal's screens stay inside until 1.1 rebuilds them, and both join sheets' page switches until 0.5 does. Each would otherwise have needed a 35–40-prop interface.
+  - Corrections to ARCHITECTURE found on the way:
+    - the client session is in `lib/session`
+    - `StoreModal`/`AppRedirect` are in `components/app-store`
+    - the route schemas are in `lib/app-api/schemas`
+    - a `participationApi` handles join, leave and cancel for events and clubs alike
+  - `src/test/architecture.test.ts` and ESLint now enforce the layers.
 
 ### 0.2 · Cookie session · `session-cookies`
 
@@ -184,7 +192,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - JWT checks: issuer, `token_use=access`, `client_id`
   - `serverApi()`
   - `userApi()` reads the cookie session
-- `SessionProvider`/`useSession()` replace `AuthContext`/`useAuth()`. `appApi` calls drop the token argument.
+- `SessionProvider`/`useSession()` replace `AuthContext`/`useAuth()`. The `*Api` calls drop the token argument.
 - Remove every localStorage token key: `togeda_token`, `togeda_google_auth_complete`, `togeda_display_name`, `togeda_pending_email`.
 - Logout revokes the refresh token and deletes cookies with matching attributes.
 - **Fixes these known issues** (port-from-ios `web-rules.md`):
@@ -198,6 +206,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 
 - `lib/http/defineRoute.ts` (ARCHITECTURE §6), with Vitest tests for rate limit, auth, validation and error mapping.
 - Every existing route (31) moves onto it, and every write gets a rate limit.
+- Regroup the `/api` URLs by domain as they move (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, …). The `*Api` clients follow, and their signatures stay.
 - The rate limiter keys on the user id when signed in, and its store sits behind an interface.
 - `Cache-Control: private, no-store` on user data.
 - `forwardMessage` decided per route (web-rules §4).
@@ -218,6 +227,9 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - defaults from ARCHITECTURE §5
 - `hooks/usePagedList.ts`, the port of iOS `PagedListViewModel`, with `PagedListViewModelTests.swift` ported.
 - Move `ClubMembershipProvider` and `useTicketCheckout` state onto queries where it is server state.
+- **Take the two join-sheet controllers apart** as their state moves onto queries: `MembershipSheet.tsx` (~1,180 lines) and `EventJoinSheet.tsx` (~760).
+  - Pull out page navigation (one shared page-stack hook for both sheets), the seat hold, payment and the tier manager's actions.
+  - Move the page switches into their own files.
 
 ### 0.6 · Design tokens and primitives · `design-tokens`
 
@@ -226,7 +238,12 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - New primitives: `Avatar` (28/32/40/50/60/80), `Field`/`TextArea`, `Menu`, `Tabs`/segmented control, `Switch`, `Card`/`Section`, `Tag`.
 - Skeleton shapes for rows, cards and the hero.
 - `components/states/*` (not found, error with retry, offline, server error).
-- Spinner and icons consolidated (no inline SVG paths left).
+- Spinner and icons consolidated (no inline SVG paths left), including the auth modal's `icons.tsx`.
+- Merge the duplicates found in 0.1:
+  - `NoticeList` (event-join) and `NoticeBlock` (membership)
+  - event-join parts' `Card`/`Divider`/`MessageState`
+  - `SuccessCheck`
+  - in `lib/format/dates.ts`: `parseDate` = `parseDateTime` and `dayMonth` = `formatShortDate`
 
 ### 0.7 · App shell · `app-shell`
 
@@ -286,7 +303,7 @@ Routes `/login`, `/register`, `/verify`, `/forgot-password`, plus an in-context 
 
 **Endpoints:** Cognito (plain fetch), `login`, `signUp`, `confirmSignUp`, `resendEmailConfirmationCode`, `forgotPassword`, `confirmForgotPassword`, `userExistsWithEmail`, `isUserRegisteredFromThirdParty`, `googleSignIn`.
 
-**Web:** the existing `AuthModal` steps become these pages. `returnTo` must be safe.
+**Web:** the existing `AuthModal` steps become these pages. Its six screens are still inner functions of the modal; after 0.1 the validation rules, city search and photo crop are already separate (`features/auth/logic`, `hooks/`). `returnTo` must be safe.
 
 ### 1.2 · Apple sign-in · `apple-sign-in`
 
@@ -312,7 +329,8 @@ Sign in with Apple JS (popup), then `appleSignIn`. It needs B1 and an Apple Serv
   - **cities** for the feed, onboarding and profile: city plus country, biased toward places within about 1,000 km of the user.
   - **places** for venues and map search.
 - Reverse geocoding.
-- Replaces the ad-hoc Maps script loading in `AuthModal`.
+- Replaces the ad-hoc Maps script loading in `AuthModal` (now `features/auth/hooks/useCityAutocomplete.ts`).
+- That hook also asks for the browser's position as soon as the register screen opens, with no user action, and sends it from the browser to `nominatim.openstreetmap.org`. The replacement asks only on a user action and resolves places through `places`.
 - Error copy from iOS `LocationSearchSheet`: "Choose a city or town.", "No cities match", "Couldn't search right now".
 
 ### 1.5 · Onboarding · `onboarding`
@@ -577,6 +595,7 @@ Signed-in parity of `/event/[eventId]`. The public view stays as it is.
 
 - Compare `features/event-join` with iOS head: `EventJoinRules.swift`, `EventJoinSheet`, `EventManagePages`, `JoinEventWelcomeView`, and the commits after the last `ios-port/LOG.md` entry.
 - Port the differences. Keep the join-sheet decisions (iOS memory).
+- Merge `isTicketed` (`tickets/logic/ticketing.ts`) and `isTicketedEvent` (`event-join/logic/rules.ts`): they are the same rule.
 - **Welcome sheet:** adding to the calendar exists; sharing into chats comes in 7.7.
 
 ### 3.3 · Event people · `event-people`

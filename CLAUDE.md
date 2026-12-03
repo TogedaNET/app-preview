@@ -6,11 +6,13 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ARCHITECTURE.md`: the decisions, folders, data flow, security, design system and shared building blocks.
 - `ROADMAP.md`: every iOS feature as staged tickets.
 
-**Status (2026-12-03):** the plan is decided, but no Stage 0 ticket has landed. The code still has the old layout:
-- components live in `src/app/components/`
-- the access token is in localStorage
-- calls are `appApi.x(token, …)`
-- there are no `features/` folders yet, apart from their READMEs
+**Status (2026-12-03):**
+- **Ticket 0.1 is done** on `web/0.1-restructure`: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
+- **What is still old:**
+  - the access token lives in localStorage, and calls are `<domain>Api.x(token, …)` (until 0.2)
+  - routes are hand-written, without `defineRoute` (until 0.3)
+  - there is no TanStack Query (until 0.5)
+  - there is no app shell (until 0.7)
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
 
@@ -74,13 +76,15 @@ The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
 | Where | What goes there |
 |---|---|
 | `src/app/` | **Routes only.** `page`, `layout`, `loading`, `error`, `not-found` and `route` files. They check access, load data and compose feature components. Route groups: `(main)` app shell, `(focus)` full-screen tasks, `(auth)` sign-in pages, plus `in-app/` and `api/`. |
-| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`), `schemas.ts` (zod). |
-| `src/components/` | Shared UI: `ui/` primitives, `layout/` shell, `lists/`, `entity/`, `states/`. Never imports from `features/`. |
-| `src/lib/` | Infrastructure: `api/` (backend), `app-api/` (browser → `/api`), `auth/`, `http/`, `query/`, `format/`, `links/`, `config/`, `storage/`, `validation/`. |
+| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query from 0.5), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`). |
+| `src/components/` | Shared UI: `ui/` primitives, `entity/` (pieces event, club and user pages share), `app-store/` (`StoreModal`, `AppRedirect`), and later `layout/` shell, `lists/`, `states/`. Never imports from `features/`. |
+| `src/lib/` | Infrastructure, the bottom layer: `api/` (backend), `app-api/` (the `/api` route contract: clients, types, zod schemas, error readers), `session/` (the client session), `auth/` and `http/` (server-only), `format/`, `links/`, `validation/`, and later `query/`, `config/`, `storage/`. |
 | `src/hooks/` | Cross-feature hooks. |
 
 **Import rules:**
 - A feature may use other features' `components/`, `hooks/` and `logic/`, never their `server/`. There must be no cycles: move a shared piece down instead.
+- `components/`, `hooks/` and `lib/` never import `features/` or `app/`, and `lib/` imports only `lib/`.
+- `src/test/architecture.test.ts` (in `npm run check`) and ESLint enforce these rules.
 - No barrel `index.ts` files.
 - Server-only code starts with `import "server-only"`.
 
@@ -107,7 +111,11 @@ Every call to the Togeda backend goes through a typed client built from the back
   - `services/<tag>.ts`: one function per operationId
   - `index.ts`: `serviceApi()`, `publicApi()` and `userApi(req)`
   - `types.ts`: the spec aliases
-- `src/lib/app-api/` is the browser's typed client for our own `/api` routes. Each route declares its response type from `app-api/types.ts` with `NextResponse.json<T>()`.
+- `src/lib/app-api/` is the browser's typed client for our own `/api` routes:
+  - one client per domain (`eventsApi`, `participationApi`, `clubsApi`, `authApi`, `uploadsApi`)
+  - the shared `call()` in `core.ts`
+  - the response types in `types/<domain>.ts`, which each route declares with `NextResponse.json<T>()`
+  - the zod schemas the routes validate with, in `schemas/<domain>.ts`
 
 ### Rules
 
@@ -120,7 +128,7 @@ Every call to the Togeda backend goes through a typed client built from the back
    - Path parameters are positional arguments. Query and body come as one object typed from `Operations[...]`.
    - Wrap only the operations the app uses, never the whole spec.
 4. **Backend data types come only from the spec:** `Schemas["..."]`, or an alias in `src/lib/api/types.ts`. Never hand-write an interface for anything the backend sends or receives.
-   - The Zod checks in `src/lib/schemas.ts` stay, but a schema whose output goes to the backend must `satisfies` the spec type.
+   - The Zod checks in `src/lib/app-api/schemas/<domain>.ts` stay, but a schema whose output goes to the backend must `satisfies` the spec type.
    - When the spec marks a field optional, handle the missing case (`?? ""` or a conditional render). Don't use `!` or `as`.
 5. **The checked-in spec is prod's, and the site must keep working on prod.** Refresh it with `/update-openapi prod`. A `dev` run is only for a look; don't check it in.
    - An endpoint or field that exists only on dev waits until it reaches prod.
@@ -131,9 +139,9 @@ Every call to the Togeda backend goes through a typed client built from the back
 
 1. Check that it's in `openapi/openapi.yaml`. If not, refresh the spec with `/update-openapi prod`. If the endpoint is only on dev, it waits until it reaches prod (rule 5).
 2. Add a function named after its operationId to `src/lib/api/services/<tag>.ts`, wrapped in `unwrap("<operationId>", client.<METHOD>(...))`. For a new tag, add a new file and register it in `createTogedaApi` (`src/lib/api/index.ts`).
-3. Call it from a route handler or a server loader. Map failures with `routeError` (`src/lib/api-helpers.ts`; from 0.3, `defineRoute` does it), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
+3. Call it from a route handler or a server loader. Map failures with `routeError` (`src/lib/http/route-helpers.ts`; from 0.3, `defineRoute` does it), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
 4. If the UI names the type, add an alias to `src/lib/api/types.ts`.
-5. If the browser calls a new route, add its response type to `src/lib/app-api/types.ts` and a function to `src/lib/app-api/index.ts`, then a query or mutation hook in the feature's `hooks/` (from 0.5).
+5. If the browser calls a new route, add its input schema to `src/lib/app-api/schemas/<domain>.ts`, its types to `types/<domain>.ts` and a function to the domain's client (`src/lib/app-api/<domain>.ts`), then a query or mutation hook in the feature's `hooks/` (from 0.5).
 
 ### Refreshing the spec
 
@@ -288,4 +296,4 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 3. It waits for a go.
 4. It builds, tests and checks the result in Chrome.
 
-Its references (`.claude/skills/port-from-ios/references/`) describe the code as it is on `develop`. Ticket 0.1 updates them to the new layout.
+Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.1, including the re-checked known-issues table in `web-rules.md`.

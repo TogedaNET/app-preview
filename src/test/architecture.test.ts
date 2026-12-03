@@ -1,0 +1,110 @@
+// The folder rules of docs/web-app/ARCHITECTURE.md §3, checked on every `npm run check`:
+// which layer may import which, no slice reaching into another slice's server/ code, no cycles
+// between slices, and nothing back at the paths ticket 0.1 emptied.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const SRC = resolve(__dirname, "..");
+const EXTS = [".ts", ".tsx", ".js"];
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return path.endsWith(join("lib", "api", "generated")) ? [] : sourceFiles(path);
+    return /\.(ts|tsx)$/.test(name) ? [path] : [];
+  });
+}
+
+function resolveImport(from: string, spec: string): string | null {
+  let base: string;
+  if (spec.startsWith("~/")) base = join(SRC, spec.slice(2));
+  else if (spec.startsWith(".")) base = resolve(dirname(from), spec);
+  else return null;
+  const candidates = [base, ...EXTS.map((e) => base + e), ...EXTS.map((e) => join(base, "index" + e))];
+  return candidates.find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
+}
+
+const IMPORT_RE = /(?:\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)["']([^"']+)["']/gm;
+
+/** Every import between two of our own files, as src-relative paths. */
+const edges = sourceFiles(SRC).flatMap((file) =>
+  [...readFileSync(file, "utf8").matchAll(IMPORT_RE)].flatMap(([, spec]) => {
+    const target = spec ? resolveImport(file, spec) : null;
+    return target ? [{ from: relative(SRC, file), to: relative(SRC, target) }] : [];
+  }),
+);
+
+/** app, components, hooks, lib, features/<slice>, test or a root file. */
+function layer(path: string): string {
+  const [top, second] = path.split("/");
+  return top === "features" ? `features/${second}` : (top ?? path);
+}
+
+const describeEdges = (list: typeof edges) => list.map((e) => `${e.from} → ${e.to}`);
+
+describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
+  it("finds the source files and their imports", () => {
+    expect(edges.length).toBeGreaterThan(200);
+  });
+
+  it("keeps components/, hooks/ and lib/ free of features/ and app/", () => {
+    const bad = edges.filter(
+      (e) => ["components", "hooks", "lib"].includes(layer(e.from)) && (layer(e.to).startsWith("features/") || layer(e.to) === "app"),
+    );
+    expect(describeEdges(bad)).toEqual([]);
+  });
+
+  it("keeps lib/ below components/ and hooks/", () => {
+    const bad = edges.filter((e) => layer(e.from) === "lib" && ["components", "hooks"].includes(layer(e.to)));
+    expect(describeEdges(bad)).toEqual([]);
+  });
+
+  it("lets only app/ and the slice itself use a slice's server/ code", () => {
+    const bad = edges.filter((e) => {
+      const target = /^features\/([^/]+)\/server\//.exec(e.to);
+      return target && layer(e.from) !== "app" && layer(e.from) !== `features/${target[1]}`;
+    });
+    expect(describeEdges(bad)).toEqual([]);
+  });
+
+  it("has no cycles between slices", () => {
+    const graph = new Map<string, Set<string>>();
+    for (const e of edges) {
+      const a = layer(e.from);
+      const b = layer(e.to);
+      if (a !== b && a.startsWith("features/") && b.startsWith("features/")) {
+        graph.set(a, (graph.get(a) ?? new Set()).add(b));
+      }
+    }
+    const cycles: string[] = [];
+    const walk = (node: string, path: string[]) => {
+      for (const next of graph.get(node) ?? []) {
+        if (path.includes(next)) cycles.push([...path.slice(path.indexOf(next)), next].join(" → "));
+        else walk(next, [...path, next]);
+      }
+    };
+    for (const start of graph.keys()) walk(start, [start]);
+    expect([...new Set(cycles)]).toEqual([]);
+  });
+
+  it("leaves the paths ticket 0.1 emptied empty", () => {
+    const old = [
+      "app/components",
+      "lib/schemas.ts",
+      "lib/api-helpers.ts",
+      "lib/rate-limit.ts",
+      "lib/verify-jwt.ts",
+      "lib/cognito-utils.ts",
+      "lib/pricing.ts",
+      "lib/event-join",
+      "lib/club-membership",
+      "lib/app-api/index.ts",
+      "lib/app-api/types.ts",
+    ];
+    // Git keeps no empty folders, so only files count.
+    const hasFiles = (p: string): boolean =>
+      existsSync(p) && (statSync(p).isFile() || readdirSync(p).some((name) => hasFiles(join(p, name))));
+    expect(old.filter((p) => hasFiles(join(SRC, p)))).toEqual([]);
+  });
+});

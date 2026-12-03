@@ -1,3 +1,3 @@
 # `src/lib/format`
 
-Pure formatters shared by server and browser: money (`formatMoney`, `eventPriceLabel`, today `src/lib/pricing.ts`), dates (relative labels, ranges, en-GB), numbers (`formatBigNumbers`), text (`trimAndLimitWhitespace`).
+Pure formatters shared by server and browser, as iOS writes them: `money.ts` (`formatMoney`, `checkoutAmount`, `currencySymbol`, `euro`, `formatPriceRange`), `dates.ts` (`parseDate`, `dayMonth`, `formatLongDate`, `formatFullDate`, …), `numbers.ts` (`formatBigNumbers`) and `text.ts` (`locationCityAndCountry`, `truncatedText`, `joinNames`). Each has its tests next to it.
