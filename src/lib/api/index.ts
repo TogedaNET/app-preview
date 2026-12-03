@@ -1,6 +1,9 @@
 import "server-only";
 import { type NextRequest, NextResponse } from "next/server";
-import { type VerifiedUser, verifyAccessToken } from "~/lib/auth/verify-jwt";
+import type { ErrorResponse } from "~/lib/app-api/types/common";
+import { sessionCookies } from "~/lib/auth/cookies";
+import { getSession, readSession } from "~/lib/auth/session";
+import type { VerifiedUser } from "~/lib/auth/verify-jwt";
 import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
 import { clubsService } from "./services/clubs";
@@ -30,21 +33,29 @@ export const serviceApi = () => createTogedaApi({ kind: "service" });
 export const publicApi = () => createTogedaApi({ kind: "none" });
 
 /**
- * Runs verifyAuth on the request, then returns `{ api, user }` acting as that person,
+ * For route handlers: the backend acting as the signed-in person (the session cookie, verified),
  * or `{ error }` with the 401 to return as is.
  */
 export async function userApi(
   req: NextRequest,
 ): Promise<
   | { api: TogedaApi; user: VerifiedUser; error?: never }
-  | { error: NextResponse; api?: never; user?: never }
+  | { error: NextResponse<ErrorResponse>; api?: never; user?: never }
 > {
-  // Until phase 2 of 0.2 moves the session into cookies.
-  const token = /^Bearer\s+(\S+)$/.exec(req.headers.get("Authorization") ?? "")?.[1];
-  const verified = token ? await verifyAccessToken(token) : null;
-  if (!token || !verified) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  const session = await readSession(req.cookies.get(sessionCookies.names.access)?.value);
+  if (!session) return { error: NextResponse.json<ErrorResponse>({ error: "Unauthorized" }, { status: 401 }) };
   return {
-    api: createTogedaApi({ kind: "user", token }),
-    user: verified.user,
+    api: createTogedaApi({ kind: "user", token: session.accessToken }),
+    user: session.user,
   };
+}
+
+/**
+ * For server components: the backend acting as the signed-in person, or as the read-only service
+ * account (`user: null`) for a signed-out visitor.
+ */
+export async function serverApi(): Promise<{ api: TogedaApi; user: VerifiedUser | null }> {
+  const session = await getSession();
+  if (!session) return { api: serviceApi(), user: null };
+  return { api: createTogedaApi({ kind: "user", token: session.accessToken }), user: session.user };
 }

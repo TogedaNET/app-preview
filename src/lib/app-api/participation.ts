@@ -5,12 +5,12 @@ import type { CancelJoinRequest, JoinRequest, LeaveRequest } from "./types/parti
 
 export const participationApi = {
   /** 409 (already joined or requested) counts as success. */
-  join: (token: string, body: JoinRequest) =>
-    call<SuccessResponse>("/api/join", postJson(body, token), [409]),
+  join: (body: JoinRequest) =>
+    call<SuccessResponse>("/api/join", postJson(body), [409]),
 
-  leave: (token: string, body: LeaveRequest) =>
-    call<SuccessResponse>("/api/leave", postJson(body, token)),
+  leave: (body: LeaveRequest) =>
+    call<SuccessResponse>("/api/leave", postJson(body)),
 
-  cancelJoin: (token: string, body: CancelJoinRequest) =>
-    call<SuccessResponse>("/api/cancel-join", postJson(body, token)),
+  cancelJoin: (body: CancelJoinRequest) =>
+    call<SuccessResponse>("/api/cancel-join", postJson(body)),
 };

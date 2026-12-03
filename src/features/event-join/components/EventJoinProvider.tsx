@@ -7,7 +7,7 @@ import type { EventViewer } from "~/lib/app-api/types/events";
 import { type ArrivalResult, arrivalMessage } from "../logic/arrival";
 import { type EventPageButton, type JoinPage, eventPageButton, outcomeAfter, removedMessage } from "../logic/rules";
 import AuthModal from "~/features/auth/components/AuthModal";
-import { useAuth } from "~/lib/session/AuthContext";
+import { useSession } from "~/lib/session/SessionProvider";
 import { ContactOrganizerModal, StoreModal, useOpenInApp } from "~/components/app-store/StoreModal";
 import { Toast } from "~/components/ui/Toast";
 import { EventJoinSheet } from "./EventJoinSheet";
@@ -47,17 +47,8 @@ export function useEventJoin(): EventJoinValue {
   return value;
 }
 
-/** A sign-in saved in this browser that AuthProvider is about to restore. */
-function hasSavedToken(): boolean {
-  try {
-    return Boolean(localStorage.getItem("togeda_token"));
-  } catch {
-    return false;
-  }
-}
-
 /** Where the browser is (iOS ArrivalCheck), then the 50 m check on the server. */
-async function checkArrival(token: string, postId: string): Promise<ArrivalResult> {
+async function checkArrival(postId: string): Promise<ArrivalResult> {
   if (typeof navigator === "undefined" || !("geolocation" in navigator)) return { kind: "noLocation" };
   const position = await new Promise<GeolocationPosition | "denied" | null>((resolve) => {
     navigator.geolocation.getCurrentPosition(
@@ -69,7 +60,7 @@ async function checkArrival(token: string, postId: string): Promise<ArrivalResul
   if (position === "denied") return { kind: "noPermission" };
   if (!position) return { kind: "noLocation" };
   try {
-    const res = await eventsApi.confirmArrival(token, {
+    const res = await eventsApi.confirmArrival({
       postId,
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
@@ -100,37 +91,33 @@ export function EventJoinProvider({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { token, isAuthenticated, logout: authLogout } = useAuth();
+  const { key: sessionKey, signOut } = useSession();
+  const signedIn = sessionKey !== null;
   const postId = publicEvent.id;
-  // AuthProvider makes a new logout on each of its renders; effects read the latest through a ref.
-  const logoutRef = useRef(authLogout);
-  logoutRef.current = authLogout;
-  const logout = useCallback(() => logoutRef.current(), []);
+  const logout = useCallback(() => void signOut(), [signOut]);
 
   const [viewer, setViewer] = useState<EventViewer | null>(null);
-  /** The token the viewer copy belongs to: set when its fetch finishes, even if it failed. */
+  /** The session the viewer copy belongs to: set when its fetch finishes, even if it failed. */
   const [viewerFor, setViewerFor] = useState<string | null>(null);
   const [viewerKey, setViewerKey] = useState(0);
   const [preparing, setPreparing] = useState(false);
   const [checkingArrival, setCheckingArrival] = useState(false);
-  // The token the sheet opened with stays with it, so a sign-out (a blocked account) still shows its last page.
-  const [sheet, setSheet] = useState<{ prepared: Prepared; initialPage: JoinPage | null; key: number; token: string } | null>(null);
+  const [sheet, setSheet] = useState<{ prepared: Prepared; initialPage: JoinPage | null; key: number } | null>(null);
   const [welcome, setWelcome] = useState<EventViewer | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" | "warning" } | null>(null);
   const [showAuth, setShowAuth] = useState(false);
-  const [authScreen, setAuthScreen] = useState<"googleProfile" | undefined>(undefined);
   const [pending, setPending] = useState<{ kind: "open" } | null>(null);
   const [contact, setContact] = useState(false);
   const { openInApp, showStore, closeStore } = useOpenInApp("event", postId);
 
-  // The viewer's own copy of the event, once the token is known, and again when the tab comes back.
+  // The viewer's own copy of the event, once someone is signed in, and again when the tab comes back.
   useEffect(() => {
-    if (!isAuthenticated || !token) {
+    if (!sessionKey) {
       setViewer(null);
       return;
     }
     let cancelled = false;
-    void fetchEvent(token, postId).then((fresh) => {
+    void fetchEvent(postId).then((fresh) => {
       if (cancelled) return;
       if (fresh === "blocked") {
         // Signed out with the reason, like iOS's blocked cover.
@@ -139,17 +126,16 @@ export function EventJoinProvider({
           prepared: { event: publicEvent, membership: null, tickets: null, ticketsError: null, blocked: true },
           initialPage: null,
           key: Date.now(),
-          token,
         });
       } else if (fresh) setViewer(fresh);
-      setViewerFor(token);
+      setViewerFor(sessionKey);
     });
     return () => {
       cancelled = true;
     };
     // publicEvent only fills the blocked page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postId, isAuthenticated, token, viewerKey, logout]);
+  }, [postId, sessionKey, viewerKey, logout]);
 
   // iOS refreshes on pull; the web refreshes when the tab is looked at again (at most every 10 s).
   useEffect(() => {
@@ -167,30 +153,8 @@ export function EventJoinProvider({
     };
   }, []);
 
-  // Back from Google sign-in: finish the profile (the auth callback page sets this flag).
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("togeda_google_auth_complete")) {
-        localStorage.removeItem("togeda_google_auth_complete");
-        setAuthScreen("googleProfile");
-        setShowAuth(true);
-      }
-    } catch {
-      // storage unavailable
-    }
-  }, []);
-
   const event = viewer ?? publicEvent;
-  const viewerReady = isAuthenticated && token !== null && viewerFor === token;
-
-  // Who's looking is known only in the browser: until then the button shows it's loading instead of a
-  // label that may change (Join → Leave). A saved sign-in is restored just after the first render.
-  const [mounted, setMounted] = useState(false);
-  const [savedSignIn, setSavedSignIn] = useState(false);
-  useEffect(() => {
-    setSavedSignIn(hasSavedToken());
-    setMounted(true);
-  }, []);
+  const viewerReady = signedIn && viewerFor === sessionKey;
 
   /** A fresh copy from the sheet: the button, and the server-rendered page (counts). */
   const publish = useCallback(
@@ -203,50 +167,49 @@ export function EventJoinProvider({
 
   const openNow = useCallback(
     async (opts: { waitForTier?: boolean } = {}) => {
-      if (!token) return;
+      if (!signedIn) return;
       setPreparing(true);
       try {
-        const prepared = await prepareJoin(token, postId, viewer ?? publicEvent, opts);
+        const prepared = await prepareJoin(postId, viewer ?? publicEvent, opts);
         if (prepared.blocked) logout();
         // prepare() fetched it; the page behind should show the same.
         if (!prepared.blocked) setViewer(prepared.event);
-        setSheet({ prepared, initialPage: null, key: Date.now(), token });
+        setSheet({ prepared, initialPage: null, key: Date.now() });
       } finally {
         setPreparing(false);
       }
     },
-    [token, postId, viewer, publicEvent, logout],
+    [signedIn, postId, viewer, publicEvent, logout],
   );
 
   const open = useCallback(() => {
     if (preparing) return;
-    if (!token) {
+    if (!signedIn) {
       setPending({ kind: "open" });
-      setAuthScreen(undefined);
       setShowAuth(true);
       return;
     }
     void openNow();
-  }, [preparing, token, openNow]);
+  }, [preparing, signedIn, openNow]);
 
   // Signed in: once the sign-in window closes and this viewer is known, open the sheet they asked for.
   useEffect(() => {
     if (showAuth || !pending) return;
-    if (!isAuthenticated || !token) {
+    if (!signedIn) {
       setPending(null);
       return;
     }
     if (!viewerReady) return;
     setPending(null);
     void openNow();
-  }, [showAuth, pending, isAuthenticated, token, viewerReady, openNow]);
+  }, [showAuth, pending, signedIn, viewerReady, openNow]);
 
   /** Back from a Stripe redirect: wait for the webhook, then the welcome or the result. */
   const finishReturn = useCallback(async () => {
-    if (!token) return;
+    if (!signedIn) return;
     setPreparing(true);
     try {
-      const fresh = await refreshAfterPayment(token, postId, viewer ?? publicEvent);
+      const fresh = await refreshAfterPayment(postId, viewer ?? publicEvent);
       publish(fresh);
       const outcome = outcomeAfter(fresh, true);
       if (outcome === "joined") setWelcome(fresh);
@@ -255,45 +218,37 @@ export function EventJoinProvider({
           prepared: { event: fresh, membership: null, tickets: null, ticketsError: null, blocked: false },
           initialPage: { kind: "result", outcome },
           key: Date.now(),
-          token,
         });
       }
     } finally {
       setPreparing(false);
     }
-  }, [token, postId, viewer, publicEvent, publish]);
+  }, [signedIn, postId, viewer, publicEvent, publish]);
 
-  // The saved sign-in is restored after the first render: give it a moment before treating the visitor as signed out.
-  const [authSettled, setAuthSettled] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setAuthSettled(true), 1500);
-    return () => clearTimeout(id);
-  }, []);
+  // The server rendered who is signed in, so only their own copy of the event is awaited.
+  const loading = signedIn && !viewerReady;
 
-  const loading = !mounted || (isAuthenticated ? !viewerReady : savedSignIn && !authSettled);
-
-  // URL triggers run once, after this viewer is known (signed in) or sign-in has settled (signed out).
+  // URL triggers run once: at once when signed out, after this viewer is known when signed in.
   const handledTrigger = useRef(false);
   useEffect(() => {
     if (!trigger || handledTrigger.current) return;
-    if (!isAuthenticated && !authSettled && hasSavedToken()) return;
-    if (isAuthenticated && !viewerReady) return;
+    if (signedIn && !viewerReady) return;
     handledTrigger.current = true;
     router.replace(`${pathname}?id=${encodeURIComponent(postId)}`, { scroll: false });
-    if (!isAuthenticated || !token) return;
+    if (!signedIn) return;
     if (trigger.kind === "return") void finishReturn();
     else if (trigger.kind === "tierReturn") void openNow({ waitForTier: true });
     else {
-      void eventsApi.releaseCheckoutHold(token, postId, trigger.paymentIntentId).catch(() => undefined);
+      void eventsApi.releaseCheckoutHold(postId, trigger.paymentIntentId).catch(() => undefined);
       setToast({ message: "Payment failed. Please try again.", tone: "error" });
     }
-  }, [trigger, isAuthenticated, authSettled, viewerReady, router, pathname, postId, finishReturn, openNow, token]);
+  }, [trigger, signedIn, viewerReady, router, pathname, postId, finishReturn, openNow]);
 
   /** The event page's own Confirm Arrival: the same check, inline, with the message over the page (R33). */
   const confirmArrival = useCallback(() => {
-    if (!token || checkingArrival) return;
+    if (!signedIn || checkingArrival) return;
     setCheckingArrival(true);
-    void checkArrival(token, postId)
+    void checkArrival(postId)
       .then((result) => {
         if (result.kind === "confirmed") {
           publish({ ...(viewer ?? publicEvent), currentUserArrivalStatus: "ARRIVED" });
@@ -303,7 +258,7 @@ export function EventJoinProvider({
         if (message) setToast({ message, tone: "warning" });
       })
       .finally(() => setCheckingArrival(false));
-  }, [token, checkingArrival, postId, publish, viewer, publicEvent]);
+  }, [signedIn, checkingArrival, postId, publish, viewer, publicEvent]);
 
   const button = eventPageButton(event, event.isOwner, new Date());
   const removedCaption = button.kind === "removed" ? removedMessage(event.clubBannedForCurrentUser) : null;
@@ -316,7 +271,6 @@ export function EventJoinProvider({
       {sheet && (
         <EventJoinSheet
           key={sheet.key}
-          token={token ?? sheet.token}
           prepared={sheet.prepared}
           initialPage={sheet.initialPage}
           onClose={() => setSheet(null)}
@@ -332,7 +286,7 @@ export function EventJoinProvider({
             setTimeout(() => router.refresh(), 1500);
           }}
           onAccountBlocked={logout}
-          checkArrival={() => checkArrival(token ?? sheet.token, postId)}
+          checkArrival={() => checkArrival(postId)}
           onContactOrganizer={() => setContact(true)}
           suspended={contact || showStore}
         />
@@ -344,7 +298,7 @@ export function EventJoinProvider({
           onToast={(message) => setToast({ message, tone: "success" })}
         />
       )}
-      {showAuth && <AuthModal type="event" id={postId} initialScreen={authScreen} onClose={() => setShowAuth(false)} />}
+      {showAuth && <AuthModal type="event" id={postId} onClose={() => setShowAuth(false)} />}
       {contact && (
         <ContactOrganizerModal type="event" ownerName={ownerName} onOpenApp={openInApp} onClose={() => setContact(false)} />
       )}

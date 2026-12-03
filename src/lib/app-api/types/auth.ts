@@ -9,7 +9,6 @@ import type { ErrorResponse } from "./common";
 import type {
   loginSchema,
   profileSchema,
-  refreshSchema,
   registerSchema,
   resendSchema,
   verifySchema,
@@ -25,8 +24,6 @@ export type VerifyRequest = z.input<typeof verifySchema>;
 
 export type ResendRequest = z.input<typeof resendSchema>;
 
-export type RefreshRequest = z.input<typeof refreshSchema>;
-
 /**
  * Who is signed in, as the browser knows it. `id` is the Cognito username claim, the id the backend
  * keys users on. The tokens themselves stay in httpOnly cookies.
@@ -41,9 +38,5 @@ export type MeResponse = UserInfo;
 /** /api/auth/me answers 404 with this when the person has no profile yet. */
 export type MeNotFoundResponse = ErrorResponse & { needsProfile: true };
 
-export type TokenResponse = { token: string };
-
-export type LoginResponse = { success: true; token: string };
-
-/** token is null when the password wasn't available (page refreshed): the person must log in. */
-export type VerifyResponse = { success: true; token: string | null };
+/** user is null when the password wasn't sent: the account is confirmed and the person signs in. */
+export type VerifyResponse = { success: true; user: SessionUser | null };

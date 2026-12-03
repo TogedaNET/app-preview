@@ -1,8 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "~/env.js";
 import { publicApi } from "~/lib/api";
+import { openSession } from "~/lib/auth/session";
 import { parseBody, routeError } from "~/lib/http/route-helpers";
-import type { TokenResponse } from "~/lib/app-api/types/auth";
+import type { SignInResponse } from "~/lib/app-api/types/auth";
+import type { ErrorResponse } from "~/lib/app-api/types/common";
 import { googleAuthSchema } from "~/lib/app-api/schemas/auth";
 
 interface GoogleTokenResponse {
@@ -11,6 +13,7 @@ interface GoogleTokenResponse {
   error_description?: string;
 }
 
+/** Google's popup code → an id_token → the backend's googleSignIn. The session goes into httpOnly cookies. */
 export async function POST(req: NextRequest) {
   try {
     const parsed = await parseBody(req, googleAuthSchema);
@@ -45,16 +48,11 @@ export async function POST(req: NextRequest) {
 
     // Pass the Google id_token to our backend
     const data = await publicApi().cognito.googleSignIn(tokenData.id_token);
-    const res = NextResponse.json<TokenResponse>({ token: data.accessToken });
-    if (data.refreshToken) {
-      res.cookies.set("togeda_refresh", data.refreshToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/api/auth",
-        secure: process.env.NODE_ENV === "production",
-        maxAge: 60 * 60 * 24 * 400,
-      });
-    }
+    const session = await openSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    if (!session) return NextResponse.json<ErrorResponse>({ error: "Google sign-in failed" }, { status: 500 });
+
+    const res = NextResponse.json<SignInResponse>({ success: true, user: session.user });
+    session.setCookies(res.cookies);
     return res;
   } catch (err) {
     return routeError(err, "Google sign-in failed", { forwardMessage: false });

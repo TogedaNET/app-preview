@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "~/lib/session/AuthContext";
+import { useSession } from "~/lib/session/SessionProvider";
 import { clubsApi } from "~/lib/app-api/clubs";
 import { eventsApi } from "~/lib/app-api/events";
 
@@ -15,14 +15,14 @@ interface Props {
 }
 
 export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: Props) {
-  const { isAuthenticated, token } = useAuth();
+  const { key: sessionKey } = useSession();
   const [isParticipant, setIsParticipant] = useState(false);
 
   useEffect(() => {
     if (!askToJoin) return; // No need to fetch — exact map is always shown
-    if (!isAuthenticated || !token) return;
+    if (!sessionKey) return;
 
-    const load = type === "event" ? eventsApi.getEventStatus(token, id) : clubsApi.getClubStatus(token, id);
+    const load = type === "event" ? eventsApi.getEventStatus(id) : clubsApi.getClubStatus(id);
     load
       .then((res) => {
         if (!res.ok) {
@@ -35,7 +35,7 @@ export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: P
         );
       })
       .catch(() => undefined);
-  }, [askToJoin, id, type, isAuthenticated, token]);
+  }, [askToJoin, id, type, sessionKey]);
 
   const showExact = !askToJoin || isParticipant;
 

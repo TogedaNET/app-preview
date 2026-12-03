@@ -29,22 +29,28 @@ export const getSession = cache(async (): Promise<Session | null> => {
 export const toSessionUser = (user: VerifiedUser): SessionUser => ({ id: user.username });
 
 /**
- * Starts a session from tokens Cognito (or the backend's googleSignIn) just issued: verifies the
- * access token, sets the session cookies on `jar` and deletes the pre-0.2 cookie. Null when the
- * token doesn't verify; its issuer, client and use are logged, never the token.
+ * A session from tokens Cognito (or the backend's googleSignIn) just issued: the access token is
+ * verified, then `setCookies` puts the session cookies on the response and deletes the pre-0.2
+ * cookie. Null when the token doesn't verify; its issuer, client and use are logged, never the token.
  */
-export async function startSession(jar: CookieWriter, tokens: CognitoTokens): Promise<SessionUser | null> {
+export async function openSession(
+  tokens: CognitoTokens,
+): Promise<{ user: SessionUser; setCookies: (jar: CookieWriter) => void } | null> {
   const verified = await verifyAccessToken(tokens.accessToken);
   if (!verified) {
     console.warn("[session] sign-in token refused", refusedTokenClaims(tokens.accessToken));
     return null;
   }
-  sessionCookies.set(jar, {
-    accessToken: tokens.accessToken,
-    accessExpiresAt: verified.expiresAt,
-    refreshToken: tokens.refreshToken,
-    username: verified.user.username,
-  });
-  sessionCookies.clearLegacy(jar);
-  return toSessionUser(verified.user);
+  return {
+    user: toSessionUser(verified.user),
+    setCookies(jar) {
+      sessionCookies.set(jar, {
+        accessToken: tokens.accessToken,
+        accessExpiresAt: verified.expiresAt,
+        refreshToken: tokens.refreshToken,
+        username: verified.user.username,
+      });
+      sessionCookies.clearLegacy(jar);
+    },
+  };
 }

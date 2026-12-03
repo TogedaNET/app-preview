@@ -52,7 +52,6 @@ export function usePhotoCrop({ onUploaded, onError }: { onUploaded: (url: string
     setUploadingPhoto(true);
     try {
       const blob = await getCroppedBlob(cropSrc, croppedAreaPixels);
-      const token = localStorage.getItem("togeda_token");
       const uuid = `WEB_${crypto.randomUUID()}`;
 
       const formData = new FormData();
@@ -60,7 +59,7 @@ export function usePhotoCrop({ onUploaded, onError }: { onUploaded: (url: string
       formData.append("bucketName", "togeda-profile-photos");
       formData.append("keyName", uuid);
 
-      const res = await uploadsApi.uploadPhoto(token, formData);
+      const res = await uploadsApi.uploadPhoto(formData);
 
       if (!res.ok) {
         onError("Photo upload failed. Please try again.");

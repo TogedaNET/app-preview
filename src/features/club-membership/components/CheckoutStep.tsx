@@ -40,7 +40,6 @@ type StripeStep = {
  * subscribe and, when the backend asks for it, pay with Stripe Elements in place of PaymentSheet.
  */
 export function CheckoutStep({
-  token,
   clubId,
   target,
   mode,
@@ -52,7 +51,6 @@ export function CheckoutStep({
   onCompleted,
   onBanned,
 }: {
-  token: string;
   clubId: string;
   target: MembershipTier;
   mode: CheckoutMode;
@@ -86,13 +84,13 @@ export function CheckoutStep({
     if (!targetPaid) return;
     const controller = new AbortController();
     clubsApi
-      .getClubTierFees(token, clubId, target.id, controller.signal)
+      .getClubTierFees(clubId, target.id, controller.signal)
       .then((res) => {
         if (res.ok) setFees(res.data);
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [token, clubId, target.id, targetPaid]);
+  }, [clubId, target.id, targetPaid]);
 
   useEffect(() => {
     onBusyChange(running || updatingCard || stripeStep !== null);
@@ -109,7 +107,7 @@ export function CheckoutStep({
     setPaymentFailed(false);
     setRunning(true);
     try {
-      const res = await clubsApi.subscribeToTier(token, { clubId, tierId: target.id, timing });
+      const res = await clubsApi.subscribeToTier({ clubId, tierId: target.id, timing });
       if (!res.ok) {
         const ban = banMessage(res);
         if (ban) {
@@ -149,7 +147,7 @@ export function CheckoutStep({
     setSuccess(null);
     setUpdatingCard(true);
     try {
-      const res = await clubsApi.updateSubscriptionCard(token, { clubId });
+      const res = await clubsApi.updateSubscriptionCard({ clubId });
       if (!res.ok) {
         setError("Couldn't update your card. Please try again.");
         return;

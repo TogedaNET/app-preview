@@ -14,7 +14,7 @@ export type CartLine = { ticket: EventTicket; quantity: number };
  * price, payment or join call runs the inputs are locked, so Pay and Join always send exactly the
  * cart and code behind the totals on screen. A new cart starts a new checkout.
  */
-export function useTicketCheckout(postId: string, token: string | null, initialCart: CartLine[] = []) {
+export function useTicketCheckout(postId: string, initialCart: CartLine[] = []) {
   const [cart, setCart] = useState<CartLine[]>(initialCart);
   const [items, setItemsState] = useState<TicketCartItem[]>(() =>
     initialCart.map((l) => ({ ticketId: l.ticket.id, quantity: l.quantity })),
@@ -80,12 +80,11 @@ export function useTicketCheckout(postId: string, token: string | null, initialC
   }, []);
 
   async function price(withItems: TicketCartItem[], promoCode: string | null) {
-    if (!token) return { ok: false as const, message: null };
     const gen = generation.current;
     setLoading(true);
     setBusy(true);
     try {
-      const res = await eventsApi.getTicketCartFees(token, { postId, items: withItems, promoCode: promoCode ?? undefined });
+      const res = await eventsApi.getTicketCartFees({ postId, items: withItems, promoCode: promoCode ?? undefined });
       if (gen !== generation.current) return { ok: false as const, stale: true, message: null };
       return res.ok ? { ok: true as const, quote: res.data } : { ok: false as const, res };
     } catch {
@@ -155,13 +154,13 @@ export function useTicketCheckout(postId: string, token: string | null, initialC
 
   /** A zero-total order joins with the cart directly. */
   async function joinFree(): Promise<{ ok: true } | { ok: false; res: { ok: false; status: number; data: { error?: string; code?: string } } | null }> {
-    if (!token || busyRef.current) return { ok: false, res: null };
+    if (busyRef.current) return { ok: false, res: null };
     setSubmitting(true);
     setBusy(true);
     setError(null);
     let joined = false;
     try {
-      const res = await eventsApi.joinWithTicketCart(token, {
+      const res = await eventsApi.joinWithTicketCart({
         postId,
         items: itemsRef.current,
         promoCode: promoRef.current ?? undefined,

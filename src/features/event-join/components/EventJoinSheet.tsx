@@ -66,7 +66,6 @@ type AnyFailure = { ok: false; status: number; data: { error?: string; code?: st
  * and delete. One frame stays mounted while its pages change.
  */
 export function EventJoinSheet({
-  token,
   prepared,
   initialPage = null,
   onClose,
@@ -78,7 +77,6 @@ export function EventJoinSheet({
   onContactOrganizer,
   suspended = false,
 }: {
-  token: string;
   prepared: Prepared;
   /** Opens on this page instead of planning (back from a Stripe redirect: the result). */
   initialPage?: JoinPage | null;
@@ -111,7 +109,7 @@ export function EventJoinSheet({
     const only = prepared.tickets?.length === 1 ? prepared.tickets[0] : undefined;
     return initial.stack[0]?.kind === "checkout" && isTicketedEvent(prepared.event) && only ? [{ ticket: only, quantity: 1 }] : [];
   });
-  const checkout = useTicketCheckout(prepared.event.id, token, initialCart);
+  const checkout = useTicketCheckout(prepared.event.id, initialCart);
 
   const [flatFees, setFlatFees] = useState<PostFees | null>(null);
   const [flatFeesFailed, setFlatFeesFailed] = useState(false);
@@ -125,8 +123,6 @@ export function EventJoinSheet({
   const symbol = currencySymbol(event.currency);
 
   // Refs for what async work and the unload handler must read at the moment they run.
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
   const eventRef = useRef(event);
   eventRef.current = event;
   const holdRef = useRef<{ paymentIntentId: string; requestedAt: number } | null>(null);
@@ -149,7 +145,7 @@ export function EventJoinSheet({
     const hold = holdRef.current;
     if (!hold || confirmingRef.current) return;
     holdRef.current = null;
-    void eventsApi.releaseCheckoutHold(tokenRef.current, postId, hold.paymentIntentId).catch(() => undefined);
+    void eventsApi.releaseCheckoutHold(postId, hold.paymentIntentId).catch(() => undefined);
   }, [postId]);
 
   useEffect(() => {
@@ -251,7 +247,7 @@ export function EventJoinSheet({
 
   /** After a refused payment or free cart join: the removed page when the user turns out to be banned (R67). */
   async function showRemovedIfBanned() {
-    const fresh = await fetchEvent(tokenRef.current, postId);
+    const fresh = await fetchEvent(postId);
     if (!fresh || fresh === "blocked" || !mountedRef.current) return;
     if (isRemoved(fresh, fresh.clubBannedForCurrentUser)) {
       setEvent(fresh);
@@ -261,7 +257,7 @@ export function EventJoinSheet({
 
   /** Re-loads the event after a call that went through; `assumed` stands in when that fails (R22). */
   async function reloadOrAssume(assumed: (e: EventViewer) => EventViewer): Promise<EventViewer> {
-    const fresh = await fetchEvent(tokenRef.current, postId);
+    const fresh = await fetchEvent(postId);
     const next = fresh && fresh !== "blocked" ? fresh : assumed(eventRef.current);
     setEvent(next);
     return next;
@@ -273,7 +269,7 @@ export function EventJoinSheet({
     setBusy(true);
     setError(null);
     try {
-      const res = await participationApi.join(token, { type: "event", id: postId });
+      const res = await participationApi.join({ type: "event", id: postId });
       if (!res.ok) {
         if (!handleRefusal(res)) setError(failureMessage(res, "Couldn't join the event. Please try again."));
         return;
@@ -298,7 +294,7 @@ export function EventJoinSheet({
   async function retryTickets() {
     setRetryingTickets(true);
     setTicketsError(null);
-    const result = await loadTickets(token, postId);
+    const result = await loadTickets(postId);
     setRetryingTickets(false);
     setTickets(result.tickets);
     setTicketsError(result.error);
@@ -323,7 +319,7 @@ export function EventJoinSheet({
         await showRemovedIfBanned();
         return;
       }
-      const fresh = await refreshAfterPayment(tokenRef.current, postId, eventRef.current);
+      const fresh = await refreshAfterPayment(postId, eventRef.current);
       completeJoin(fresh, false);
     } finally {
       setBusy(false);
@@ -339,7 +335,7 @@ export function EventJoinSheet({
     const requestedAt = Date.now();
     const cart = checkout.current();
     try {
-      const res = await eventsApi.getTicketCartPaymentSheet(token, { postId, items: cart.items, promoCode: cart.promoCode ?? undefined });
+      const res = await eventsApi.getTicketCartPaymentSheet({ postId, items: cart.items, promoCode: cart.promoCode ?? undefined });
       if (!res.ok) {
         if (isAccountBlocked(res)) {
           onAccountBlocked();
@@ -354,7 +350,7 @@ export function EventJoinSheet({
       const paymentIntentId = paymentIntentIdFromSecret(sheet.clientSecret);
       // The buyer left while it loaded: give the seats back and don't show the form.
       if (!mountedRef.current) {
-        if (paymentIntentId) void eventsApi.releaseCheckoutHold(tokenRef.current, postId, paymentIntentId).catch(() => undefined);
+        if (paymentIntentId) void eventsApi.releaseCheckoutHold(postId, paymentIntentId).catch(() => undefined);
         return;
       }
       holdRef.current = paymentIntentId ? { paymentIntentId, requestedAt } : null;
@@ -380,7 +376,7 @@ export function EventJoinSheet({
   async function loadFlatFees() {
     setFlatFeesFailed(false);
     try {
-      const res = await eventsApi.getPostFees(token, postId);
+      const res = await eventsApi.getPostFees(postId);
       if (res.ok) setFlatFees(res.data);
       else setFlatFeesFailed(true);
     } catch {
@@ -393,7 +389,7 @@ export function EventJoinSheet({
     setError(null);
     try {
       // Fetched only now, never before (R40).
-      const res = await eventsApi.getPaymentSheet(token, postId);
+      const res = await eventsApi.getPaymentSheet(postId);
       if (!res.ok) {
         if (!handleRefusal(res)) setError(friendlyPaymentError(failureMessage(res, "Couldn't start the payment. Please try again.")));
         return;
@@ -467,7 +463,7 @@ export function EventJoinSheet({
     setConfirming(true);
     setBusy(true);
     if (kind === "tickets") checkout.setCompleted(true);
-    const fresh = await refreshAfterPayment(tokenRef.current, postId, eventRef.current);
+    const fresh = await refreshAfterPayment(postId, eventRef.current);
     confirmingRef.current = false;
     setConfirming(false);
     setBusy(false);
@@ -480,7 +476,7 @@ export function EventJoinSheet({
   /** The tier counts now: reload the event (its prices changed) and continue with its own steps. */
   const continueAfterMembership = useCallback(async () => {
     setBusy(true);
-    const fresh = await fetchEvent(tokenRef.current, postId);
+    const fresh = await fetchEvent(postId);
     const next = fresh && fresh !== "blocked" ? fresh : eventRef.current;
     setEvent(next);
     checkout.reset();
@@ -489,7 +485,7 @@ export function EventJoinSheet({
     setFlatFeesFailed(false);
     let list: EventTicket[] | null = null;
     if (isTicketedEvent(next)) {
-      const result = await loadTickets(tokenRef.current, postId);
+      const result = await loadTickets(postId);
       list = result.tickets;
       setTickets(result.tickets);
       setTicketsError(result.error);
@@ -535,7 +531,7 @@ export function EventJoinSheet({
     setBusy(true);
     setError(null);
     try {
-      const res = await eventsApi.deleteEvent(token, postId);
+      const res = await eventsApi.deleteEvent(postId);
       if (!res.ok) {
         setError(failureMessage(res, "Couldn't delete the event. Please try again."));
         return;
@@ -647,7 +643,7 @@ export function EventJoinSheet({
             event={event}
             busy={busy}
             error={error}
-            onLeave={() => void runAndClose(() => participationApi.leave(token, { type: "event", id: postId }), assumeLeft, "Couldn't leave the event. Please try again.")}
+            onLeave={() => void runAndClose(() => participationApi.leave({ type: "event", id: postId }), assumeLeft, "Couldn't leave the event. Please try again.")}
             onContactOrganizer={onContactOrganizer}
           />
         );
@@ -659,7 +655,7 @@ export function EventJoinSheet({
             error={error}
             onCancel={() =>
               void runAndClose(
-                () => participationApi.cancelJoin(token, { type: "event", id: postId }),
+                () => participationApi.cancelJoin({ type: "event", id: postId }),
                 assumeRequestCancelled,
                 "Couldn't cancel your request. Please try again.",
               )
@@ -680,7 +676,7 @@ export function EventJoinSheet({
               else {
                 const action = page.action === "start" ? "START" : "END";
                 void runAndClose(
-                  () => eventsApi.startOrEndEvent(token, { postId, action }),
+                  () => eventsApi.startOrEndEvent({ postId, action }),
                   (e) => assumeStartedOrEnded(e, action),
                   page.action === "start" ? "Couldn't start the event. Please try again." : "Couldn't stop the event. Please try again.",
                 );

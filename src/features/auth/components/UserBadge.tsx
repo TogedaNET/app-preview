@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useAuth } from "~/lib/session/AuthContext";
+import { useSession } from "~/lib/session/SessionProvider";
 import AuthModal from "./AuthModal";
 import { StoreModal } from "~/components/app-store/StoreModal";
 import type { UserInfo } from "~/lib/api/types";
@@ -13,22 +13,15 @@ const ANDROID_PACKAGE = "net.togeda.app";
 const ANDROID_API_HOST = "api.togeda.net";
 
 export default function UserBadge() {
-  const { user, token, isAuthenticated, logout } = useAuth();
+  const { user, key: sessionKey, signOut } = useSession();
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState<UserInfo | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [showStoreModal, setShowStoreModal] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const hasAutoOpenedModal = useRef(false);
   const storeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // The layout hydrates this badge in its own <Suspense>, after AuthProvider has already restored
-  // the session from localStorage. Until this component has mounted, render what the server
-  // rendered (the logged-out badge) so hydration matches; the avatar appears right after.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -71,28 +64,28 @@ export default function UserBadge() {
   }
 
   const fetchInfo = useCallback(() => {
-    if (!token) return;
-    void authApi.getMe(token)
+    if (!sessionKey) return;
+    void authApi.getMe()
       .then((r) => {
         if (r.ok) setInfo(r.data);
       })
       .catch(() => undefined);
-  }, [token]);
+  }, [sessionKey]);
 
-  // Fetch info + conditionally open profile modal when token becomes available
+  // Fetch info + conditionally open profile modal when someone signs in
   useEffect(() => {
-    if (!isAuthenticated || !token) {
+    if (!sessionKey) {
       // Reset on logout
       hasAutoOpenedModal.current = false;
       setInfo(null);
       return;
     }
-    void authApi.getMe(token)
+    void authApi.getMe()
       .then((r) => {
         if (r.ok) {
           const d = r.data;
           const isDeleted = d.email === "deletedEmail" && d.firstName === "Deleted" && d.lastName === "user";
-          if (isDeleted) { logout(); return; }
+          if (isDeleted) { void signOut(); return; }
           setInfo(d);
           if (!d.firstName && !hasAutoOpenedModal.current) {
             hasAutoOpenedModal.current = true;
@@ -104,17 +97,7 @@ export default function UserBadge() {
         }
       })
       .catch(() => undefined);
-  }, [isAuthenticated, token, logout]);
-
-  // Case 2: registered but email not yet confirmed → open verify
-  useEffect(() => {
-    const pendingEmail = localStorage.getItem("togeda_pending_email");
-    const storedToken = localStorage.getItem("togeda_token");
-    if (pendingEmail && !storedToken && !hasAutoOpenedModal.current) {
-      hasAutoOpenedModal.current = true;
-      setShowVerifyModal(true);
-    }
-  }, []);
+  }, [sessionKey, signOut]);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -124,8 +107,9 @@ export default function UserBadge() {
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
-  // Not logged in (or not mounted yet) — show a compact Log in button
-  if (!mounted || !isAuthenticated || !user) {
+  // Not logged in — show a compact Log in button. The server knows the session, so this renders
+  // the right badge from the first paint.
+  if (!user) {
     return (
       <>
         <div className="fixed right-4 top-4 z-9998 flex items-center gap-2">
@@ -143,23 +127,16 @@ export default function UserBadge() {
           </button>
         </div>
         {showAuth && <AuthModal onClose={() => setShowAuth(false)} onProfileCreated={fetchInfo} />}
-        {showVerifyModal && (
-          <AuthModal
-            initialScreen="verify"
-            required
-            onClose={() => setShowVerifyModal(false)}
-            onProfileCreated={fetchInfo}
-          />
-        )}
         {showStoreModal && <StoreModal type={pageType ?? "event"} onClose={() => setShowStoreModal(false)} variant="explore" />}
       </>
     );
   }
 
-  const fullName = info ? `${info.firstName} ${info.lastName}` : user.email;
-  const email = info?.email ?? user.email;
+  // Until the profile loads, the Cognito username stands in (what the badge showed before 0.2).
+  const fullName = info ? `${info.firstName} ${info.lastName}` : user.id;
+  const email = info?.email ?? user.id;
   const photo = info?.profilePhotos?.[0];
-  const initial = (info?.firstName ?? user.email).charAt(0).toUpperCase();
+  const initial = (info?.firstName ?? user.id).charAt(0).toUpperCase();
 
   return (
     <div ref={ref} className="fixed right-4 top-4 z-9998 flex items-center gap-2">
@@ -225,7 +202,7 @@ export default function UserBadge() {
           {/* Actions */}
           <div className="p-2">
             <button
-              onClick={() => { logout(); setOpen(false); }}
+              onClick={() => { void signOut(); setOpen(false); }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-stone-400 transition-colors hover:bg-white/8 hover:text-white"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-4 w-4 shrink-0">

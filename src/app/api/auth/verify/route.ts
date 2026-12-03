@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { parseBody } from "~/lib/http/route-helpers";
 import { cognitoConfirmSignUp, cognitoInitiateAuth } from "~/lib/auth/cognito";
+import { openSession } from "~/lib/auth/session";
 import { rateLimit } from "~/lib/http/rate-limit";
 import { verifySchema } from "~/lib/app-api/schemas/auth";
 import type { VerifyResponse } from "~/lib/app-api/types/auth";
@@ -24,20 +25,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // If password was provided (same-session flow), auto-login after confirmation
+    // If password was provided (same-session flow), sign in after confirmation: the full session,
+    // refresh cookie included.
     if (password) {
-      let accessToken: string;
+      let session: Awaited<ReturnType<typeof openSession>>;
       try {
-        accessToken = (await cognitoInitiateAuth(email, password)).accessToken;
+        session = await openSession(await cognitoInitiateAuth(email, password));
       } catch (err) {
         const error = err as Error;
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      return NextResponse.json<VerifyResponse>({ success: true, token: accessToken });
+      if (!session) return NextResponse.json({ error: "Sign-in failed" }, { status: 500 });
+      const res = NextResponse.json<VerifyResponse>({ success: true, user: session.user });
+      session.setCookies(res.cookies);
+      return res;
     }
 
-    // No password (page was refreshed) — confirm succeeded, user must log in manually
-    return NextResponse.json<VerifyResponse>({ success: true, token: null });
+    // No password: confirmed, and the person signs in themselves.
+    return NextResponse.json<VerifyResponse>({ success: true, user: null });
   } catch (err) {
     const error = err as Error;
     return NextResponse.json({ error: error.message }, { status: 400 });

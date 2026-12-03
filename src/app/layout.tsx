@@ -3,7 +3,8 @@ import "~/styles/globals.css";
 import { Suspense } from "react";
 import { type Metadata } from "next";
 import { Geist } from "next/font/google";
-import { AuthProvider } from "~/lib/session/AuthContext";
+import { getSession, toSessionUser } from "~/lib/auth/session";
+import { SessionProvider } from "~/lib/session/SessionProvider";
 import GoogleProvider from "~/features/auth/components/GoogleProvider";
 import UserBadge from "~/features/auth/components/UserBadge";
 
@@ -17,19 +18,21 @@ const geist = Geist({
   variable: "--font-geist-sans",
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Who is signed in, from the session cookie (the middleware refreshed it if it was expiring).
+  const session = await getSession();
   return (
     <html lang="en" className={`${geist.variable}`}>
       <body suppressHydrationWarning>
         <GoogleProvider>
-          <AuthProvider>
+          <SessionProvider initialUser={session ? toSessionUser(session.user) : null}>
             <Suspense fallback={null}>
               <UserBadge />
             </Suspense>
             {children}
-          </AuthProvider>
+          </SessionProvider>
         </GoogleProvider>
       </body>
     </html>

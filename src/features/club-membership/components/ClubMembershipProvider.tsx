@@ -7,7 +7,7 @@ import { participationApi } from "~/lib/app-api/participation";
 import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
 import { banMessage } from "~/lib/app-api/errors";
 import AuthModal from "~/features/auth/components/AuthModal";
-import { useAuth } from "~/lib/session/AuthContext";
+import { useSession } from "~/lib/session/SessionProvider";
 import { MembershipSheet, type MembershipSheetContext } from "./MembershipSheet";
 import type { PublicClub } from "./parts";
 
@@ -33,15 +33,6 @@ type ClubMembershipValue = {
 
 const ClubMembershipContext = createContext<ClubMembershipValue | null>(null);
 
-/** A sign-in saved in this browser that AuthProvider is about to restore. */
-function hasSavedToken(): boolean {
-  try {
-    return Boolean(localStorage.getItem("togeda_token"));
-  } catch {
-    return false;
-  }
-}
-
 export function useClubMembership(): ClubMembershipValue {
   const value = useContext(ClubMembershipContext);
   if (!value) throw new Error("useClubMembership must be used inside ClubMembershipProvider");
@@ -65,9 +56,11 @@ export function ClubMembershipProvider({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { token, isAuthenticated } = useAuth();
+  const { key: sessionKey } = useSession();
+  const isAuthenticated = sessionKey !== null;
   const [status, setStatus] = useState<ClubStatusResponse | null>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
+  // Signed in from the server render: the button waits for this viewer's status from the first paint.
+  const [statusLoading, setStatusLoading] = useState(isAuthenticated);
   const [statusKey, setStatusKey] = useState(0);
   const [sheet, setSheet] = useState<SheetRequest | null>(null);
   const [joining, setJoining] = useState(false);
@@ -78,19 +71,19 @@ export function ClubMembershipProvider({
   const [pending, setPending] = useState<
     { kind: "join" } | { kind: "open"; preselectTierId: string | null } | { kind: "priceChange"; tierId: string } | null
   >(null);
-  /** The token the current status belongs to: set when its fetch finishes, even if it failed. */
+  /** The session the current status belongs to: set when its fetch finishes, even if it failed. */
   const [statusFor, setStatusFor] = useState<string | null>(null);
 
-  // The viewer's standing in the club, after the token is known.
+  // The viewer's standing in the club, once someone is signed in.
   useEffect(() => {
-    if (!isAuthenticated || !token) {
+    if (!sessionKey) {
       setStatus(null);
       return;
     }
     let cancelled = false;
     setStatusLoading(true);
     clubsApi
-      .getClubStatus(token, club.id)
+      .getClubStatus(club.id)
       .then((res) => {
         if (!cancelled) setStatus(res.ok ? res.data : null);
       })
@@ -98,12 +91,12 @@ export function ClubMembershipProvider({
       .finally(() => {
         if (cancelled) return;
         setStatusLoading(false);
-        setStatusFor(token);
+        setStatusFor(sessionKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [club.id, isAuthenticated, token, statusKey]);
+  }, [club.id, sessionKey, statusKey]);
 
   const onChanged = useCallback(() => {
     setStatusKey((k) => k + 1);
@@ -112,7 +105,7 @@ export function ClubMembershipProvider({
 
   const isTierMember = status?.currentUserStatus === "PARTICIPATING" && status.hasTiers;
   /** This viewer's status has been asked for (it may have failed: then they count as not a member). */
-  const statusReady = isAuthenticated && token !== null && statusFor === token && !statusLoading;
+  const statusReady = isAuthenticated && statusFor === sessionKey && !statusLoading;
 
   const openNow = useCallback(
     (preselectTierId: string | null) => {
@@ -124,22 +117,22 @@ export function ClubMembershipProvider({
   /** Signed out, sign-in comes first; the sheet opens once the viewer is known. */
   const open = useCallback(
     (preselectTierId?: string | null) => {
-      if (!token) {
+      if (!isAuthenticated) {
         setPending({ kind: "open", preselectTierId: preselectTierId ?? null });
         setShowAuth(true);
         return;
       }
       openNow(preselectTierId ?? null);
     },
-    [token, openNow],
+    [isAuthenticated, openNow],
   );
 
   const join = useCallback(
-    async (withToken: string) => {
+    async () => {
       setJoining(true);
       setJoinError(null);
       try {
-        const res = await participationApi.join(withToken, { type: "club", id: club.id });
+        const res = await participationApi.join({ type: "club", id: club.id });
         if (!res.ok) {
           // A ban turns the button into Removed (iOS marks the club banned). Kept locally,
           // so a status refetch that leaves bannedForCurrentUser out can't undo it.
@@ -158,43 +151,34 @@ export function ClubMembershipProvider({
   );
 
   const joinFree = useCallback(() => {
-    if (!token) {
+    if (!isAuthenticated) {
       setPending({ kind: "join" });
       setShowAuth(true);
       return;
     }
-    void join(token);
-  }, [token, join]);
+    void join();
+  }, [isAuthenticated, join]);
 
   // Signed in: once the sign-in window closes and this viewer's status is known, do what they pressed.
   // Closed without signing in: forget it.
   useEffect(() => {
     if (showAuth || !pending) return;
-    if (!isAuthenticated || !token) {
+    if (!isAuthenticated) {
       setPending(null);
       return;
     }
     if (!statusReady) return;
     const action = pending;
     setPending(null);
-    if (action.kind === "join") void join(token);
+    if (action.kind === "join") void join();
     else if (action.kind === "open") openNow(action.preselectTierId);
     else setSheet({ kind: "club", open: "priceChange", priceChangeTierId: action.tierId });
-  }, [showAuth, pending, isAuthenticated, token, statusReady, join, openNow]);
+  }, [showAuth, pending, isAuthenticated, statusReady, join, openNow]);
 
-  // The saved sign-in is restored after the first render. Give it a moment before treating the
-  // visitor as signed out (an expired token that can't be refreshed never signs in).
-  const [authSettled, setAuthSettled] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setAuthSettled(true), 1500);
-    return () => clearTimeout(id);
-  }, []);
-
-  // URL triggers run once, after the status is known (signed in) or once sign-in has settled (signed out).
+  // URL triggers run once: at once when signed out, after the status is known when signed in.
   const handledTrigger = useRef(false);
   useEffect(() => {
     if (!trigger || handledTrigger.current) return;
-    if (!isAuthenticated && !authSettled && hasSavedToken()) return;
     if (isAuthenticated && !statusReady) return;
     handledTrigger.current = true;
     router.replace(`${pathname}?id=${encodeURIComponent(club.id)}`, { scroll: false });
@@ -206,7 +190,7 @@ export function ClubMembershipProvider({
         setShowAuth(true);
       }
     } else open();
-  }, [trigger, isAuthenticated, authSettled, statusReady, open, router, pathname, club.id]);
+  }, [trigger, isAuthenticated, statusReady, open, router, pathname, club.id]);
 
   return (
     <ClubMembershipContext.Provider

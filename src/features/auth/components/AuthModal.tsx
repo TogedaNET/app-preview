@@ -4,9 +4,9 @@ import { useGoogleLogin } from "@react-oauth/google";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
-import { useAuth } from "~/lib/session/AuthContext";
+import { useSession } from "~/lib/session/SessionProvider";
 import { authApi } from "~/lib/app-api/auth";
-import type { ProfileRequest } from "~/lib/app-api/types/auth";
+import type { ProfileRequest, SessionUser } from "~/lib/app-api/types/auth";
 import { useCityAutocomplete } from "../hooks/useCityAutocomplete";
 import { usePhotoCrop } from "../hooks/usePhotoCrop";
 import { EnvelopeIcon, GoogleIcon, SpinnerIcon } from "./icons";
@@ -60,7 +60,8 @@ export default function AuthModal({
   initialScreen,
   required = false,
 }: Props) {
-  const { setToken, setDisplayName, logout } = useAuth();
+  const session = useSession();
+  const { signedIn, signOut } = session;
   const noun = type === "event" ? "event" : "club";
   const hasJoinContext = !!type && !!id;
 
@@ -77,6 +78,9 @@ export default function AuthModal({
   });
 
   const [screen, setScreen] = useState<Screen>(initialScreen ?? "welcome");
+  // Who the sign-in route said signed in. The cookies are set already, but the person counts as
+  // signed in (signedIn) only once their profile is complete, as before.
+  const [signInUser, setSignInUser] = useState<SessionUser | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -138,20 +142,6 @@ export default function AuthModal({
   } = usePhotoCrop({ onUploaded: (url) => setRegForm((f) => ({ ...f, photoUrl: url })), onError: setError });
 
 
-  // Pre-fill email from localStorage when resuming a pending verification
-  useEffect(() => {
-    if (initialScreen === "verify") {
-      const pendingEmail = localStorage.getItem("togeda_pending_email");
-      if (pendingEmail) {
-        setRegForm((f) => ({
-          ...f,
-          email: pendingEmail,
-        }));
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Close on Escape (disabled when required or on profile setup screens)
   useEffect(() => {
     if (required || screen === "registerDetails" || screen === "googleProfile" || screen === "verify") return;
@@ -173,6 +163,14 @@ export default function AuthModal({
   // ── Join action ──────────────────────────────────────────────────────────────
 
 
+  /** The profile is complete: the person counts as signed in from now, and the modal closes. */
+  function finishSignIn() {
+    // Opened by the badge for a signed-in person without a profile: the session already knows them.
+    const user = signInUser ?? session.user;
+    if (user) signedIn(user);
+    onClose();
+  }
+
   // ── Google sign-in ───────────────────────────────────────────────────────────
 
   async function handleGoogleCode(code: string) {
@@ -180,22 +178,21 @@ export default function AuthModal({
     setError("");
     try {
       const res = await authApi.googleSignIn(code);
-      if (!res.ok || !res.data.token) {
-        setError((res.ok ? undefined : res.data.error) ?? "Google sign-in failed.");
+      if (!res.ok) {
+        setError(res.data.error ?? "Google sign-in failed.");
         setLoading(false);
         return;
       }
-      const authToken = res.data.token;
-      localStorage.setItem("togeda_token", authToken);
+      const user = res.data.user;
+      setSignInUser(user);
 
       // Check profile while spinner is still showing — never flash the About You form
-      const meRes = await authApi.getMe(authToken);
+      const meRes = await authApi.getMe();
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) {
           // Profile complete — log in directly, no About You
-          localStorage.setItem("togeda_display_name", profile.firstName);
-          setToken(authToken);
+          signedIn(user);
           onClose();
         } else {
           // Profile exists but incomplete — show About You
@@ -219,20 +216,19 @@ export default function AuthModal({
   // ── Check Google user profile ─────────────────────────────────────────────
 
   async function checkGoogleUserProfile() {
-    const token = localStorage.getItem("togeda_token");
-    if (!token) {
+    setLoading(true);
+    const res = await authApi.getMe();
+    if (res.status === 401) {
+      // No session (the cookie is gone): start again.
+      setLoading(false);
       setScreen("welcome");
       return;
     }
-    setLoading(true);
-    const res = await authApi.getMe(token);
     if (res.ok) {
       const profile = res.data;
       if (profile.firstName) {
         // Profile complete — log in and proceed
-        localStorage.setItem("togeda_display_name", profile.firstName);
-        setToken(token);
-        onClose();
+        finishSignIn();
       } else {
         // Profile record exists but firstName not filled yet — show About You
         setLoading(false);
@@ -263,7 +259,6 @@ export default function AuthModal({
       const res = await authApi.login({ email: loginEmail, password: loginPassword });
       if (!res.ok) {
         if (res.data.code === "UserNotConfirmedException") {
-          localStorage.setItem("togeda_pending_email", loginEmail);
           setRegForm((f) => ({ ...f, email: loginEmail, password: loginPassword }));
           setLoading(false);
           void authApi.resendCode({ email: loginEmail });
@@ -274,25 +269,23 @@ export default function AuthModal({
         setLoading(false);
         return;
       }
-      const authToken = res.data.token;
+      const user = res.data.user;
+      setSignInUser(user);
       // Check profile while spinner is still showing — same pattern as Google flow
-      const meRes = await authApi.getMe(authToken);
+      const meRes = await authApi.getMe();
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) {
           // Profile complete — log in and proceed
-          setDisplayName(profile.firstName);
-          setToken(authToken);
+          signedIn(user);
           onClose();
         } else {
           // Profile exists but firstName not filled — show About You
-          localStorage.setItem("togeda_token", authToken);
           setLoading(false);
           setScreen("registerDetails");
         }
       } else {
         // No profile yet (404) — show About You
-        localStorage.setItem("togeda_token", authToken);
         setLoading(false);
         setScreen("registerDetails");
       }
@@ -399,8 +392,6 @@ export default function AuthModal({
         setLoading(false);
         return;
       }
-      // Persist email so we can resume verification after a page refresh
-      localStorage.setItem("togeda_pending_email", regForm.email);
       setScreen("verify");
     } catch {
       setError("Network error. Please try again.");
@@ -416,13 +407,6 @@ export default function AuthModal({
     if (gender === "") return;
     setLoading(true);
     try {
-      const token = localStorage.getItem("togeda_token");
-      if (!token) {
-        setError("Session expired. Please start over.");
-        setScreen("register");
-        return;
-      }
-
       const loc: ProfileRequest["location"] = {
         name: regLocation?.name ?? "",
         address: regLocation?.address ?? "",
@@ -462,17 +446,22 @@ export default function AuthModal({
         referralCodeUsed: regForm.referralCode.trim() || undefined,
       };
 
-      const res = await authApi.saveProfile(token, profile);
+      const res = await authApi.saveProfile(profile);
+      if (res.status === 401) {
+        // The session cookie is gone.
+        setError("Session expired. Please start over.");
+        setLoading(false);
+        setScreen("register");
+        return;
+      }
       if (!res.ok) {
         setError(res.data.error ?? "Failed to save profile.");
         setLoading(false);
         return;
       }
 
-      localStorage.setItem("togeda_display_name", regForm.firstName.trim());
-      setToken(token);
       onProfileCreated?.();
-      onClose();
+      finishSignIn();
     } catch {
       setError("Network error. Please try again.");
       setLoading(false);
@@ -501,25 +490,20 @@ export default function AuthModal({
         return;
       }
 
-      localStorage.removeItem("togeda_pending_email");
+      const user = res.data.user;
 
-      const token = res.data.token;
-
-      if (!token) {
-        // Password wasn't available (page was refreshed) — redirect to login
+      if (!user) {
+        // Password wasn't available — confirmed, now log in
         setLoading(false);
         setScreen("login");
         return;
       }
-
-      localStorage.setItem("togeda_token", token);
+      setSignInUser(user);
 
       // Check if user already has a profile
-      const meRes = await authApi.getMe(token);
+      const meRes = await authApi.getMe();
       if (meRes.ok) {
-        const profile = meRes.data;
-        if (profile.firstName) localStorage.setItem("togeda_display_name", profile.firstName);
-        setToken(token);
+        signedIn(user);
         onClose();
       } else {
         // No profile yet — let them fill it in
@@ -849,7 +833,7 @@ export default function AuthModal({
           </div>
           {(required || screen === "googleProfile") && (
             <button
-              onClick={() => { logout(); onClose(); }}
+              onClick={() => { void signOut(); onClose(); }}
               className="text-xs text-stone-500 hover:text-white transition-colors"
             >
               Log out
@@ -1098,7 +1082,7 @@ export default function AuthModal({
         <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
         <div className="mb-4 flex justify-end">
           <button
-            onClick={() => { localStorage.removeItem("togeda_pending_email"); onClose(); }}
+            onClick={onClose}
             className="text-xs text-stone-500 hover:text-white transition-colors"
           >
             Log out
