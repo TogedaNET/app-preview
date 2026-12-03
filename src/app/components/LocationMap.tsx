@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "./AuthContext";
-import { appApi } from "~/lib/app-api";
+import { useAuth } from "~/lib/session/AuthContext";
+import { clubsApi } from "~/lib/app-api/clubs";
+import { eventsApi } from "~/lib/app-api/events";
 
 interface Props {
   lat: number;
@@ -21,7 +22,7 @@ export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: P
     if (!askToJoin) return; // No need to fetch — exact map is always shown
     if (!isAuthenticated || !token) return;
 
-    const load = type === "event" ? appApi.getEventStatus(token, id) : appApi.getClubStatus(token, id);
+    const load = type === "event" ? eventsApi.getEventStatus(token, id) : clubsApi.getClubStatus(token, id);
     load
       .then((res) => {
         if (!res.ok) {

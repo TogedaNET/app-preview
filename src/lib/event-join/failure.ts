@@ -1,17 +1,3 @@
-// What to tell the user when one of our /api routes refused (iOS EventJoinModel.message(for:)).
-// Branches on status and code, never on message text.
-import { banMessage } from "~/lib/club-membership/errors";
-
-type Failed = { ok: false; status: number; data: { error?: string; code?: string } };
-
-/** A ban's own message; the server's explanation for a 400; otherwise `fallback`. */
-export function failureMessage(res: Failed, fallback: string): string {
-  const ban = banMessage(res);
-  if (ban) return ban;
-  if (res.status === 400 && res.data.error) return res.data.error;
-  return fallback;
-}
-
 // ── Friendly error mapping ────────────────────────────────────────────────────
 // The backend surfaces raw Stripe errors when a host's connected account isn't ready
 // to take payments (no payment methods activated for the currency, onboarding

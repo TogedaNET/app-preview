@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  cartSaleEnd,
-  joinNames,
-  saleCountdownText,
-  saleDeadline,
-  saleEndLabel,
-  saleEndNotice,
-  saleEndTimeText,
-} from "./sale-deadline";
+import { cartSaleEnd, saleCountdownText, saleDeadline, saleEndLabel, saleEndNotice, saleEndTimeText } from "./sale-deadline";
 
 // Local-time constructors, so these pass in any time zone.
 const now = new Date(2026, 10, 30, 12, 0, 0);
@@ -49,12 +41,7 @@ describe("saleEndLabel", () => {
   });
 });
 
-describe("names and times", () => {
-  it("joins names like ListFormatter", () => {
-    expect(joinNames(["VIP"])).toBe("VIP");
-    expect(joinNames(["VIP", "Standard"])).toBe("VIP and Standard");
-    expect(joinNames(["A", "B", "C"])).toBe("A, B and C");
-  });
+describe("saleEndTimeText", () => {
   it("says today, tomorrow or the weekday", () => {
     expect(saleEndTimeText(new Date(2026, 10, 30, 18, 0), now)).toBe("today at 18:00");
     expect(saleEndTimeText(new Date(2026, 11, 1, 9, 5), now)).toBe("tomorrow at 09:05");

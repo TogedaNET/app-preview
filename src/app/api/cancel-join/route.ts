@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { SuccessResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { cancelJoinSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { SuccessResponse } from "~/lib/app-api/types/common";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { cancelJoinSchema } from "~/lib/app-api/schemas/participation";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "cancel-join:post", 10);

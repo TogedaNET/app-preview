@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { EventViewer } from "~/lib/app-api/types";
-import { eventShareLink, googleCalendarUrl, icsFile } from "~/lib/event-join/calendar";
+import type { EventViewer } from "~/lib/app-api/types/events";
+import { eventShareLink, googleCalendarUrl, icsFile } from "~/lib/links/calendar";
 import { welcomeDateLines } from "~/lib/event-join/dates";
 import { SuccessCheck } from "../membership/parts";
 import { Icon, type IconName } from "../ui/Icon";

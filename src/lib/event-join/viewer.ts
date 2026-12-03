@@ -1,8 +1,8 @@
 // The join sheet's view of an event, built on the server from the viewer's own PostResponseDto.
 // Pure, so it can be tested; only the routes call it.
 import type { Post } from "~/lib/api/types";
-import type { EventViewer } from "~/lib/app-api/types";
-import { locationCityAndCountry } from "~/lib/club-membership/format";
+import type { EventViewer } from "~/lib/app-api/types/events";
+import { locationCityAndCountry } from "~/lib/format/text";
 
 export function toEventViewer(post: Post, username: string, clubBannedForCurrentUser: boolean): EventViewer {
   const isOwner = post.owner.id === username;

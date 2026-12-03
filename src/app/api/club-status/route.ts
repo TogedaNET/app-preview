@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseParams, routeError } from "~/lib/api-helpers";
-import type { ClubStatusResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { clubIdParamSchema } from "~/lib/schemas";
+import { parseParams, routeError } from "~/lib/http/route-helpers";
+import type { ClubStatusResponse } from "~/lib/app-api/types/clubs";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { clubIdParamSchema } from "~/lib/validation/params";
 
 export async function GET(req: NextRequest) {
   // The membership finish polls this (4 calls a second apart), so the limit leaves room.

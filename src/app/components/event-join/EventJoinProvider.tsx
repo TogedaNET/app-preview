@@ -2,12 +2,12 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { appApi } from "~/lib/app-api";
-import type { EventViewer } from "~/lib/app-api/types";
+import { eventsApi } from "~/lib/app-api/events";
+import type { EventViewer } from "~/lib/app-api/types/events";
 import { type ArrivalResult, arrivalMessage } from "~/lib/event-join/arrival";
 import { type EventPageButton, type JoinPage, eventPageButton, outcomeAfter, removedMessage } from "~/lib/event-join/rules";
 import AuthModal from "../AuthModal";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "~/lib/session/AuthContext";
 import { ContactOrganizerModal, StoreModal, useOpenInApp } from "../StoreModal";
 import { Toast } from "../ui/Toast";
 import { EventJoinSheet } from "./EventJoinSheet";
@@ -69,7 +69,7 @@ async function checkArrival(token: string, postId: string): Promise<ArrivalResul
   if (position === "denied") return { kind: "noPermission" };
   if (!position) return { kind: "noLocation" };
   try {
-    const res = await appApi.confirmArrival(token, {
+    const res = await eventsApi.confirmArrival(token, {
       postId,
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
@@ -284,7 +284,7 @@ export function EventJoinProvider({
     if (trigger.kind === "return") void finishReturn();
     else if (trigger.kind === "tierReturn") void openNow({ waitForTier: true });
     else {
-      void appApi.releaseCheckoutHold(token, postId, trigger.paymentIntentId).catch(() => undefined);
+      void eventsApi.releaseCheckoutHold(token, postId, trigger.paymentIntentId).catch(() => undefined);
       setToast({ message: "Payment failed. Please try again.", tone: "error" });
     }
   }, [trigger, isAuthenticated, authSettled, viewerReady, router, pathname, postId, finishReturn, openNow, token]);

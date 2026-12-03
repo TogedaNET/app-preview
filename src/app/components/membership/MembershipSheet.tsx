@@ -3,8 +3,9 @@
 import type { loadStripe } from "@stripe/stripe-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClubMemberRole, StripePaymentSheet } from "~/lib/api/types";
-import { appApi } from "~/lib/app-api";
-import type { ClubMembershipResponse, ClubStatusResponse, MembershipTier } from "~/lib/app-api/types";
+import { clubsApi } from "~/lib/app-api/clubs";
+import { participationApi } from "~/lib/app-api/participation";
+import type { ClubMembershipResponse, ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
 import type { CheckoutMode, CheckoutOutcome } from "~/lib/club-membership/checkout";
 import {
   assumeJoined,
@@ -16,8 +17,8 @@ import {
   clubSheetEntry,
   progress,
 } from "~/lib/club-membership/entry";
-import { banMessage, isAccountBlocked } from "~/lib/club-membership/errors";
-import { formatLongDate, parseDateTime } from "~/lib/club-membership/format";
+import { banMessage, isAccountBlocked } from "~/lib/app-api/errors";
+import { formatLongDate, parseDateTime } from "~/lib/format/dates";
 import {
   EVENT_CLUB_REMOVED_MESSAGE,
   type GateClub,
@@ -38,7 +39,7 @@ import {
 import { activeSubscription, currentTier } from "~/lib/club-membership/subscription";
 import { preselectSingle } from "~/lib/club-membership/tiers-page";
 import AuthModal from "../AuthModal";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "~/lib/session/AuthContext";
 import { LazyStripeCheckout } from "../payment/lazy";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Sheet, SheetBody, SheetHeader } from "../ui/Sheet";
@@ -357,7 +358,7 @@ export function MembershipSheet({
       if (settleDelay) await sleep(700);
       const seq = ++loadSeq.current;
       try {
-        const res = await appApi.getClubMembership(withToken, clubId);
+        const res = await clubsApi.getClubMembership(withToken, clubId);
         if (!mountedRef.current) return null;
         if (seq !== loadSeq.current) return res.ok ? res.data : null;
         if (!res.ok) {
@@ -401,7 +402,7 @@ export function MembershipSheet({
         if (attempt > 0) await sleep(1000);
         if (!mountedRef.current) break;
         try {
-          const res = await appApi.getClubStatus(withToken, clubId);
+          const res = await clubsApi.getClubStatus(withToken, clubId);
           if (res.ok) {
             latest = res.data;
             if (isDone(res.data)) return { status: res.data, done: true };
@@ -419,7 +420,7 @@ export function MembershipSheet({
   const reloadViewer = useCallback(
     async (withToken: string, assumed: (v: Viewer) => Viewer): Promise<Viewer> => {
       try {
-        const res = await appApi.getClubStatus(withToken, clubId);
+        const res = await clubsApi.getClubStatus(withToken, clubId);
         if (res.ok) {
           const next = viewerFromStatus(res.data);
           setViewer(next);
@@ -596,7 +597,7 @@ export function MembershipSheet({
     setBusy(true);
     setError(null);
     try {
-      const res = await appApi.join(t, { type: "club", id: clubId });
+      const res = await participationApi.join(t, { type: "club", id: clubId });
       if (!res.ok) {
         if (handleRefusal(res)) return;
         setError("Something went wrong. Please try again.");
@@ -623,7 +624,7 @@ export function MembershipSheet({
     setBusy(true);
     setError(null);
     try {
-      const res = await appApi.cancelJoin(token, { type: "club", id: clubId });
+      const res = await participationApi.cancelJoin(token, { type: "club", id: clubId });
       if (!res.ok) {
         setError((context.kind === "event" ? banMessage(res) : null) ?? "Something went wrong. Please try again.");
         return;
@@ -641,7 +642,7 @@ export function MembershipSheet({
   const recheckApproval = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await appApi.getClubStatus(token, clubId);
+      const res = await clubsApi.getClubStatus(token, clubId);
       if (!res.ok || !mountedRef.current) return;
       const next = viewerFromStatus(res.data);
       setViewer(next);
@@ -667,7 +668,7 @@ export function MembershipSheet({
     setBusy(true);
     setError(null);
     try {
-      const res = await appApi.join(t, { type: "club", id: clubId });
+      const res = await participationApi.join(t, { type: "club", id: clubId });
       if (!res.ok) {
         if (handleRefusal(res)) return;
         setError("Couldn't join the club. Please try again.");
@@ -690,8 +691,8 @@ export function MembershipSheet({
     try {
       const res =
         kind === "leave"
-          ? await appApi.leave(token, { type: "club", id: clubId })
-          : await appApi.cancelJoin(token, { type: "club", id: clubId });
+          ? await participationApi.leave(token, { type: "club", id: clubId })
+          : await participationApi.cancelJoin(token, { type: "club", id: clubId });
       if (res.ok) onChanged();
     } catch {
       // closes anyway
@@ -707,7 +708,7 @@ export function MembershipSheet({
     setBusy(true);
     setError(null);
     try {
-      const res = await appApi.subscribeToTier(withToken, { clubId, tierId: tier.id, timing: "IMMEDIATE" });
+      const res = await clubsApi.subscribeToTier(withToken, { clubId, tierId: tier.id, timing: "IMMEDIATE" });
       if (!res.ok) {
         if (handleRefusal(res)) return;
         setError("Couldn't start your subscription. Please try again.");
@@ -823,7 +824,7 @@ export function MembershipSheet({
         setManagerBusy("cta");
         setError(null);
         try {
-          const res = await appApi.subscribeToTier(token, { clubId, tierId: tier.id, timing: "IMMEDIATE" });
+          const res = await clubsApi.subscribeToTier(token, { clubId, tierId: tier.id, timing: "IMMEDIATE" });
           if (!res.ok) {
             if (handleRefusal(res)) return;
             setError("Couldn't start your subscription. Please try again.");
@@ -851,7 +852,7 @@ export function MembershipSheet({
     setManagerBusy("cta");
     setError(null);
     try {
-      const res = await appApi.cancelPendingTierSwitch(token, { clubId });
+      const res = await clubsApi.cancelPendingTierSwitch(token, { clubId });
       if (!res.ok) {
         setError(copy.failure);
         return;
@@ -896,7 +897,7 @@ export function MembershipSheet({
     setManagerBusy("leave");
     setError(null);
     try {
-      const res = await appApi.leave(token, { type: "club", id: clubId });
+      const res = await participationApi.leave(token, { type: "club", id: clubId });
       if (!res.ok) {
         setError("Couldn't leave the club. Please try again.");
         return;
@@ -913,7 +914,7 @@ export function MembershipSheet({
   async function retryPayment(): Promise<ReturnType<typeof retryResult>> {
     if (!token) return "declined";
     try {
-      const res = await appApi.retrySubscriptionPayment(token, { clubId });
+      const res = await clubsApi.retrySubscriptionPayment(token, { clubId });
       return retryResult(res.ok ? { ok: true, success: res.data.success } : { ok: false });
     } catch {
       return "declined";
@@ -937,7 +938,7 @@ export function MembershipSheet({
     setManagerBusy("card");
     setError(null);
     try {
-      const res = await appApi.updateSubscriptionCard(token, { clubId });
+      const res = await clubsApi.updateSubscriptionCard(token, { clubId });
       if (!res.ok) {
         setError("Couldn't update your card. Please try again.");
         return;
@@ -966,7 +967,7 @@ export function MembershipSheet({
   async function resolvePriceChange(decision: "accept" | "decline"): Promise<boolean> {
     if (!token || !data?.pendingPriceChange) return false;
     try {
-      const res = await appApi.resolvePriceChange(token, { clubId, tierId: data.pendingPriceChange.tierId, decision });
+      const res = await clubsApi.resolvePriceChange(token, { clubId, tierId: data.pendingPriceChange.tierId, decision });
       return res.ok;
     } catch {
       return false;

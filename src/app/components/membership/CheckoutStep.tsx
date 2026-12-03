@@ -3,8 +3,8 @@
 import type { loadStripe } from "@stripe/stripe-js";
 import { useEffect, useRef, useState } from "react";
 import type { StripePaymentSheet, SubscriptionTiming } from "~/lib/api/types";
-import { appApi } from "~/lib/app-api";
-import type { ClubTierFeesResponse, MembershipTier } from "~/lib/app-api/types";
+import { clubsApi } from "~/lib/app-api/clubs";
+import type { ClubTierFeesResponse, MembershipTier } from "~/lib/app-api/types/clubs";
 import {
   breakdown,
   type CheckoutMode,
@@ -14,8 +14,9 @@ import {
   checkoutOutcome,
   isPaidToPaid,
 } from "~/lib/club-membership/checkout";
-import { banMessage } from "~/lib/club-membership/errors";
-import { euro, tierAccent } from "~/lib/club-membership/format";
+import { banMessage } from "~/lib/app-api/errors";
+import { euro } from "~/lib/format/money";
+import { tierAccent } from "~/lib/club-membership/format";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
@@ -86,7 +87,7 @@ export function CheckoutStep({
   useEffect(() => {
     if (!targetPaid) return;
     const controller = new AbortController();
-    appApi
+    clubsApi
       .getClubTierFees(token, clubId, target.id, controller.signal)
       .then((res) => {
         if (res.ok) setFees(res.data);
@@ -110,7 +111,7 @@ export function CheckoutStep({
     setPaymentFailed(false);
     setRunning(true);
     try {
-      const res = await appApi.subscribeToTier(token, { clubId, tierId: target.id, timing });
+      const res = await clubsApi.subscribeToTier(token, { clubId, tierId: target.id, timing });
       if (!res.ok) {
         const ban = banMessage(res);
         if (ban) {
@@ -150,7 +151,7 @@ export function CheckoutStep({
     setSuccess(null);
     setUpdatingCard(true);
     try {
-      const res = await appApi.updateSubscriptionCard(token, { clubId });
+      const res = await clubsApi.updateSubscriptionCard(token, { clubId });
       if (!res.ok) {
         setError("Couldn't update your card. Please try again.");
         return;

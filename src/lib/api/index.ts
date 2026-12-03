@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextRequest, NextResponse } from "next/server";
-import { type VerifiedUser, verifyAuth } from "~/lib/verify-jwt";
+import { type VerifiedUser, verifyAuth } from "~/lib/auth/verify-jwt";
 import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
 import { clubsService } from "./services/clubs";

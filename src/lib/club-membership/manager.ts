@@ -1,6 +1,6 @@
 // The tier manager a member of a tier club uses (iOS ClubTiersListView).
 import type { ClubSubscriptionStatus } from "~/lib/api/types";
-import { formatLongDate, parseDateTime } from "./format";
+import { formatLongDate, parseDateTime } from "~/lib/format/dates";
 import { activeSubscription, type SubscriptionLike, type TierLike } from "./subscription";
 
 export type ManagerMode = "notSubscribed" | "activeMember" | "pendingCancel";

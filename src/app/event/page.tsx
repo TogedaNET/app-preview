@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import { serviceApi } from "~/lib/api";
 import { TogedaApiError } from "~/lib/api/errors";
 import type { Club, MiniUser, Post } from "~/lib/api/types";
-import { formatPriceRange, isTicketed } from "~/lib/pricing";
+import { isTicketed } from "~/lib/pricing";
+import { formatPriceRange } from "~/lib/format/money";
+import { formatFullDate, isToday } from "~/lib/format/dates";
 import ImageGallery from "../components/ImageGallery";
 import ParticipantScroller from "../components/ParticipantScroller";
 import HostRow from "../components/HostRow";
@@ -16,26 +18,6 @@ import { EventJoinProvider, type EventTrigger } from "../components/event-join/E
 import { toEventViewer } from "~/lib/event-join/viewer";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-
-function formatFullDate(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(iso));
-}
-
-function isToday(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  return (
-    d.getDate() === now.getDate() &&
-    d.getMonth() === now.getMonth() &&
-    d.getFullYear() === now.getFullYear()
-  );
-}
 
 
 /** A bad or unknown id: the backend answers 404, 400 or a "could not find post" message. */

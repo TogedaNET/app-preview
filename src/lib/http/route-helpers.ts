@@ -1,9 +1,10 @@
+import "server-only";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import type { ZodSchema } from "zod";
 import { env } from "~/env.js";
 import { TogedaApiError } from "~/lib/api/errors";
-import type { ErrorResponse } from "~/lib/app-api/types";
+import type { ErrorResponse } from "~/lib/app-api/types/common";
 
 /**
  * Parse and validate a JSON request body against a Zod schema.

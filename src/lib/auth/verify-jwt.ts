@@ -1,3 +1,4 @@
+import "server-only";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "~/env.js";

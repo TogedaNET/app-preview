@@ -1,9 +1,11 @@
 "use client";
 
 import type { EventTicket } from "~/lib/api/types";
-import { appApi } from "~/lib/app-api";
-import type { ClubMembershipResponse, EventViewer } from "~/lib/app-api/types";
-import { isAccountBlocked } from "~/lib/club-membership/errors";
+import { clubsApi } from "~/lib/app-api/clubs";
+import { eventsApi } from "~/lib/app-api/events";
+import type { ClubMembershipResponse } from "~/lib/app-api/types/clubs";
+import type { EventViewer } from "~/lib/app-api/types/events";
+import { isAccountBlocked } from "~/lib/app-api/errors";
 import { gateClubFromMembership, needsTier } from "~/lib/club-membership/gate";
 import {
   activeTickets,
@@ -34,7 +36,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The event as this viewer sees it, silently: null when it couldn't be loaded. */
 export async function fetchEvent(token: string, postId: string): Promise<EventViewer | "blocked" | null> {
   try {
-    const res = await appApi.getEventStatus(token, postId);
+    const res = await eventsApi.getEventStatus(token, postId);
     if (res.ok) return res.data.event;
     return isAccountBlocked(res) ? "blocked" : null;
   } catch {
@@ -60,7 +62,7 @@ export async function refreshAfterPayment(token: string, postId: string, fallbac
 export async function loadTickets(token: string, postId: string): Promise<{ tickets: EventTicket[] | null; error: string | null }> {
   const connection = "Check your connection and try again.";
   try {
-    const res = await appApi.getEventTickets(token, postId);
+    const res = await eventsApi.getEventTickets(token, postId);
     if (res.ok) return { tickets: activeTickets(res.data), error: null };
     if (res.status === 400 || res.status === 403 || res.status === 404) return { tickets: null, error: res.data.error ?? connection };
     return { tickets: null, error: connection };
@@ -71,7 +73,7 @@ export async function loadTickets(token: string, postId: string): Promise<{ tick
 
 async function loadMembership(token: string, clubId: string): Promise<ClubMembershipResponse | null> {
   try {
-    const res = await appApi.getClubMembership(token, clubId);
+    const res = await clubsApi.getClubMembership(token, clubId);
     return res.ok ? res.data : null;
   } catch {
     return null;

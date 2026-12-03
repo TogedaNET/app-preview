@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { TicketCartFeesResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { ticketCartRequestSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { TicketCartFeesResponse } from "~/lib/app-api/types/events";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { ticketCartRequestSchema } from "~/lib/app-api/schemas/events";
 
 // Quote for a cart of ticket types (read-only; holds nothing). A bad promo code comes back as a 400 with the reason.
 export async function POST(req: NextRequest) {

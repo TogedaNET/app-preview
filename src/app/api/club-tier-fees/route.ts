@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseParams, routeError } from "~/lib/api-helpers";
-import type { ClubTierFeesResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { clubTierParamSchema } from "~/lib/schemas";
+import { parseParams, routeError } from "~/lib/http/route-helpers";
+import type { ClubTierFeesResponse } from "~/lib/app-api/types/clubs";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { clubTierParamSchema } from "~/lib/validation/params";
 
 // The server-computed tier checkout prices for the viewer (credit included). The browser only shows them.
 export async function GET(req: NextRequest) {

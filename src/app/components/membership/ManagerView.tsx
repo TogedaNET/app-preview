@@ -1,8 +1,8 @@
 "use client";
 
 import type { ClubSubscription } from "~/lib/api/types";
-import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types";
-import { formatDeadline } from "~/lib/club-membership/format";
+import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types/clubs";
+import { formatDeadline } from "~/lib/format/dates";
 import {
   hasBottomContent,
   type ManagerCta,

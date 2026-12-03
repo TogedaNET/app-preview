@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { RetryPaymentResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { clubSubscriptionSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { RetryPaymentResponse } from "~/lib/app-api/types/clubs";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { clubSubscriptionSchema } from "~/lib/app-api/schemas/clubs";
 
 // Charges the card on file again for an overdue invoice. success false: there was nothing to retry.
 export async function POST(req: NextRequest) {

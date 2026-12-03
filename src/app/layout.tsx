@@ -3,7 +3,7 @@ import "~/styles/globals.css";
 import { Suspense } from "react";
 import { type Metadata } from "next";
 import { Geist } from "next/font/google";
-import { AuthProvider } from "./components/AuthContext";
+import { AuthProvider } from "~/lib/session/AuthContext";
 import GoogleProvider from "./components/GoogleProvider";
 import UserBadge from "./components/UserBadge";
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "~/env.js";
-import { cognitoEndpoint, computeSecretHash } from "~/lib/cognito-utils";
+import { cognitoEndpoint, computeSecretHash } from "~/lib/auth/cognito";
 
 /** Who a backend call acts as. */
 export type ApiAuth =

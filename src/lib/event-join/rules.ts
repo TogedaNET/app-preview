@@ -3,8 +3,8 @@
 // Pure: no React and no server imports, so the browser, the routes and the tests share it.
 import type { EventTicket, Post, PostFees, TicketFeeResponse, TicketOrderLine } from "~/lib/api/types";
 import { type GateClub, membershipSteps } from "~/lib/club-membership/gate";
-import { checkoutAmount, formatMoney } from "./money";
-import { dayMonth, parseDate } from "./sale-deadline";
+import { checkoutAmount, formatMoney } from "~/lib/format/money";
+import { dayMonth, parseDate } from "~/lib/format/dates";
 
 /** The event facts the rules read. The server's PostResponseDto has them all. */
 export type JoinFacts = Pick<

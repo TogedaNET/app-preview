@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { banMessage, isAccountBlocked } from "./errors";
+import { banMessage, failureMessage, isAccountBlocked } from "./errors";
 
 const fail = (status: number, code?: string, error?: string) => ({ ok: false as const, status, data: { code, error } });
 
@@ -20,5 +20,19 @@ describe("banMessage", () => {
     expect(isAccountBlocked(fail(403))).toBe(false);
     expect(isAccountBlocked(fail(403, "TIER_SUBSCRIPTION_REQUIRED"))).toBe(false);
     expect(isAccountBlocked(fail(401, "ACCOUNT_BANNED"))).toBe(false);
+  });
+});
+
+const failWith = (status: number, data: { error?: string; code?: string }) => ({ ok: false as const, status, data });
+
+describe("failureMessage", () => {
+  it("shows a ban's message, or the fallback ban text", () => {
+    expect(failureMessage(failWith(403, { code: "BANNED_FROM_EVENT", error: "Removed by host" }), "x")).toBe("Removed by host");
+    expect(failureMessage(failWith(403, { code: "BANNED_FROM_CLUB" }), "x")).toBe("You were removed and can't join again.");
+  });
+  it("shows the server's 400 and falls back otherwise", () => {
+    expect(failureMessage(failWith(400, { error: "Only 2 left" }), "fallback")).toBe("Only 2 left");
+    expect(failureMessage(failWith(403, { error: "Forbidden" }), "fallback")).toBe("fallback");
+    expect(failureMessage(failWith(500, { error: "Boom" }), "fallback")).toBe("fallback");
   });
 });

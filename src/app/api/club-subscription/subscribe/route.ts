@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { SubscribeTierResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { subscribeTierSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { SubscribeTierResponse } from "~/lib/app-api/types/clubs";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { subscribeTierSchema } from "~/lib/app-api/schemas/clubs";
 
 // Join, switch or resume a club tier. The backend prices it; a paid change answers with the PaymentSheet.
 export async function POST(req: NextRequest) {

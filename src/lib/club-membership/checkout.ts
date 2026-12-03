@@ -1,6 +1,6 @@
 // The tier checkout (iOS TierCheckoutView): what it says, what its button says, and what it did.
 import type { SubscriptionTiming } from "~/lib/api/types";
-import { formatLongDate, parseDateTime } from "./format";
+import { formatLongDate, parseDateTime } from "~/lib/format/dates";
 import type { TierLike } from "./subscription";
 
 export type CheckoutMode = { kind: "initialJoin" } | { kind: "switching"; current: TierLike };

@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "~/lib/session/AuthContext";
 import AuthModal from "./AuthModal";
 import { StoreModal } from "./StoreModal";
 import type { UserInfo } from "~/lib/api/types";
-import { appApi } from "~/lib/app-api";
+import { authApi } from "~/lib/app-api/auth";
 
 const DEEP_LINK_SCHEME = "togedaapp";
 const ANDROID_PACKAGE = "net.togeda.app";
@@ -72,7 +72,7 @@ export default function UserBadge() {
 
   const fetchInfo = useCallback(() => {
     if (!token) return;
-    void appApi.getMe(token)
+    void authApi.getMe(token)
       .then((r) => {
         if (r.ok) setInfo(r.data);
       })
@@ -87,7 +87,7 @@ export default function UserBadge() {
       setInfo(null);
       return;
     }
-    void appApi.getMe(token)
+    void authApi.getMe(token)
       .then((r) => {
         if (r.ok) {
           const d = r.data;

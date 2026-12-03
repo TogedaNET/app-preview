@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseParams, routeError } from "~/lib/api-helpers";
-import type { PaymentSheetResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { postIdParamSchema } from "~/lib/schemas";
+import { parseParams, routeError } from "~/lib/http/route-helpers";
+import type { PaymentSheetResponse } from "~/lib/app-api/types/events";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { postIdParamSchema } from "~/lib/validation/params";
 
 export async function GET(req: NextRequest) {
   const limited = rateLimit(req, "payment-sheet:event", 10);

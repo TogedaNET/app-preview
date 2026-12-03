@@ -2,11 +2,12 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { appApi } from "~/lib/app-api";
-import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types";
-import { banMessage } from "~/lib/club-membership/errors";
+import { clubsApi } from "~/lib/app-api/clubs";
+import { participationApi } from "~/lib/app-api/participation";
+import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
+import { banMessage } from "~/lib/app-api/errors";
 import AuthModal from "../components/AuthModal";
-import { useAuth } from "../components/AuthContext";
+import { useAuth } from "~/lib/session/AuthContext";
 import { MembershipSheet, type MembershipSheetContext } from "../components/membership/MembershipSheet";
 import type { PublicClub } from "../components/membership/parts";
 
@@ -88,7 +89,7 @@ export function ClubMembershipProvider({
     }
     let cancelled = false;
     setStatusLoading(true);
-    appApi
+    clubsApi
       .getClubStatus(token, club.id)
       .then((res) => {
         if (!cancelled) setStatus(res.ok ? res.data : null);
@@ -138,7 +139,7 @@ export function ClubMembershipProvider({
       setJoining(true);
       setJoinError(null);
       try {
-        const res = await appApi.join(withToken, { type: "club", id: club.id });
+        const res = await participationApi.join(withToken, { type: "club", id: club.id });
         if (!res.ok) {
           // A ban turns the button into Removed (iOS marks the club banned). Kept locally,
           // so a status refetch that leaves bannedForCurrentUser out can't undo it.

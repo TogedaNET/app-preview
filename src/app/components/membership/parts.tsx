@@ -1,15 +1,11 @@
 "use client";
 
 import { type CSSProperties, type ReactNode, useState } from "react";
-import type { MembershipClub, MembershipTier } from "~/lib/app-api/types";
-import {
-  formatBigNumbers,
-  formatShortDate,
-  parseDateTime,
-  tierAccent,
-  tierPriceLabel,
-  truncatedText,
-} from "~/lib/club-membership/format";
+import type { MembershipClub, MembershipTier } from "~/lib/app-api/types/clubs";
+import { formatBigNumbers } from "~/lib/format/numbers";
+import { formatShortDate, parseDateTime } from "~/lib/format/dates";
+import { tierAccent, tierPriceLabel } from "~/lib/club-membership/format";
+import { truncatedText } from "~/lib/format/text";
 import type { TierBadge } from "~/lib/club-membership/subscription";
 import { Icon, type IconName } from "../ui/Icon";
 import { RichText } from "../ui/RichText";

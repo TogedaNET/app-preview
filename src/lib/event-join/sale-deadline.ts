@@ -1,20 +1,14 @@
 // How close an on-sale ticket is to the end of its sales period (iOS TicketSaleDeadline.swift).
 // Only the labels change with it; the server still decides what can be bought.
+import { dayMonth, parseDate } from "~/lib/format/dates";
+import { joinNames } from "~/lib/format/text";
 
 export type SaleDeadline = "later" | "soon" | "finalHour" | "passed";
 
 /** Further off than this: just the date. */
 export const SOON_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** A backend date-time, or null when it's missing or unreadable. */
-export function parseDate(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 export function saleDeadline(end: Date | null, now: Date): SaleDeadline | null {
   if (!end) return null;
@@ -41,11 +35,6 @@ export function saleCountdownText(end: Date, now: Date): string {
   return hours === 0 ? `${days}d` : `${days}d ${hours}h`;
 }
 
-/** "12 Nov" in the viewer's time zone (iOS "d MMM"). */
-export function dayMonth(date: Date): string {
-  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
-}
-
 /** The buyer's sales-end line on an on-sale ticket. */
 export function saleEndLabel(end: Date, now: Date): { text: string; deadline: SaleDeadline } {
   const deadline = saleDeadline(end, now) ?? "later";
@@ -57,12 +46,6 @@ export function saleEndLabel(end: Date, now: Date): { text: string; deadline: Sa
     default:
       return { text: `Sales end in ${saleCountdownText(end, now)}`, deadline };
   }
-}
-
-/** "VIP", "VIP and Standard", "A, B and C" (ListFormatter, en). */
-export function joinNames(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 function sameDay(a: Date, b: Date): boolean {

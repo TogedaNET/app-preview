@@ -1,7 +1,7 @@
 "use client";
 
 import type { ClubSubscription } from "~/lib/api/types";
-import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types";
+import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types/clubs";
 import { currentTier, hasOngoingPriceChange, isFirstJoin, isPastDue, rowBadge } from "~/lib/club-membership/subscription";
 import {
   currentTierCounts,

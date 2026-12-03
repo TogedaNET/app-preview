@@ -3,8 +3,8 @@
 import type { StripeError, loadStripe } from "@stripe/stripe-js";
 import { useEffect } from "react";
 import type { EventTicket, PostFees, StripePaymentSheet } from "~/lib/api/types";
-import type { EventViewer } from "~/lib/app-api/types";
-import { checkoutAmount, currencySymbol } from "~/lib/event-join/money";
+import type { EventViewer } from "~/lib/app-api/types/events";
+import { checkoutAmount, currencySymbol } from "~/lib/format/money";
 import {
   PROMO_MAX_LENGTH,
   buyerTotal,

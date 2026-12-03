@@ -2,9 +2,9 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import type { EventTicket } from "~/lib/api/types";
-import type { EventViewer } from "~/lib/app-api/types";
+import type { EventViewer } from "~/lib/app-api/types/events";
 import { summaryDateText } from "~/lib/event-join/dates";
-import { formatMoney } from "~/lib/event-join/money";
+import { formatMoney } from "~/lib/format/money";
 import {
   type JoinNotice,
   type NoticeTint,
@@ -14,8 +14,8 @@ import {
   memberDiscountTag,
 } from "~/lib/event-join/rules";
 import { type SaleDeadline, saleDeadline, saleEndLabel, saleEndNotice } from "~/lib/event-join/sale-deadline";
-import { truncatedText } from "~/lib/club-membership/format";
-import { formatPriceRange } from "~/lib/pricing";
+import { truncatedText } from "~/lib/format/text";
+import { formatPriceRange } from "~/lib/format/money";
 import { Icon, type IconName } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
 

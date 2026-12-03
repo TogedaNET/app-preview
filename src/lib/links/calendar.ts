@@ -1,6 +1,6 @@
 // Saving a joined event to a calendar: iOS opens Google Calendar's web form or EventKit. The web
 // gives the same Google link plus an .ics file (Apple Calendar, Outlook and others).
-import { parseDate } from "./sale-deadline";
+import { parseDate } from "~/lib/format/dates";
 
 export type CalendarEvent = {
   id: string;

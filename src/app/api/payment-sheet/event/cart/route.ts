@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { PaymentSheetResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { ticketCartRequestSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { PaymentSheetResponse } from "~/lib/app-api/types/events";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { ticketCartRequestSchema } from "~/lib/app-api/schemas/events";
 
 // Stripe payment sheet for a ticket cart. Holds the seats for the checkout window (5 min by
 // default); asking again releases the buyer's previous hold first.

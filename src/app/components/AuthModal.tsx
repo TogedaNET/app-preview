@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
-import { useAuth } from "./AuthContext";
-import { appApi } from "~/lib/app-api";
-import type { ProfileRequest } from "~/lib/app-api/types";
+import { useAuth } from "~/lib/session/AuthContext";
+import { authApi } from "~/lib/app-api/auth";
+import { uploadsApi } from "~/lib/app-api/uploads";
+import type { ProfileRequest } from "~/lib/app-api/types/auth";
 
 /** No gender picked yet; the form requires one before it submits. */
 const NO_GENDER: ProfileRequest["gender"] | "" = "";
@@ -266,7 +267,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setLoading(true);
     setError("");
     try {
-      const res = await appApi.googleSignIn(code);
+      const res = await authApi.googleSignIn(code);
       if (!res.ok || !res.data.token) {
         setError((res.ok ? undefined : res.data.error) ?? "Google sign-in failed.");
         setLoading(false);
@@ -276,7 +277,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       localStorage.setItem("togeda_token", authToken);
 
       // Check profile while spinner is still showing — never flash the About You form
-      const meRes = await appApi.getMe(authToken);
+      const meRes = await authApi.getMe(authToken);
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) {
@@ -312,7 +313,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       return;
     }
     setLoading(true);
-    const res = await appApi.getMe(token);
+    const res = await authApi.getMe(token);
     if (res.ok) {
       const profile = res.data;
       if (profile.firstName) {
@@ -347,13 +348,13 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     }
     setLoading(true);
     try {
-      const res = await appApi.login({ email: loginEmail, password: loginPassword });
+      const res = await authApi.login({ email: loginEmail, password: loginPassword });
       if (!res.ok) {
         if (res.data.code === "UserNotConfirmedException") {
           localStorage.setItem("togeda_pending_email", loginEmail);
           setRegForm((f) => ({ ...f, email: loginEmail, password: loginPassword }));
           setLoading(false);
-          void appApi.resendCode({ email: loginEmail });
+          void authApi.resendCode({ email: loginEmail });
           setScreen("verify");
           return;
         }
@@ -363,7 +364,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       }
       const authToken = res.data.token;
       // Check profile while spinner is still showing — same pattern as Google flow
-      const meRes = await appApi.getMe(authToken);
+      const meRes = await authApi.getMe(authToken);
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) {
@@ -480,7 +481,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setError("");
     setLoading(true);
     try {
-      const res = await appApi.register({ email: regForm.email, password: regForm.password });
+      const res = await authApi.register({ email: regForm.email, password: regForm.password });
       if (!res.ok) {
         setError(res.data.error ?? "Registration failed.");
         setLoading(false);
@@ -655,7 +656,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       formData.append("bucketName", "togeda-profile-photos");
       formData.append("keyName", uuid);
 
-      const res = await appApi.uploadPhoto(token, formData);
+      const res = await uploadsApi.uploadPhoto(token, formData);
 
       if (!res.ok) {
         setError("Photo upload failed. Please try again.");
@@ -724,7 +725,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
         referralCodeUsed: regForm.referralCode.trim() || undefined,
       };
 
-      const res = await appApi.saveProfile(token, profile);
+      const res = await authApi.saveProfile(token, profile);
       if (!res.ok) {
         setError(res.data.error ?? "Failed to save profile.");
         setLoading(false);
@@ -752,7 +753,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setLoading(true);
 
     try {
-      const res = await appApi.verify({
+      const res = await authApi.verify({
         email: regForm.email,
         password: regForm.password,
         code: verifyCode,
@@ -777,7 +778,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       localStorage.setItem("togeda_token", token);
 
       // Check if user already has a profile
-      const meRes = await appApi.getMe(token);
+      const meRes = await authApi.getMe(token);
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) localStorage.setItem("togeda_display_name", profile.firstName);
@@ -796,7 +797,7 @@ const photoInputRef = useRef<HTMLInputElement>(null);
 
   async function handleResendCode() {
     try {
-      await appApi.resendCode({ email: regForm.email });
+      await authApi.resendCode({ email: regForm.email });
     } catch {
       // silently ignore
     }

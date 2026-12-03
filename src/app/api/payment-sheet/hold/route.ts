@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseParams, routeError } from "~/lib/api-helpers";
-import type { ReleaseHoldResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { releaseHoldParamSchema } from "~/lib/schemas";
+import { parseParams, routeError } from "~/lib/http/route-helpers";
+import type { ReleaseHoldResponse } from "~/lib/app-api/types/events";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { releaseHoldParamSchema } from "~/lib/app-api/schemas/events";
 
 // Give back the seats of a ticket checkout the buyer walked away from (sheet closed without paying).
 // Idempotent; a payment already submitted is never cancelled (backend answers KEPT).

@@ -22,3 +22,14 @@ const BLOCK_CODES: readonly string[] = ["ACCOUNT_BANNED", "DEVICE_BLOCKED"];
 export function isAccountBlocked(answer: FailedAnswer): boolean {
   return answer.status === 403 && BLOCK_CODES.includes(answer.data.code ?? "");
 }
+
+// What to tell the user when one of our /api routes refused (iOS EventJoinModel.message(for:)).
+// Branches on status and code, never on message text.
+
+/** A ban's own message; the server's explanation for a 400; otherwise `fallback`. */
+export function failureMessage(res: FailedAnswer, fallback: string): string {
+  const ban = banMessage(res);
+  if (ban) return ban;
+  if (res.status === 400 && res.data.error) return res.data.error;
+  return fallback;
+}

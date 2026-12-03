@@ -2,8 +2,8 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { EventTicket, TicketCartItem, TicketFeeResponse } from "~/lib/api/types";
-import { appApi } from "~/lib/app-api";
-import { failureMessage } from "~/lib/event-join/failure";
+import { eventsApi } from "~/lib/app-api/events";
+import { failureMessage } from "~/lib/app-api/errors";
 import { normalizePromo } from "~/lib/event-join/rules";
 
 /** One ticket type the buyer picked on the list, with how many of it. */
@@ -85,7 +85,7 @@ export function useTicketCheckout(postId: string, token: string | null, initialC
     setLoading(true);
     setBusy(true);
     try {
-      const res = await appApi.getTicketCartFees(token, { postId, items: withItems, promoCode: promoCode ?? undefined });
+      const res = await eventsApi.getTicketCartFees(token, { postId, items: withItems, promoCode: promoCode ?? undefined });
       if (gen !== generation.current) return { ok: false as const, stale: true, message: null };
       return res.ok ? { ok: true as const, quote: res.data } : { ok: false as const, res };
     } catch {
@@ -161,7 +161,7 @@ export function useTicketCheckout(postId: string, token: string | null, initialC
     setError(null);
     let joined = false;
     try {
-      const res = await appApi.joinWithTicketCart(token, {
+      const res = await eventsApi.joinWithTicketCart(token, {
         postId,
         items: itemsRef.current,
         promoCode: promoRef.current ?? undefined,

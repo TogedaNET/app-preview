@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { appApi } from "~/lib/app-api";
+import { authApi } from "~/lib/app-api/auth";
 
 export interface AuthUser {
   sub: string;
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const username = extractUsernameFromToken(stored);
         if (username) {
           void (async () => {
-            const res = await appApi.refresh({ username });
+            const res = await authApi.refresh({ username });
             if (!res.ok) return; // Refresh token also expired — user stays logged out
             if (res.data.token) setToken(res.data.token);
           })();
@@ -110,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!username) return;
 
       const doRefresh = async () => {
-        const res = await appApi.refresh({ username });
+        const res = await authApi.refresh({ username });
         if (cancelled) return;
         if (!res.ok) { logout(); return; }
         if (res.data.token) setToken(res.data.token);
@@ -161,7 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("togeda_pending_email");
     localStorage.removeItem("togeda_pending_password");
     setToken(null);
-    void appApi.logout();
+    void authApi.logout();
   }
 
   return (

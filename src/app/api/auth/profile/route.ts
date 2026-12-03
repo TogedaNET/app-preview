@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { isConflict } from "~/lib/api/errors";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { SuccessResponse } from "~/lib/app-api/types";
-import { profileSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { SuccessResponse } from "~/lib/app-api/types/common";
+import { profileSchema } from "~/lib/app-api/schemas/auth";
 
 export async function POST(req: NextRequest) {
   const auth = await userApi(req);

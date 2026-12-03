@@ -1,5 +1,5 @@
 // Event date text as iOS writes it (DateHelpers.separateDateAndTime), in the viewer's time zone.
-import { parseDate } from "./sale-deadline";
+import { parseDate } from "~/lib/format/dates";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 

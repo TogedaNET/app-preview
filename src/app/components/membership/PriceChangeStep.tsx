@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types";
-import { formatDeadline, formatTierPrice } from "~/lib/club-membership/format";
+import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types/clubs";
+import { formatDeadline } from "~/lib/format/dates";
+import { formatTierPrice } from "~/lib/club-membership/format";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";

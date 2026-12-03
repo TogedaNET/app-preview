@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { EventViewer } from "~/lib/app-api/types";
+import type { EventViewer } from "~/lib/app-api/types/events";
 import { type ArrivalResult, arrivalMessage } from "~/lib/event-join/arrival";
 import {
   type HostAction,

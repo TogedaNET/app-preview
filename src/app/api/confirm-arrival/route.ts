@@ -1,10 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { ConfirmArrivalResponse, ErrorResponse } from "~/lib/app-api/types";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { ConfirmArrivalResponse } from "~/lib/app-api/types/events";
+import type { ErrorResponse } from "~/lib/app-api/types/common";
 import { ARRIVAL_RADIUS_METERS, haversineMeters } from "~/lib/event-join/arrival";
-import { rateLimit } from "~/lib/rate-limit";
-import { confirmArrivalSchema } from "~/lib/schemas";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { confirmArrivalSchema } from "~/lib/app-api/schemas/events";
 
 // Check-in at the venue (iOS ArrivalCheck). The distance from the browser's position is measured here
 // against the event's own location, so the browser never needs the exact venue coordinates.
