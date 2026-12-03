@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { parseParams, routeError } from "~/lib/http/route-helpers";
 import type { EventStatusResponse } from "~/lib/app-api/types/events";
-import { toEventViewer } from "~/lib/event-join/viewer";
+import { toEventViewer } from "~/features/event-join/logic/viewer";
 import { rateLimit } from "~/lib/http/rate-limit";
 import { postIdParamSchema } from "~/lib/validation/params";
 

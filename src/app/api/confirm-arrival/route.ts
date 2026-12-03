@@ -3,7 +3,7 @@ import { userApi } from "~/lib/api";
 import { parseBody, routeError } from "~/lib/http/route-helpers";
 import type { ConfirmArrivalResponse } from "~/lib/app-api/types/events";
 import type { ErrorResponse } from "~/lib/app-api/types/common";
-import { ARRIVAL_RADIUS_METERS, haversineMeters } from "~/lib/event-join/arrival";
+import { ARRIVAL_RADIUS_METERS, haversineMeters } from "~/features/event-join/logic/arrival";
 import { rateLimit } from "~/lib/http/rate-limit";
 import { confirmArrivalSchema } from "~/lib/app-api/schemas/events";
 
