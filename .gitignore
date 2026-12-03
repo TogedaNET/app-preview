@@ -31,3 +31,6 @@ certificates
 
 # /port-from-ios specs and log (local, like the iOS repo's android-handoff/)
 /ios-port/
+
+# web backend tickets (local, like the iOS repo)
+/backend-tickets/

@@ -1,0 +1,991 @@
+# Togeda web app: roadmap
+
+Every iOS feature, mapped to stages and tickets for the web.
+- Mapped from iOS `86c803e` on 2026-12-03.
+- Architecture and decisions: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+## How to use this file
+
+Build each ticket with `/port-from-ios <slug>` on a branch `web/<n.m>-<slug>` off `feature/web-app`. The skill:
+1. reads the iOS files named here,
+2. writes `ios-port/<slug>/SPEC.md`,
+3. waits for a go,
+4. builds, tests and runs Chrome QA,
+5. opens a PR into `feature/web-app`.
+
+The **Items** of a ticket are its behaviour checklist; the Swift source still wins on details. Tick the Status column when a ticket's PR is merged.
+
+**Order:**
+- Stages run in order. Inside a stage, follow **Needs**.
+- Stage 0 changes no behaviour. It is the foundation every later ticket builds on.
+- Launch happens once, after Stage 8 (full parity).
+
+**Sizes:** S = one screen or one rule set · M = a few screens or new routes · L = a flow across several screens.
+
+**What's already on the web** (develop, 2026-12-03):
+- public event and club pages
+- the email and Google `AuthModal`
+- the event join sheet with tickets, promo codes and holds
+- club join and the tier manager with Stripe
+- the UI primitives in `src/app/components/ui/`
+- 17 Vitest files (154 tests)
+
+Tickets marked *delta* start from that code and port what iOS does differently.
+
+## Stages
+
+| # | Ticket | Size | Needs | Status | What |
+|---|---|---|---|---|---|
+| **0** | **Foundation** | | | | |
+| 0.1 | `restructure` | L | — | | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
+| 0.2 | `session-cookies` | L | 0.1 | | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
+| 0.3 | `route-kit` | M | 0.2 | | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
+| 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
+| 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
+| 0.6 | `design-tokens` | M | 0.1 | | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
+| 0.7 | `app-shell` | L | 0.5, 0.6 | | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
+| 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
+| 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
+| **1** | **Accounts and profiles** | | | | |
+| 1.1 | `auth-pages` | L | 0.8 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
+| 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |
+| 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
+| 1.4 | `places` | M | 0.4 | | Google Maps/Places loader, city search, reverse geocode |
+| 1.5 | `onboarding` | L | 1.1, 1.3, 1.4, B4 | | Profile completion steps → `addBasicInfo` |
+| 1.6 | `account-block` | M | 1.1, 0.9 | | Blocked cover, case status, appeal |
+| 1.7 | `my-profile` | M | 1.5 | | The Profile tab |
+| 1.8 | `edit-profile` | M | 1.7 | | Edit profile, birthday once, socials, email updates |
+| 1.9 | `user-profile` | M | 1.7 | | `/user/[id]` with friendship actions, privacy states, block and report entry |
+| 1.10 | `settings` | M | 1.7 | | Settings menu, password, privacy, blocked users, saved, delete account |
+| **2** | **Discovery** | | | | |
+| 2.1 | `feed` | L | 0.8, 1.4 | | Events, Clubs and Friends feeds, cards, paging, save |
+| 2.2 | `feed-location` | M | 2.1 | | City button, location sheet, the location-optional rules |
+| 2.3 | `feed-filters` | M | 2.1 | | Filter sheet, sort mapping, remembered filters |
+| 2.4 | `sharing` | M | 2.1 | | Share sheet: copy the `/in-app` link, Web Share. Sharing into chats comes in 7.7. |
+| 2.5 | `reports` | M | 1.3 | | Report sheets for events, clubs and users, with evidence; hide event |
+| 2.6 | `search` | M | 2.1 | | Search across events, people and clubs, with recents |
+| 2.7 | `map` | L | 1.4, 2.1 | | Map tab with clustering, tile cache, previews |
+| **3** | **Events** | | | | |
+| 3.1 | `event-page` | L | 2.1 | | Signed-in parity of the event page |
+| 3.2 | `event-join-delta` | M | 3.1 | | *delta*: the join sheet and welcome sheet against iOS head |
+| 3.3 | `event-people` | L | 3.1 | | Participants, join requests, waitlist, host tools, participants' tickets |
+| 3.4 | `moderation` | M | 3.3 | | Remove and ban, banned lists, removed notices (event and club scopes) |
+| 3.5 | `event-host-actions` | M | 3.1 | | Start and stop, delete, chat permissions after the end, recreate entry |
+| 3.6 | `reviews` | M | 3.3 | | Rating flow after an event; a user's reviews |
+| **4** | **Clubs** | | | | |
+| 4.1 | `club-page` | L | 3.1 | | Signed-in parity of the club page |
+| 4.2 | `club-people` | M | 4.1, 3.4 | | Members, join requests, admins, member tiers, remove and ban |
+| 4.3 | `club-membership-delta` | M | 4.1 | | *delta*: club join and the tier manager against iOS head; My Memberships |
+| 4.4 | `club-events` | S | 4.1 | | All of a club's events |
+| **5** | **Create and edit** | | | | |
+| 5.1 | `wallet` | M | 1.7, B5 | | Stripe Connect status and onboarding |
+| 5.2 | `location-picker` | M | 1.4 | | Map venue picker with a centre pin and search |
+| 5.3 | `description-editor` | M | 0.9 | | Description field with link labels and the off-platform note |
+| 5.4 | `create-event` | L | 1.3, 5.2, 5.3 | | Create an event (everything except ticket types) |
+| 5.5 | `tickets-host` | L | 5.1, 5.4 | | Ticket types and promo codes in create and edit; the Stripe wall |
+| 5.6 | `create-club` | L | 5.1, 5.4 | | Create a club, with the tier editor |
+| 5.7 | `edit-event` | M | 5.4, 5.5 | | Edit event |
+| 5.8 | `edit-club` | M | 5.6 | | Edit club and its membership tiers |
+| 5.9 | `create-drafts` | S | 5.4, 5.6 | | Save as Draft, one per type |
+| **6** | **Friends and notifications** | | | | |
+| 6.1 | `friends` | M | 1.9 | | Friends lists, requests, add, accept and remove |
+| 6.2 | `notifications` | M | 3.6, 6.1 | | Notification list, typed rows, unread badge (polled until 7.1) |
+| **7** | **Chat** | | | | |
+| 7.1 | `realtime` | L | B2 | | STOMP client, token handoff, events → cache, reconnect and catch-up, live badges |
+| 7.2 | `inbox` | M | 7.1 | | Rooms, search, mute, archive, delete, leave, archived |
+| 7.3 | `chat-room` | L | 7.2 | | Messages, send, reply, like, edit, unsend, report, retry, drafts, lock banners |
+| 7.4 | `chat-images` | M | 7.3, 1.3 | | Images and albums (up to 7), image viewer |
+| 7.5 | `chat-pins` | S | 7.3 | | Pin up to 3 messages |
+| 7.6 | `chat-polls` | M | 7.3 | | Create, edit, vote, close, voters |
+| 7.7 | `chat-share` | M | 7.3, 2.4 | | Share events and clubs into chats; share requests |
+| 7.8 | `group-chats` | M | 7.3 | | New message, new group, group settings, participants |
+| **8** | **Launch readiness** | | | | |
+| 8.1 | `web-push` | L | 7.1, 0.7, B3 | | Service worker, push subscription, permission prompt |
+| 8.2 | `observability` | S | — | | Decide and add error monitoring (Sentry was proposed) |
+| 8.3 | `rate-limit-store` | S | 0.3 | | Decide and add a shared limiter store (Redis) if there's more than one instance |
+| 8.4 | `e2e-smoke` | M | — | | Decide and add a Playwright smoke suite |
+| 8.5 | `quality-pass` | M | all | | Accessibility, performance and SEO pass over every page |
+| 8.6 | `launch` | S | all | | Merge to develop and master, verify redirects and links, watch |
+
+## Backend tickets (write them in `backend-tickets/`, gitignored)
+
+| # | Ticket | Why |
+|---|---|---|
+| B1 | Apple sign-in from the web | `appleSignIn` must accept identity tokens issued to a web Services ID, not only the iOS bundle id. Apple-only accounts can't reach the web otherwise. |
+| B2 | Browser websocket | Confirm `wss://api.togeda.net/ws` accepts the browser `Origin` `https://app.togeda.net` (plus localhost in dev) and auth in the STOMP CONNECT frame (what iOS sends: `WebSocketManager.swift:206`). |
+| B3 | Web push | Store web-push subscriptions per user and device, and send with VAPID next to APNs and FCM. |
+| B4 | A WEB platform value | `deviceType` (`UserDto`, `addDeviceTokenForUser`) and `/app/config?platform` accept only `IOS` and `ANDROID`. |
+| B5 | Stripe Connect from the web | `getOnboardingLink` takes only `accountId`, so the backend picks the return and refresh URLs. Web onboarding needs them to point back to `app.togeda.net/settings/wallet`. |
+| B6 | Device blocking on the web | iOS proves the device with DeviceCheck and Android with Play Integrity. Define what a web client sends, or confirm it's exempt while `deviceBlocking.enabled` is on. |
+
+## Not on the web
+
+- **Staff admin tools:** app only (user decision, 2026-12-03). This covers appeals, Blocked From App, the admin email composer, trending weight, free boost, change date, roles, and the unsent-message admin reveal. The web hides every ADMINISTRATOR section.
+- **Native only, each with a substitute or nothing:**
+
+  | iOS | Web |
+  |---|---|
+  | EventKit | Google Calendar link plus `.ics` |
+  | `maps://` | Google Maps directions link |
+  | Instagram Stories overlay | nothing |
+  | haptics | nothing |
+  | Lottie splash | nothing |
+  | Tenjin attribution | nothing |
+  | app icon badge | nothing |
+  | `versionsSupported` and Review-backend routing | nothing |
+  | in-app update gate | nothing |
+  | Crashlytics | 8.2 |
+
+- **Dead in iOS, never port:** phone-number verification (every call is commented out), `CompletedEventView` and Memories, `ChatView2`/`MessageInputView2`/`MessageReadView`, the permissions onboarding (mode `.legacy`), `LinkPreview`, `UnsplashPickerSheet`, `NotificationsViewModel`, and the old currencies picker. People You May Know and message requests are in the spec but unused by iOS.
+- **Planned on iOS, not built yet:** registration questions and Badges 2.0. Port them as delta tickets once iOS ships them.
+
+---
+
+## Stage 0 · Foundation
+
+### 0.1 · Restructure into feature slices · `restructure`
+
+Move the code into the layout in ARCHITECTURE §3, with **no behaviour change**.
+- Move `src/app/components/ui/*` → `src/components/ui/`.
+  - `ImageGallery`, `HostRow`, `ParticipantScroller`, `LocationMap` → `src/components/entity/`.
+  - `DateFormatter` and `EventDateFormatter` → `lib/format` (the logic) plus a client leaf.
+- Move feature code:
+
+  | From | To |
+  |---|---|
+  | `src/app/components/event-join/*` and `src/lib/event-join/*` | `features/event-join/{components,hooks,logic}` |
+  | `membership/*`, `src/app/club/ClubMembershipProvider.tsx` and `lib/club-membership/*` | `features/club-membership` |
+  | `payment/*` | `features/payments` |
+  | `AuthModal`, `AuthContext`, `GoogleProvider`, `UserBadge` | `features/auth` |
+  | `StoreModal`, `AppRedirect` | `features/sharing` |
+
+- Split the oversized components along their existing steps and pages:
+  - `AuthModal.tsx` (1,484 lines)
+  - `MembershipSheet.tsx` (1,305)
+  - `EventJoinSheet.tsx` (783)
+  - `event-join/checkout.tsx` (584)
+- Split support files:
+  - `src/lib/schemas.ts` → each feature's `schemas.ts`; the shared primitives go to `lib/validation`.
+  - `lib/app-api/index.ts` and `types.ts` → per-domain modules.
+  - `api-helpers.ts`, `rate-limit.ts` → `lib/http/`.
+  - `verify-jwt.ts`, `cognito-utils.ts` → `lib/auth/`, each with `import "server-only"`.
+- Add the ESLint import-boundary rules (ARCHITECTURE §3).
+- Add a `README.md` per touched slice, kept in step with the code.
+- Update `.claude/skills/port-from-ios/references/*` to the new paths, and the "no shared primitives yet" and "no tab bar" lines.
+- **Verify:** `npm run check` and `npm run build` pass; Chrome QA of the event page, the join flows (free, request, ticketed), the club page and tiers, login, register and Google, at three widths.
+
+### 0.2 · Cookie session · `session-cookies`
+
+Tokens move out of JavaScript (ARCHITECTURE §4).
+- `/api/auth/login`, `google`, `verify` (auto-login) and `refresh` set `togeda_at`, `togeda_rt` and `togeda_uid`. Nothing returns a token in a body.
+- `src/middleware.ts` refreshes near expiry, protects signed-in paths, checks `Origin` on `/api` writes, and validates `returnTo`.
+- `lib/auth/session.ts`:
+  - `getSession()` with `cache()`
+  - JWT checks: issuer, `token_use=access`, `client_id`
+  - `serverApi()`
+  - `userApi()` reads the cookie session
+- `SessionProvider`/`useSession()` replace `AuthContext`/`useAuth()`. `appApi` calls drop the token argument.
+- Remove every localStorage token key: `togeda_token`, `togeda_google_auth_complete`, `togeda_display_name`, `togeda_pending_email`.
+- Logout revokes the refresh token and deletes cookies with matching attributes.
+- **Fixes these known issues** (port-from-ios `web-rules.md`):
+  - the logout cookie path
+  - verify's auto-login setting no refresh cookie
+  - the dead implicit-flow `/auth/callback` page (deleted)
+  - the issuer-only JWT check
+- **Verify:** sign in and out with email and Google; refresh across expiry (shorten the token in dev); every existing flow while signed in; a cross-origin POST is rejected.
+
+### 0.3 · Route kit · `route-kit`
+
+- `lib/http/defineRoute.ts` (ARCHITECTURE §6), with Vitest tests for rate limit, auth, validation and error mapping.
+- Every existing route (31) moves onto it, and every write gets a rate limit.
+- The rate limiter keys on the user id when signed in, and its store sits behind an interface.
+- `Cache-Control: private, no-store` on user data.
+- `forwardMessage` decided per route (web-rules §4).
+
+### 0.4 · Security headers · `security-headers`
+
+- The ARCHITECTURE §7 headers in `middleware.ts`, with a nonce passed to `<Script>` and Stripe and Google loaders.
+- The CORS block in `next.config.js` is removed.
+- **Verify:** no CSP violations in the console across every existing flow (Stripe payment, Google sign-in, maps embed).
+
+### 0.5 · Query layer · `query-layer`
+
+- Add `@tanstack/react-query` (approved).
+- `lib/query/`:
+  - a QueryClient per request on the server and one per tab in the browser
+  - key factory
+  - `prefetch` and `HydrationBoundary` helper
+  - defaults from ARCHITECTURE §5
+- `hooks/usePagedList.ts`, the port of iOS `PagedListViewModel`, with `PagedListViewModelTests.swift` ported.
+- Move `ClubMembershipProvider` and `useTicketCheckout` state onto queries where it is server state.
+
+### 0.6 · Design tokens and primitives · `design-tokens`
+
+- `@theme` tokens (ARCHITECTURE §8) in `globals.css`.
+- Existing pages and components replace raw `stone-*`/`white/*` with tokens. The rendering must look identical: compare screenshots.
+- New primitives: `Avatar` (28/32/40/50/60/80), `Field`/`TextArea`, `Menu`, `Tabs`/segmented control, `Switch`, `Card`/`Section`, `Tag`.
+- Skeleton shapes for rows, cards and the hero.
+- `components/states/*` (not found, error with retry, offline, server error).
+- Spinner and icons consolidated (no inline SVG paths left).
+
+### 0.7 · App shell · `app-shell`
+
+- Route groups `(main)`, `(focus)`, `(auth)` and their layouts.
+- `AppShell`:
+  - `BottomTabBar` below md, `IconRail` from md, `Sidebar` from lg, `RightRail` slot from xl.
+  - Tab badges are wired to counts (0 until 6.2 and 7.1).
+  - Tapping the active tab scrolls to the top.
+  - The tab bar hides on chat rooms and `(focus)` routes.
+- `TopBar` variants: Home, pushed page with back, title only.
+- Create (+) opens a `Menu` or sheet with "Create Event" and "Create Club" (iOS `CreateMenuPopup`). Until Stage 5 the items aren't built.
+- Signed-out `/`: a welcome page with sign in, register and get the app, using copy from iOS `IntroView`.
+- `GetTheAppBanner`: phones, dismissible for 30 days. `StoreModal` stays only for app-only actions.
+- `manifest.ts`, icons, `theme-color`, `viewport-fit=cover`.
+- **Verify:** the shell at 390, 768, 1024 and 1440; keyboard navigation of the nav; safe areas in the iOS simulator's Safari.
+
+### 0.8 · Routes and links · `routes-and-links`
+
+- Pages move to `(main)/event/[eventId]` and `(main)/club/[clubId]`.
+- `next.config.js` redirects `/event?id=` and `/club?id=` there (permanent, with a `has` query rule).
+- `/in-app/event`, `/in-app/club` and the tier links render the same page in place, with `<link rel="canonical">` to the path URL.
+- `/in-app/user` asks a signed-out visitor to sign in.
+- `generateMetadata` (title, description, OG image from the first photo) for event and club.
+- `sitemap.ts`/`robots.ts`; `not-found.tsx` and `error.tsx` per group.
+- `lib/links`: `shareUrl(kind, id)` always produces `https://app.togeda.net/in-app/<kind>?id=`, encoded. Every share and copy-link uses it.
+- **Verify:** old links, `/in-app` links and new links all land on the right page; the share button produces `/in-app` links.
+
+### 0.9 · App config · `app-config`
+
+- `lib/config`: `config` (GET `/app/config?platform=`), cached 5 minutes on the server.
+- It provides `offPlatformLinks` (falling back to iOS's bundled version-2 list in `GeneralData.swift:181-272`) and `deviceBlocking.enabled`.
+- The platform value waits on B4; until then send `IOS`, with a comment.
+
+---
+
+## Stage 1 · Accounts and profiles
+
+### 1.1 · Auth pages · `auth-pages`
+
+Routes `/login`, `/register`, `/verify`, `/forgot-password`, plus an in-context `AuthDialog` that wraps the same forms and resumes the action after sign-in.
+
+**Login:**
+- Email must be valid and the password ≥6 characters.
+- "User is not confirmed" → verify. "User is disabled" → the blocked message.
+- Google sign-in.
+
+**Register:**
+- Password rules: ≥8 characters, upper case, lower case, a digit, a special character from `[!@#$&*]`, no spaces. They are duplicated three times in iOS; make one `logic/password.ts` with tests.
+- The email-updates box starts unticked. The choice is kept until onboarding sends it as `subToEmail` (iOS `86c803e`, `EmailSubscriptionChoiceTests`). On the web it lives in a short-lived httpOnly cookie, not localStorage.
+- An email that's already taken → login.
+
+**Verify:** a 6-digit code, with resend after 30 s.
+
+**Forgot password:** `userExistsWithEmail` → `isUserRegisteredFromThirdParty` (Google and Apple accounts are told to use that button) → `forgotPassword` → `confirmForgotPassword`.
+
+**iOS sources:** `Authentication/View/IntroView.swift`, `Login/*`, `Registartion/RegistrationView.swift`, `RegistrationCodeView.swift`, `Services/AuthService.swift`.
+
+**Endpoints:** Cognito (plain fetch), `login`, `signUp`, `confirmSignUp`, `resendEmailConfirmationCode`, `forgotPassword`, `confirmForgotPassword`, `userExistsWithEmail`, `isUserRegisteredFromThirdParty`, `googleSignIn`.
+
+**Web:** the existing `AuthModal` steps become these pages. `returnTo` must be safe.
+
+### 1.2 · Apple sign-in · `apple-sign-in`
+
+Sign in with Apple JS (popup), then `appleSignIn`. It needs B1 and an Apple Services ID with the `app.togeda.net` return URL. First and last name come from Apple on the first sign-in only, so pass them to onboarding, as iOS does.
+
+### 1.3 · Media pipeline · `media`
+
+- **`PhotoPicker`:**
+  - N slots (6 by default), multi-select fills the free slots in order (`PhotoPickerViewModel.batchTargetSlots`).
+  - Drag to reorder, with a keyboard alternative.
+  - "Use profile picture as cover" where iOS offers it.
+- **`ImageCropper`:** `react-easy-crop`, fixed 600 × 1000 (`CROPPING_WIDTH`/`HEIGHT`), with a batch review for several picks (iOS `BatchCropView`).
+- **Encoding:** downsample to ≤2048 px, re-encode to JPEG 0.9 on a canvas. Re-encoding strips EXIF, including GPS. Chat images get height ≤1000.
+- **Upload:** `/api/uploads/presign` (bucket allow-list: post, club and profile photos; uuid key; type and size checked) → PUT to S3 → the final URL is built from the bucket and key, as iOS does. Progress, retry of failed items only, and cancel.
+- **`ImageViewer`:** full screen, swipe, keyboard arrows, download.
+- **Endpoint:** `generatePresignedPutUrl`.
+- **iOS:** `Components/PhotosView/*`, `Helpers/ImageHelpers.swift`, `Services/ImageService.swift`.
+
+### 1.4 · Places · `places`
+
+- Load Google Maps JS on demand, with the CSP nonce and key restrictions.
+- `PlaceSearch` in two modes:
+  - **cities** for the feed, onboarding and profile: city plus country, biased toward places within about 1,000 km of the user.
+  - **places** for venues and map search.
+- Reverse geocoding.
+- Replaces the ad-hoc Maps script loading in `AuthModal`.
+- Error copy from iOS `LocationSearchSheet`: "Choose a city or town.", "No cities match", "Couldn't search right now".
+
+### 1.5 · Onboarding · `onboarding`
+
+The `/onboarding` steps, in iOS order. Each step is a page of one flow with a progress bar and back. There is a "Log out" escape.
+
+| # | Step | Rule |
+|---|---|---|
+| 1 | name | first and last ≥3 characters, letters only; Apple pre-fills |
+| 2 | birth date | DD/MM/YYYY, ≥18, ≤120; sent as noon UTC (`DateHelpers`) |
+| 3 | gender | plus a "visible" toggle |
+| 4 | city | city plus country (`places`) |
+| 5 | occupation | ≤50 characters, with autocomplete from iOS `occupations` |
+| 6 | photos | ≥1 of 6 |
+| 7 | interests | 5–20 |
+| 8 | referral code | optional |
+
+- **Submit:** `addBasicInfo` with `subToEmail` from 1.1. The device type waits on B4.
+- **The gate:** `(main)/layout.tsx` sends signed-in users without basic info here (`hasBasicInfo`).
+- **iOS:** `Authentication/Registartion/Registration*View.swift`, `RegistrationViewModel.swift`, `Helpers/Checkers.swift`.
+
+### 1.6 · Account block · `account-block`
+
+- **Trigger:** a 403 with a `caseId` (not an event or club ban) from any route → `{ code, caseId }` → the client signs out and goes to `/blocked`.
+- **`/blocked`:**
+  - case number and an expandable reason (`fetchBlockCase`)
+  - appeal: ≤4000 characters; name and email from the case; a note when the email differs; resend cooldown
+  - refresh status with a countdown
+  - it leaves only when the case is active again
+- The case is kept in an httpOnly cookie, so it survives sign-out, as iOS keeps it in the keychain.
+- **Endpoints:** `fetchBlockCase`, `appeal`; `submitDeviceCheckToken` depends on B6.
+- **iOS:** `Components/Sheets/BlockedDeviceView.swift`, `AuthService.handleBlock`, `android-handoff/device-block/`.
+
+### 1.7 · My profile · `my-profile`
+
+The `/profile` tab:
+- photo carousel, name, occupation, age, city
+- stats: Friends (→ friends), Events (→ `/user/[me]/events`), Likes and No-shows (→ reviews)
+- Edit and Wallet buttons
+- About (tags, badges with their definition sheet)
+- badge task card with progress and a referral code copy
+- Events and Clubs tabs with create buttons (until Stage 5 they open the Create menu)
+- menu: Settings, Share
+
+Skeletons follow iOS `UserProfileSkeletonView`.
+
+**Endpoints:** `getUserInfo`, `getUserPosts`, `getUserClubs` (15), `getUserNoShows`, `receivedRatingsForParticipatedEvents`, `getBadges`, `getBadgeTasks`, `getBadgeSupply`, `getFriends`.
+
+**iOS:** `Core/ProfileView/View/ProfileView.swift`, `Tabs/*`, `ProfileViewModel.swift` (`BadgeTaskSelectionTests`).
+
+### 1.8 · Edit profile · `edit-profile`
+
+`/profile/edit`:
+
+| Field | Rule |
+|---|---|
+| Photos | ≥1, max 6, reorderable |
+| First and last name | ≥3 characters, letters only |
+| Occupation | 3–50 characters, autocomplete |
+| City | |
+| Gender | plus a visible toggle |
+| Interests | ≥5 |
+| Email | read-only, with a Change Password link |
+| Birthday | editable **once** (`hasBirthdayBeenEdited` → `updateBirthday`, age 18–120) |
+| About | education, workout, relationship and personality pickers; height 60–280 cm |
+| Socials | Instagram, TikTok, X, LinkedIn |
+| Email updates | opt-in |
+
+Save (`patchUser`) is enabled only when something changed.
+
+**iOS:** `EditProfileView/*`, `EditProfileViewModel.swift`, `GeneralData.swift` lists.
+
+### 1.9 · User profile · `user-profile`
+
+`/user/[userId]` (your own id redirects to `/profile`), also the target of `/in-app/user` when signed in.
+
+**States:**
+- you blocked them
+- deleted user
+- blocked from Togeda (hidden for everyone on the web)
+- friends-only events and clubs tabs
+- Instagram visible only to friends
+
+**Friendship actions:** Add (`sendFriendRequest`), Cancel (`cancelFriendRequest`), Respond (`acceptOrDenyFriendRequest`), Remove (`removeFriend`), Message (→ chat, Stage 7; "Open in the app" until then).
+
+**Other:** mutuals (`getMutualFriendsWithUser`), share, report (2.5), block (`blockUser`).
+
+**iOS:** `UserProfileView.swift`.
+
+### 1.10 · Settings · `settings`
+
+`/settings` menu:
+- Edit Profile, Saved, Wallet, My Memberships, Privacy, Blocked users
+- Website, Instagram, Privacy Policy, Terms (`TogedaLinks`)
+- Contact us and App Feedback (`mailto:`)
+- Log out
+- version
+
+**Sub-pages:**
+
+| Page | What | Endpoints |
+|---|---|---|
+| `password` | change password | `changePassword`, with the 1.1 rules |
+| `privacy` | events and clubs friends-only | `updatePrivacy` |
+| `blocked` | unblock people | `getBlockedUsers`, `removeBlock` |
+| `saved` | saved events | `getUserSavedPosts`, via `usePagedList` |
+| `delete-account` | `hasPaidPosts` blocks deletion; optional feedback (`submitAccountDeletionFeedback`); type "{FirstName} Delete" → `deleteUser` → sign out | |
+
+**iOS:** `Core/ProfileView/View/Settings/*`, `UserSettingsView.swift`.
+
+---
+
+## Stage 2 · Discovery
+
+### 2.1 · Feed · `feed`
+
+Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters`).
+
+| Feed | Endpoint | Page size | Empty state |
+|---|---|---|---|
+| Events | `getAllPosts` | 15 | 😎 "No events currently in this area" + Create Event |
+| Clubs | `getAllClubs` | 30 | 🗿 + Create Club |
+| Friends | `getActivityFeed` | 30 | 🥳 |
+
+- **Paging:** the next page loads 7 rows before the end. Events are de-duplicated, and a page of only duplicates loads the next one at once.
+- **States:** skeletons, error with Refresh (👀), "No more posts".
+- **EventCard (iOS `PostCell` parity):**
+  - image, owner header
+  - tags: price, date, time, participants, city truncated at 25, access, "Confirm Location", "Tier Limit"
+  - join icon → join sheet
+  - directions (only when participating or the event isn't ask-to-join)
+  - share; save (`saveOrUnsavePost`, optimistic); ⋯ menu with Share and Report
+- **ClubCard:** member avatars, tags, join → club join sheet or tier manager.
+- **Desktop:** a card grid. The right rail shows friends' activity and your next events.
+- **Refetch:** after more than 10 minutes away, the feeds reload from page 0 (iOS foreground rule).
+- **iOS:** `Core/Home/View/HomeView.swift`, `EventsFeedView`, `ClubsFeedView`, `FriendsFeedView`, `PostCell`, `PostTags`, `ClubCell`, `ClubCellTags`, `Managers/PostsViewModel.swift`, `ClubsViewModel.swift`, `ActivityViewModel.swift`.
+
+### 2.2 · Feed location · `feed-location`
+
+- **City button label:** the city, "Near you" or "Locating…".
+- **Location sheet:**
+  - Current location: `navigator.geolocation`, only after a user action, with a denied state and the "Location is off" bubble here only.
+  - Recent cities (5, with Clear and ×).
+  - City search (`places`).
+- **The location-optional rules (iOS memory):**
+  - The feed works without location, using a picked city; the profile city is offered first.
+  - The city never stands in for GPS in check-in or travel mode.
+  - A picked city stays selected even if location is granted later.
+- Stored in localStorage through `lib/storage` (zod), and cleared on sign-out.
+- Port `FeedLocationStoreTests.swift`.
+- **iOS:** `Components/FeedLocation/*`, `LocationOffSheet.swift`, `LocationSearchSheet.swift`.
+
+### 2.3 · Feed filters · `feed-filters`
+
+- **Filter sheet:** Cancel, "<Type> Filters", Reset.
+- **Sort:**
+  - Events: Trending (`TRENDING`), Newest (`NEARBY_NEWEST`, the default), Location (`LOCATION`).
+  - Clubs: Newest (`CREATED_AT`), Location.
+  - All values are on the prod spec.
+- **Time:** Anytime, Today, Tomorrow, This Week, This Month, This Year, Custom (end ≥ start + 15 min).
+- **Distance:** 1–300 km plus "Any distance" (sends 3,000,000).
+- **Categories:** 9.
+- **"Remember these filters":**
+  - The toast says "Filters saved until you change them" or "Saved filters removed".
+  - Expired custom ranges fall back to Anytime.
+  - Categories that are no longer offered are dropped.
+- The filter button shows a dot when filters are set.
+- Port `FeedSortTests`, `FeedFilterStoreTests`.
+- **iOS:** `Components/AllInOneFilter/*`, `Models/Filter.swift`, `Models/Interests.swift`.
+
+### 2.4 · Sharing · `sharing`
+
+- **`ShareSheet`** for events, clubs and profiles:
+  - Copy link (always `/in-app`, with a "Link copied" toast).
+  - Web Share where available.
+  - "Share to chats" appears in 7.7.
+- **Calendar:** Google Calendar plus `.ics` (exists in `event-join/logic/calendar.ts`).
+- **iOS:** `Components/SharePost/ShareView.swift`, `Helpers/StringHelpers.swift` `createURLLink`.
+
+### 2.5 · Reports · `reports`
+
+- **`ReportSheet`:** one engine, with a reason tree per type, all ending in `sendReport`.
+
+| Type | Reasons |
+|---|---|
+| Event | photos (4 reasons), abusive text, advertising, scam (6 reasons), other |
+| Club | photos, abusive text, advertising, other |
+| User | photos, fake profile, impersonation, in person (harassment, physically hurt, other; with evidence), other (with evidence) |
+
+- **Evidence:** up to 10 photos at 1500 px height through `media`. Their URLs are appended to the description, as iOS does.
+- **Hide event:** `hideOrRevealPost` (only when not participating), with the hidden page and Unhide.
+- **iOS:** `Core/Report/View/*`.
+
+### 2.6 · Search · `search`
+
+- `/search` on desktop; on phones a search overlay from the Home top bar (iOS).
+- **Segments:** Events, People, Clubs (`searchPosts`, `searchUsers`, `searchClubs`), page size 15.
+- **Query:** 1 s debounce as in iOS, trimmed (`trimAndLimitWhitespace`); stale replies are dropped.
+- **States:** recents when the query is empty; skeletons; "No events/people/clubs found".
+- **Recents:** 10 per segment in localStorage. Opening one re-fetches it first and drops it with "no longer available" on a 404.
+- **iOS:** `Core/Search/*`, `Core/Home/ViewModel/HomeViewModel.swift`, `RecentSearchesViewModel`.
+
+### 2.7 · Map · `map`
+
+- **Map:** Google Maps JS with `@googlemaps/markerclusterer` (approved). Markers show an avatar and title; clusters show "+N more".
+- **Data:** `findPostsInVisibleRegion` through a port of `MapTileCache`:
+  - even zoom buckets 4–14
+  - page 30, at most 3 pages per tile; 50 at country or world zoom
+  - fresh for 180 s
+  - at most 400 posts, least recently visible evicted
+  - requests 600 ms after the camera settles
+  - Write tests for `TileKey` (iOS has none).
+- **Previews:**
+  - Phone: the bottom carousel. The tapped event comes first, then the rest by distance; paging selects the pin.
+  - Desktop: a side list.
+- **Search:** place search moves the camera to a 5 km region.
+- **Starting point:** GPS, else the feed city. The locate button is disabled with an explanation when location is off.
+- **iOS:** `Core/MapView/*`.
+
+---
+
+## Stage 3 · Events
+
+### 3.1 · Event page · `event-page`
+
+Signed-in parity of `/event/[eventId]`. The public view stays as it is.
+
+**Loads in parallel:** `getPostById`, the club (when `clubId`), join requests or the waitlist count, `getPostParticipants`, `getMutualFriendsInPost`.
+
+**Info rows (`AllEventTabsView`):**
+- club card with allowed tier badges
+- date (calendar)
+- location (directions)
+- participants card: count/max, mutuals, "N Waiting"
+- check-in notice, with the location-off variant
+- access
+- price: range, Free or Paid
+
+**Description:** `ExpandableText` with `LinkGuard`.
+
+**Map and address:**
+- The address is hidden ("revealed upon joining") for ask-to-join events when you're not participating.
+- The server sends coarse coordinates in that case. This fixes the known exact-coordinates issue.
+
+**Interests.**
+
+**States:**
+- not found
+- not available (`blockedForCurrentUser`)
+- hidden
+- removed (tile plus caption)
+- "treat as started when `fromDate` has passed"
+
+**Top bar:**
+- Go to chat or Create chat (`createChatForPost`). Until Stage 7 these say "Open in the app".
+- Owner: Edit (5.7) or Recreate (5.4).
+- Menu: Share, Report, Hide.
+
+**iOS:** `Core/EventView/View/EventView.swift`, `Components/AllEventTabsView.swift`, `ViewModel/EventViewModel.swift`.
+
+### 3.2 · Event join, delta · `event-join-delta`
+
+- Compare `features/event-join` with iOS head: `EventJoinRules.swift`, `EventJoinSheet`, `EventManagePages`, `JoinEventWelcomeView`, and the commits after the last `ios-port/LOG.md` entry.
+- Port the differences. Keep the join-sheet decisions (iOS memory).
+- **Welcome sheet:** adding to the calendar exists; sharing into chats comes in 7.7.
+
+### 3.3 · Event people · `event-people`
+
+**`/event/[id]/participants`:**
+- All and Mutual tabs, search (`searchPostParticipants`), page 15.
+- **Host and co-host:**
+  - arrival Arrived, Not Shown or Reset (`updateParticipantLocationStatus`); Reset is allowed after the end
+  - Remove, or Remove and Ban for free events (`removeParticipant`), then pull people in from the waitlist
+  - ticket pills → `ParticipantTicketsSheet`, with per-ticket check-in (`updateParticipantArrivals`)
+- **Host only:**
+  - Make or remove co-host (`addCoHostRole`, `removeCoHostRole`)
+  - Kick & Refund on paid events (`refundParticipant`, Refund and Ban or Refund Only)
+  - Apply No-Show, once after the end (`applyNoShows`)
+- **Participants:** Report user.
+- **Ticket visibility:** hosts see everyone's, a participant sees their own, other rows show "+N guests".
+
+**Other lists:**
+- `/requests`: Accept or Deny (`acceptJoinRequest`). An accepted request moves into the participants list. Each row shows expiry and tickets.
+- `/waitlist`: read-only (`getWaitRequestParticipants`).
+
+**Built on:** `PeopleList`, `PersonRow`, `Menu` (the web form of swipe actions).
+
+**iOS:** `UsersListView`, `UserJoinRequestsView`, `UserWaitingListView`, `Tickets/ParticipantTicketsSheet.swift`, `EventViewModel` helpers. Beware the naming trap: `getEventParticipantsWaitingList` returns **join requests**.
+
+### 3.4 · Moderation · `moderation`
+
+- `BannedList` for events and clubs: page 20; event uses `getBannedUsers`/`unbanUser`, club uses `getBannedUsers_1`/`unbanUser_1`.
+- `RemovedNotice`, and the `isBan` handling across routes.
+- **iOS:** `Core/Bans/*`.
+
+### 3.5 · Event host actions · `event-host-actions`
+
+**Owner bottom bar:**
+- "Delete the Event" when the event has a date
+- Start or Stop when it doesn't (`startOrEndPost`)
+- "Ended" when it has ended
+
+These run through the join sheet's host pages, which exist in part.
+
+**Other actions:**
+- Delete (`deletePost`), blocked when paid with more than 1 participant.
+- Chat permissions after the end (`updateChatPermission`).
+- Recreate → `/create/event?recreate=<id>` (5.4).
+
+### 3.6 · Reviews · `reviews`
+
+**`/event/[id]/review`:**
+- Not the host: 1–5 stars (required: "Please select a rating!") and an optional comment → Next.
+- Rate participants: a like per person with an optional comment (`getPostParticipants`, page 15).
+- **Finish:** `ratePostParticipant` for each like, then `ratePost` (not the host), then `removeNotificationForRatePost`.
+- The host goes straight to rating participants when there are more than 1.
+
+**`/user/[id]/reviews`:** no-shows (15 days), likes, average (`receivedEventRatingsAverage`), comments (`receivedEventRatings`).
+
+**iOS:** `Core/NotificationView/View/Rating/*`, `RatingViewModel.swift`, `ReviewProfileView`. The iOS review deep link is broken (see the iOS map); on the web, the review comes from the notification row and the event page.
+
+---
+
+## Stage 4 · Clubs
+
+### 4.1 · Club page · `club-page`
+
+Signed-in parity of `/club/[clubId]`:
+- **Loads:** `getClubById`, members (30), mutual count, club events (15).
+- **Buttons by status:**
+  - Waiting (opens the sheet)
+  - Joined, or View tiers when the club has tiers
+  - Invite
+  - Removed
+  - Join: the sheet, or inline for free open clubs
+- **Top bar:** Create event (+) for permitted members (→ 5.4 with `?club=`), Go to chat or Create chat (`createChatForClub`), owner Edit (5.8), menu with Share and Report.
+- **Sections:** members (10 + View All), about, events, location.
+- **iOS:** `Core/Club/View/ClubView.swift`, `MainClubView`, `ClubViewModel.swift`.
+
+### 4.2 · Club people · `club-people`
+
+**`/club/[id]/members`:**
+- Tabs All, Mutual, and No-Tier (admins of tiered clubs, `getMembersWithoutActiveSubscription`); search (`searchClubMembers`).
+- **Owner:**
+  - Make or remove admin (`addAdminRole`, `removeAdminRole`)
+  - Change Tier, free tiers only (`assignFreeTierToMember`); a member on a paid tier can't be changed
+- **Admin:** Remove, or Remove and Ban (`removeMember`), with the copy about auto-refunding the last paid payment.
+
+**`/requests`:** Accept or Deny (`joinRequest`), from the list `getJoinRequestParticipants_1`. Banned lists come from 3.4.
+
+**iOS:** `ClubMembersListView`, `ClubJoinRequestsView`, `ChangeMemberTierSheet`.
+
+### 4.3 · Club membership, delta · `club-membership-delta`
+
+- Compare `features/club-membership` with iOS head: `ClubJoinSheet`, `ClubTiersListView`, `TierCheckoutView`, `SwitchTimingView`, `TierPriceChangeView`. Port the differences.
+- Tier switches stay immediate on the web (app-preview memory).
+- **`/settings/memberships`:** `getMySubscriptions`, with statuses Active, Payment due, Incomplete, Canceled, "Ends …" and "Switching …". A row opens the club's tier manager.
+
+### 4.4 · Club events · `club-events`
+
+`/club/[id]/events`: `getClubPosts` through `usePagedList`, rendered as `EventCard`s.
+
+---
+
+## Stage 5 · Create and edit
+
+### 5.1 · Wallet · `wallet`
+
+- **`/settings/wallet`:** a port of `WalletStatus.resolve` with `WalletStatusTests`.
+  - States: checking, failed, not connected, unfinished, needs attention, in review, rejected, ready.
+- **Connect:** `createAccount` or `updateAccount` → `getOnboardingLink`, opened in the same tab. It returns to `/settings/wallet` (B5), then re-checks.
+- **Other:** a Stripe dashboard link once details are in; "Use a different account" is blocked by `hasPaidPosts`; the "How it works" sheet.
+- **iOS:** `Stripe/StripeAccountDetailsView/*`, `Stripe/Wallet/*`, `Managers/UserViewModel.swift`.
+
+### 5.2 · Location picker · `location-picker`
+
+- A map with a centre pin that lifts while panning.
+- Search (`places`) and reverse geocoding (300 ms).
+- "Zoom in to pick a spot" when zoomed out past 1°; locate button; a confirm block.
+- Used by create and edit for events and clubs.
+- **Travel mode:** if the venue is more than 500 km from your GPS, the creator's coordinates are sent. GPS only, never the city. Port `TravelModeTests`.
+- **iOS:** `Components/LocationPicker/*`.
+
+### 5.3 · Description editor · `description-editor`
+
+- Text with markdown links: a link label sheet to rename or open, and a 5,000-character counter.
+- The off-platform note when a flagged link is typed.
+- Port `LinkTextEditorTests` (`Helpers/LinkDetection.swift` `attributedDescription`/`serializeDescription`) and the 5 `OffPlatformLink*Tests`.
+- **iOS:** `Components/OffPlatformLinks/*`, `LinkTextEditor`, `DescriptionView`.
+
+### 5.4 · Create event · `create-event`
+
+`/create/event` (focus layout; X asks Save as Draft or Erase All once there are changes, see 5.9).
+
+**Fields:**
+
+| Field | Rule |
+|---|---|
+| Title | 5–70 characters, no newlines |
+| Description | 5.3 |
+| Photos | 6 slots (1.3) |
+| From | ≥ now + 15 min |
+| To | from + 30 min to from + 30 days; defaults now + 1 h and now + 2 h |
+| Location | 5.2 |
+| Accessibility | Public or Private; Ask for permission; Joining Deadline (`allowJoinAfterStart = !deadline`) |
+| Interests | ≥1, a warning above 20 |
+| Attach to Club | `getClubsWithCreatePostPermission` (15); owners of tiered clubs then pick tiers (`getClubTiers`) |
+| Participants | 2 to 1,000,000, or no limit |
+| Chat and share permissions | ALL, ADMINS_ONLY or REQUIRES_APPROVAL; a 503 shows a warning |
+| Confirm Location | 50 m; disabled for paid events |
+
+**Create:**
+1. Upload the photos.
+2. `createPost`.
+3. `getPostById`.
+4. Open the share sheet.
+
+Warnings appear only after tapping the disabled Create button.
+
+**Recreate:** prefill from `?recreate=`; iOS's missing-photos quirk isn't copied.
+
+**iOS:** `Core/CreateEventView/*`, `CreateEventViewModel.swift`, `Components/CreateEventClubWrapper/*`.
+
+### 5.5 · Tickets, host side · `tickets-host`
+
+**Ticket types:**
+- Up to 30.
+- Name ≤40 characters, description ≤200, price €1–2000, capacity ≤6 digits, sales period.
+- Price is locked once a ticket has sales; capacity can't drop below sold.
+- Save order: stop selling (`deleteEventTicket`) → update → create → reorder → refetch.
+- Fees (`getEventFeePercents`, the `CardRegion` card) are read-only.
+
+**Promo codes:**
+- Up to 50.
+- Code ≤32 characters, `[A-Z0-9-_]`, discount 5–100% in steps of 5.
+- Each action saves immediately: `getEventPromoCodes`, `createEventPromoCodes`, `updateEventPromoCode` (diff), `deleteEventPromoCode`.
+
+**Stripe wall:** `getOnboardingStatus` → wallet.
+
+**iOS:** `Core/EventView/View/Tickets/*` (`EditEventTicketsView`, `EventTicketsView`, `CreateEventPromoCodesView`, `EventPromoCodeEditorView`), `EventTicketLimits`.
+
+### 5.6 · Create club · `create-club`
+
+**Fields:**
+- Title 5–70, description, photos, location, interests.
+- Access: Public by default, ask to join.
+- Permissions: who can create events, who can write in chat, sharing.
+- Membership tiers.
+
+**Tier editor (`CreateMembershipTierView`):**
+- Up to 30 tiers; name ≤40 characters.
+- Paid or Free, fixed after creation. Paid: €1 to under €2000 per month, with fees from `getClubTierFeePercents`. Free: "Members Can Pick".
+- 9 colours or none.
+- At least one benefit, each with an emoji picker (24 recents).
+- Paid-event discount 10–100% in steps of 5.
+- Paid tiers need Stripe ready.
+
+**Create:**
+1. `createClub`.
+2. If there are tiers: `toggleClubPaid`, then `createClubTiers`.
+3. `getClubById`.
+
+A stage loader shows "Creating club" → "Setting up tiers".
+
+**iOS:** `Core/CreateClub/*`, `Components/EmojiPicker/*`.
+
+### 5.7 · Edit event · `edit-event`
+
+`/event/[id]/edit`, reusing 5.4:
+- the club is locked once attached; only a club admin edits tiers
+- max participants ≥ the current count and ≥2
+- tickets and promo codes (5.5) while not ended
+- Save (`patchPost`) only when something changed
+
+**iOS:** `EditEventView/*`, `EditEventViewModel.swift`.
+
+### 5.8 · Edit club · `edit-club`
+
+`/club/[id]/edit`:
+- fields as 5.6
+- membership tiers editing: the first tier turns paid on, `updateClubTier` diffs and reorders, deleting the last tier turns paid off
+- delete club (`delete`)
+- Save with `patchClub`
+
+**iOS:** `Core/Club/View/Settings/EditClub*`.
+
+### 5.9 · Create drafts · `create-drafts`
+
+- One draft per type (event, club): fields plus up to 6 images, stored in IndexedDB (the images are blobs, too big for localStorage).
+- X with changes asks "Save as Draft" or "Erase All". Opening Create with a draft restores it.
+- Drafts are cleared on sign-out.
+- **iOS:** `Components/CreateEventClubWrapper/ViewModel/CreateDraftStore.swift`.
+
+---
+
+## Stage 6 · Friends and notifications
+
+### 6.1 · Friends · `friends`
+
+- **`/user/[id]/friends`:**
+  - All, plus Mutual on other people's lists.
+  - Search (`searchFriends`).
+  - Remove friend on your own list.
+- **`/profile/friend-requests`:** `getAllFriendRequestsForUser`, Accept or Deny (`acceptOrDenyFriendRequest`).
+- **iOS:** `FriendsListView`, `FriendsRequestsView`, `ProfileViewModel`.
+
+### 6.2 · Notifications · `notifications`
+
+- **`/notifications`:** `getUserNotifications`, page 30.
+  - Opening it calls `markAllNotificationsAsRead` and zeroes the badge.
+  - Unread rows get a dot and a tint.
+  - Empty state: 🔔 "You're all caught up!…".
+
+- **Rows by type:**
+
+  | Row | Opens |
+  |---|---|
+  | accepted join request (event or club) | the event or club |
+  | received join request | the requests list |
+  | friend request | the requests page |
+  | friend accepted | the profile |
+  | event started | the event |
+  | user joined an event or club | the event or club |
+  | event created in a club | the event |
+  | tier price changed | the price change page |
+  | review an ended event | the review flow |
+
+  Each row re-fetches its target before navigating.
+
+- **Badge:** `getUnreadNotificationsCount`, polled every 60 s and on focus until 7.1 makes it live.
+- **iOS:** `Core/NotificationView/*`, `WebSocketManager` notification handling.
+
+---
+
+## Stage 7 · Chat
+
+### 7.1 · Realtime · `realtime`
+
+ARCHITECTURE §9. In short:
+- Add `@stomp/stompjs` (approved).
+- `/api/realtime/token`; the 11 subscriptions; sends on `/app/chat`; echo and 15 s failure.
+- Reconnect, then catch up with after-timestamp endpoints.
+- Unread messages count (rooms) and notifications count live.
+- Online and offline status (`changeUserStatus`) on visibility changes, as iOS does.
+- **Before coding,** spike the connection against dev with a browser Origin (B2).
+- **iOS:** `Managers/WebSocketManager.swift`, `android-handoff/chat-reliability/`.
+
+### 7.2 · Inbox · `inbox`
+
+- **`/messages`:** `findChatRoomsForUser`, page 30.
+- **Rows:** avatar by type; time, blue when unread; dot; muted bell; preview text per type ("Unsent", "Sent Club", "Sent N images", "Sent Post", the poll question).
+- **Row ⋯ menu** (the web form of swipe actions):
+  - Mute and Unmute
+  - Archive (FRIENDS, not PENDING)
+  - Delete (FRIENDS: "Delete chat?" with Delete, Archive or Cancel)
+  - Leave (not FRIENDS, not the owner)
+
+  Optimistic, restored on failure with iOS's copy; a 404 keeps the row gone.
+- `/messages/archived`. An archived chat returns when a new message arrives.
+- Search (`searchChatRooms`, 1 s); empty state.
+- Desktop: two panes.
+- **iOS:** `Core/MessengerView/View/InboxView.swift`, `ChatViewModel`.
+
+### 7.3 · Chat room · `chat-room`
+
+- **Loading:** `findChatMessagesGroup` (30), older pages near the top. A virtualized list keeps its scroll position.
+- **Layout rules:**
+  - Date separators on a new day or a gap of 1 hour or more.
+  - Messages group when from the same sender less than 5 minutes apart; polls never group.
+  - A "N new" button.
+- **Sending:**
+  - Text is split into 2,500-character chunks; newline runs are capped at 3.
+  - Reply.
+  - Footers: "Sent", "Sending", "Not delivered · Tap to retry".
+- **Message actions** (a context menu on right-click or long-press, plus a hover toolbar on desktop):
+  - Like (double-click also), with the likes sheet (`getMessageLikes`, 30)
+  - Reply, Copy
+  - Edit, own messages within 5 minutes (`editMessage`)
+  - Unsend (`unsendMsg`)
+  - Report message (→ 2.5, then offers "Block {name}")
+- **Lock banners:** removed, non-friend, host-only, admin-only.
+- **Rejoin** for non-members (`rejoinChatRoom`); a banned user gets no Rejoin.
+- `addToActiveUsers` and `removeFromActiveUsers` on open, close and visibility.
+- **Drafts:** per chat in localStorage, 0.5 s debounce, purged after a month.
+- **Rendering:** `LinkGuard` on links; emoji-only messages enlarged; "Edited"; the "Unsent Message" pill.
+- **iOS:** `ChatView.swift`, `ChatMessageList`, `ChatMessageCell`, `MessageInputView`, `LikeMessage.swift`, `CoreData/DraftManager.swift`.
+
+### 7.4 · Chat images · `chat-images`
+
+- Pick up to 7, in order, into a tray of removable thumbnails ("n/7").
+- Upload in parallel, then send: one image is a single IMAGE message; several are an album with `images[]`.
+- A failed album retries only the images that failed.
+- Album mosaic 250 px, in rows of 2 or 3.
+- Match the echo to the local message by its images (`mergeIncoming`).
+- Viewer over all the chat's images.
+- Port `ChatImageSendTests`.
+- **iOS:** `ChatImageAlbum.swift`, iOS memory "chat image albums".
+
+### 7.5 · Chat pins · `chat-pins`
+
+- At most 3. At the limit a "Pin limit reached" dialog lets you replace one.
+- **Banner:** shows one pin, cycles on tap and jumps to it. Jumping to an unloaded message pages older history until it's found.
+- **Sheet:** every pin.
+- Optimistic with rollback.
+- Who can pin: anyone in FRIENDS chats; the GROUP owner; the POST host or co-host; CLUB admins.
+- **Endpoints:** `getPinnedMessages`, `pinMessage`, `unpinMessage`.
+
+### 7.6 · Chat polls · `chat-polls`
+
+- **Create:** question ≤300 characters, 2–10 options of ≤100, duplicates rejected, multiple-choice toggle.
+- **Edit:** the creator, while open, with no renames.
+- **Vote:** a single choice votes on tap; multiple choice collects, then Vote. `[]` retracts. One vote in flight per poll. Voting bumps the poll to the bottom.
+- **Close:** with confirmation, by the creator or a chat admin.
+- **Voters:** page 20.
+- A 503 means "Polls aren't available yet."
+- **Endpoints:** `createPoll`, `editPoll`, `votePoll`, `closePoll`, `getPollOptionVoters`.
+
+### 7.7 · Chat share · `chat-share`
+
+- The `ShareSheet` gains "Share to chats" (`findAllChatRoomsForUser`, `searchChatRooms` → `sharePost`/`shareClub`). An answer can be "Needs approval".
+- **Share requests:**
+  - The sender sees "Waiting for approval" and can withdraw it (`unsendMsg`).
+  - Approvers see Approve or Decline, plus the Review banner and sheet (`resolveShareRequest`). A 409, 404 or 403 means it's gone.
+- The welcome sheet's share uses this too.
+- **iOS:** `Core/MessengerView/View/ShareRequests/*`, `Components/SharePost/ShareView.swift`.
+
+### 7.8 · Group chats · `group-chats`
+
+- **New message:** friends (`getFriends`, 15) → open their chat.
+- **New group:** pick at least 2 friends (search `searchFriends`), with an optional photo and title → `createChatForGroup`.
+- **`/messages/[id]/info`:** add friends (`addFriendToChatRoomParticipants`), mute, leave (the owner only when alone), participants (30, with an Owner tag; the owner can kick with `removeFromChatRoomParticipants`).
+- **`/edit`:** photo and title (`patchGroupChatRoom`).
+- **iOS:** `NewMessageView`, `NewGroupChat*`, `GroupSettingsView`, `EditGroupView`, `ChatParticipantsView`.
+
+---
+
+## Stage 8 · Launch readiness
+
+### 8.1 · Web push · `web-push`
+
+- A service worker and a VAPID subscription.
+- The permission prompt follows a user action and the iOS `NotificationBanner` copy (7-day snooze).
+- Clicking a push opens its `link` in the app.
+- Needs B3, and the PWA manifest (on iPhone, push only works after Add to Home Screen).
+
+### 8.2 · Observability · `observability`
+
+Decide with the user, then add error monitoring (Sentry was proposed): client and server errors, API breadcrumbs as iOS logs them (method, spec path, status), the user id only, and no message content.
+
+### 8.3 · Rate-limit store · `rate-limit-store`
+
+If production runs more than one instance, back the limiter's store with Redis (Railway or Upstash).
+
+### 8.4 · End-to-end smoke tests · `e2e-smoke`
+
+Decide with the user, then add a Playwright suite at phone and desktop widths:
+- sign in
+- feed
+- open an event
+- free join
+- open chat and send
+- create an event (dev backend)
+
+### 8.5 · Quality pass · `quality-pass`
+
+- Lighthouse budgets (LCP < 2.5 s on 4G for the feed and event page).
+- An axe and keyboard pass on every route.
+- Image sizes; bundle analysis (Stripe, Maps and STOMP load only where used).
+- Metadata and OG images.
+
+### 8.6 · Launch · `launch`
+
+- Merge `develop` in one last time.
+- PR `feature/web-app` → `develop` → `master`.
+- Check that every old link (`/event?id=`, `/club?id=`, `/in-app/*`) lands on the right page.
+- Watch errors and rate limits for the first days.

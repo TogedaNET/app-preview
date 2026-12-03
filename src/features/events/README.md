@@ -1,0 +1,10 @@
+# `events`
+
+The event page (public and signed-in), info rows, participant lists, join requests, waitlist, host tools and check-in.
+
+- **Routes:** `/event/[eventId]`, `/participants`, `/requests`, `/waitlist`; `/in-app/event`
+- **iOS:** `Core/EventView/View/EventView.swift`, `Components/AllEventTabsView.swift`, `UsersListView`, `UserJoinRequestsView`, `UserWaitingListView`, `ViewModel/EventViewModel.swift`
+- **Tickets:** 3.1, 3.3, 3.5 (`docs/web-app/ROADMAP.md`)
+- **Code today (moves here in 0.1):** `src/app/event/page.tsx`, `src/app/in-app/event/page.tsx`
+
+Layout: `components/` · `hooks/` (TanStack Query) · `logic/` (pure TS + `*.test.ts`) · `server/` (`server-only` loaders) · `schemas.ts` (zod). Create a subfolder when the first file needs it. See `docs/web-app/ARCHITECTURE.md` §3 for the import rules.

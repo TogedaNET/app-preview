@@ -1,0 +1,394 @@
+# Togeda web app: architecture
+
+The goal is to bring the whole iOS app to the web, so people can use Togeda on a phone browser and on a desktop. On a phone it should feel like the app, with a bottom tab bar, sheets and the same flows. On a desktop it should be a proper desktop site, not a stretched phone column.
+
+- **iOS is the reference for behaviour.** Port its rules, limits, states, copy and edge cases exactly.
+- **The web decides look and flow.** Use web navigation, mouse, keyboard and touch, and web security.
+- **The plan:** stages and tickets are in [`ROADMAP.md`](ROADMAP.md).
+- **Day-to-day rules** are in the root `CLAUDE.md`.
+- **The per-ticket procedure** is the `/port-from-ios` skill.
+
+Decided with the user on 2026-12-03, on branch `feature/web-app`. iOS was mapped at `86c803e`.
+
+## 1. Decisions
+
+| Topic | Decision | What it means |
+|---|---|---|
+| Session | **httpOnly cookie session** | Access and refresh tokens live in httpOnly, Secure, SameSite=Lax cookies. JavaScript never sees them (realtime is the one exception, below). Server pages know who is signed in, so signed-in pages render with data. CSRF is blocked by an Origin check. |
+| Look | **Dark-only, Geist**, as today | iOS styling translated to the web's dark palette. Colors come from semantic tokens (§8), which leaves room for a light theme later. Nobody has asked for one, so don't build it. |
+| URLs | **Path segments**, and **`/in-app/*` keeps working** | Pages live at `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]` and so on. Share links stay `https://app.togeda.net/in-app/<kind>?id=`: the iOS app opens them if installed (the AASA claims `/in-app/*`), otherwise the web renders the page at that URL. Legacy `/event?id=` and `/club?id=` redirect. |
+| Client data | **TanStack Query** | One cache for lists, paging, optimistic updates, polling and refetch on focus. Server pages prefetch and hydrate it. |
+| Realtime | **Direct STOMP socket with a short-lived token** | The chat page asks `/api/realtime/token` for the access token, keeps it in memory only, and connects to `wss://api.togeda.net/ws` with it in the STOMP CONNECT frame, as iOS does. This is the one written exception to "only the server calls the backend". |
+| Signed out | **Event and club pages only** | They stay public, read through the service account. Everything else needs an account. A signed-out visitor at `/` sees a welcome page, and shared user links ask them to sign in. |
+| Sign-in methods | Email, Google, **and Apple** | Apple needs a Services ID and a backend change (`backend-tickets/`). |
+| Rollout | **Launch at full parity** | Everything builds on `feature/web-app`, with `develop` merged in regularly, and goes live once at the end. |
+| Desktop navigation | **Left sidebar** | Labeled sidebar ≥1024 px, icon rail 768–1023 px, iOS bottom tab bar below 768 px. Right rail on wide screens. |
+| Native app promotion | **Gentle banner only** | A dismissible "Get the app" banner on phones, hidden for 30 days after it's closed. `StoreModal` stays only for what the web can't do. |
+| Maps | **Google Maps JS + Places** | The map tab, the location picker and city search. Clustering with `@googlemaps/markerclusterer`. |
+| Push | **Web Push in the launch stage** | It needs a service worker plus a backend ticket (subscriptions, VAPID). Until then, badges update while a tab is open. |
+| Additions now | **Installable PWA only** | Manifest, icons and theme colour. Sentry, a Redis rate-limit store and Playwright are decided at the launch-readiness stage (8). |
+| Staff admin tools | **App only** | The web hides every ADMINISTRATOR section. |
+| Docs | `docs/web-app/` in git | Per-ticket specs stay in `ios-port/` and web backend tickets in `backend-tickets/` (both gitignored). |
+| Workflow | **Ticket by ticket, with a go** | One `/port-from-ios` run per ticket on `web/<n.m>-<slug>` off `feature/web-app`, then a PR into it. |
+
+## 2. How a request flows
+
+```
+Browser
+ ├─ client component ─ TanStack Query hook (features/<x>/hooks)
+ │     └─ appApi.<call>() ── fetch /api/... (same origin; the session cookies ride along)
+ │                              │
+ │                     middleware.ts: CSRF Origin check · refresh the access token when it's near expiry
+ │                              │
+ │                     route handler (app/api/**, built with defineRoute):
+ │                       rate limit → session from cookies → zod input → backend call → minimal JSON
+ │                              │
+ │                     lib/api services ── openapi-fetch ──▶ Togeda backend (Bearer = the user's token)
+ │
+ └─ realtime (exception) ─ GET /api/realtime/token ─▶ token held in memory
+       └─ @stomp/stompjs ── wss://api.togeda.net/ws (Authorization in the CONNECT frame)
+             └─ events update the TanStack Query cache
+
+Server
+ └─ page.tsx (server component)
+       getSession() (cookies, JWT verified, React cache())
+       └─ features/<x>/server loader → serverApi() (the user, or the service account for public pages)
+             └─ prefetch into a QueryClient → <HydrationBoundary> → client components start with data
+```
+
+**Who calls what:**
+- Server components and route handlers call the backend through `lib/api` only.
+- The browser calls our `/api` routes only, plus the realtime socket, S3 presigned PUTs, Stripe, Google and Apple.
+- Nothing per-user is cached in a shared cache. Per-user pages are dynamic, and route responses carrying user data send `Cache-Control: private, no-store`.
+
+## 3. Folder structure
+
+The rule: `app/` holds **routing only**. Pages and route handlers are thin: they check access, load data and compose feature components. Domain code lives in `features/`; shared UI and infrastructure live below them.
+
+```
+src/
+├─ app/                              ROUTES ONLY (page, layout, loading, error, not-found, route)
+│  ├─ layout.tsx                     <html>, Geist, providers: Query, Session, Toast · CSP nonce
+│  ├─ manifest.ts · robots.ts · sitemap.ts · icon.png · apple-icon.png
+│  ├─ (main)/                        App shell: bottom tabs < md · icon rail md · sidebar ≥ lg
+│  │  ├─ layout.tsx                  <AppShell>
+│  │  ├─ page.tsx                    /            signed in: Home feed · signed out: Welcome
+│  │  ├─ map/                        /map
+│  │  ├─ search/                     /search
+│  │  ├─ notifications/              /notifications
+│  │  ├─ messages/                   /messages    (two panes ≥ lg)
+│  │  │  ├─ archived/ · new/ · new-group/
+│  │  │  └─ [chatId]/                /messages/:chatId · info/ (participants, settings) · edit/
+│  │  ├─ event/[eventId]/            /event/:id   public page + signed-in parity
+│  │  │  └─ participants/ · requests/ · waitlist/ · bans/ · review/ · edit/ · tickets/
+│  │  ├─ club/[clubId]/              /club/:id    public page + signed-in parity
+│  │  │  ├─ members/ · requests/ · bans/ · events/ · edit/
+│  │  │  └─ tiers/[tierId]/ subscribe/ · accept-price-change/
+│  │  ├─ user/[userId]/              /user/:id    another person's profile
+│  │  │  └─ friends/ · events/ · clubs/ · reviews/      (also used for your own lists)
+│  │  ├─ profile/                    /profile     your profile tab · edit/ · friend-requests/
+│  │  └─ settings/                   /settings    menu · saved/ · memberships/ · wallet/ · privacy/
+│  │                                              blocked/ · password/ · delete-account/
+│  ├─ (focus)/                       Full-screen tasks: no tab bar, a close button
+│  │  └─ create/ event/ · club/      /create/event · /create/club (?draft, ?recreate=, ?club=)
+│  ├─ (auth)/                        Centered card, no shell. A signed-in visitor is sent on.
+│  │  └─ login/ · register/ · verify/ · forgot-password/ · onboarding/
+│  ├─ blocked/                       /blocked     account or device block cover + appeal
+│  ├─ in-app/                        Universal-link targets (AASA claims /in-app/*). They render the
+│  │  ├─ event/ · club/ · user/      same page in place, with a canonical link to the path URL.
+│  │  └─ club/[clubId]/tiers/[tierId]/ subscribe/ · accept-price-change/
+│  └─ api/                           BFF route handlers, by domain (each built with defineRoute)
+│     └─ auth/ · realtime/ · events/ · clubs/ · users/ · chat/ · notifications/ · payments/
+│        uploads/ · search/ · reports/ · config/
+│
+├─ features/                         ONE FOLDER PER DOMAIN (each has a README with its scope)
+│  └─ <feature>/
+│     ├─ components/                 UI for this domain (server or client)
+│     ├─ hooks/                      TanStack queries/mutations and local UI state
+│     ├─ logic/                      pure TS ported from iOS + *.test.ts (no React, no server)
+│     ├─ server/                     "server-only": page loaders, DTO → view mapping
+│     └─ schemas.ts                  zod for this domain's inputs (shared by route and form)
+│
+├─ components/                       SHARED UI (never imports from features/)
+│  ├─ ui/                            primitives: Button, Sheet, ConfirmDialog, Menu, Field, Tabs, Avatar,
+│  │                                 Pill, Banner, Toast, Skeleton, Spinner, Icon, EmptyState, Switch…
+│  ├─ layout/                        AppShell, BottomTabBar, IconRail, Sidebar, RightRail, TopBar,
+│  │                                 PageContainer, BackButton, GetTheAppBanner
+│  ├─ lists/                         InfiniteList, PersonRow, PeopleList, ListSkeleton, SearchField
+│  ├─ entity/                        what event, club and user pages share: ImageGallery, HostRow,
+│  │                                 InfoRow, ParticipantScroller, LocationMap, ExpandableText, InterestChips
+│  └─ states/                        full-page states: NotFound, ErrorState, Offline, ServerError
+│
+├─ lib/                              INFRASTRUCTURE (no React except query/)
+│  ├─ api/                           backend client (server-only): client, services/<tag>.ts, types.ts
+│  ├─ app-api/                       browser → /api client: core call() + <domain>.ts + types/<domain>.ts
+│  ├─ auth/                          server-only: session cookies, getSession, verify-jwt, cognito
+│  ├─ http/                          server-only: defineRoute, rate-limit (+ store), csrf, parse, routeError
+│  ├─ query/                         QueryClient factory, query key factory, prefetch/hydrate helpers
+│  ├─ format/                        money (pricing), dates, numbers (K/M/B), text
+│  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
+│  ├─ config/                        /app/config (off-platform list, device blocking), cached
+│  ├─ storage/                       safe localStorage with zod read-back
+│  └─ validation/                    shared zod primitives: id, trimmed text, coordinates
+├─ hooks/                            cross-feature hooks: useMediaQuery, useDebouncedValue,
+│                                    useIntersection, useOnline, useVisibility, useMounted
+├─ styles/globals.css                Tailwind v4 @theme tokens (§8)
+├─ middleware.ts                     session refresh · route protection · CSRF · security headers
+└─ env.js
+```
+
+### The feature slices
+
+| Slice | Owns | Stage |
+|---|---|---|
+| `auth` | sign-in, register, verify, forgot password, Google, Apple, the session client (`useSession`), the "sign in to continue" gate | 1 |
+| `onboarding` | profile completion steps → `addBasicInfo` | 1 |
+| `account-block` | blocked cover, appeal, block-case handling | 1 |
+| `media` | photo picker, cropper, resize/re-encode, presigned upload, image viewer | 1 |
+| `places` | Google Maps/Places loader, city search, place search, reverse geocode, map location picker | 1–2 |
+| `profile` | your profile, others' profiles, edit profile, badges, profile lists | 1 |
+| `settings` | settings menu, privacy, blocked users, password, saved, delete account, legal links | 1 |
+| `feed` | Home feeds (events, clubs, friends' activity), cards, filters, feed location | 2 |
+| `search` | search across events, people and clubs, plus recents | 2 |
+| `map` | map tab, tile cache, preview carousel or side list | 2 |
+| `sharing` | share sheet, share into chats, /in-app links, Web Share, Get-the-app banner, StoreModal | 2 |
+| `reports` | report sheets for events, clubs, users and messages, with evidence | 2 |
+| `links` | off-platform link rules, guarded rich text, description editor with links | 0–5 |
+| `events` | event page, info rows, participant lists, host tools, check-in | 3 |
+| `event-join` | the event join sheet, welcome sheet, arrival check *(exists)* | 3 |
+| `tickets` | ticket logic, buyer cart pieces, host ticket and promo-code editors, participants' tickets | 3–5 |
+| `moderation` | remove and ban, banned lists, removed notices (events and clubs) | 3–4 |
+| `reviews` | rating flow after an event, user reviews | 3 |
+| `clubs` | club page, members, requests, club events | 4 |
+| `club-membership` | club join sheet, tiers, tier manager, price change, my memberships *(exists)* | 4 |
+| `payments` | Stripe Elements checkout, SetupIntent card update, hold release *(exists in parts)* | 0–3 |
+| `wallet` | Stripe Connect status and onboarding | 5 |
+| `event-editor` | create and edit event, drafts, recreate | 5 |
+| `club-editor` | create and edit club, the membership tier editor | 5 |
+| `friends` | friends lists, requests and actions, mutuals | 6 |
+| `notifications` | notification list, typed rows, unread badge | 6 |
+| `realtime` | STOMP client, token handoff, events → cache, reconnect and catch-up | 7 |
+| `chat` | inbox, chat room, composer, albums, pins, polls, share requests, group chats | 7 |
+
+### Import rules (enforced with ESLint `no-restricted-imports` in Stage 0)
+
+- `app/` → `features/`, `components/`, `lib/`, `hooks/`.
+- `features/<x>/` → `components/`, `lib/`, `hooks/`, and other features' `components/`, `hooks/`, `logic/`.
+  - Never another feature's `server/` internals.
+  - No cycles. When two features need each other, move the shared piece down into `components/` or `lib/`.
+- `components/` → `lib/`, `hooks/`. Never `features/`.
+- `lib/` → `lib/` only.
+- Server-only code is `features/*/server/`, `lib/api|auth|http|config`, and `middleware.ts`. It starts with `import "server-only"`; middleware runs on the edge, so it needs no marker.
+- Client code takes backend types only with `import type` from `~/lib/api/types`.
+- No barrel `index.ts` files: they blur the client/server boundary and defeat tree-shaking. Import by path.
+
+## 4. Session and auth
+
+The target is Stage 0.2, `session-cookies`.
+
+**Cookies.** All are httpOnly, `SameSite=Lax` and `Path=/`, and Secure with a `__Host-` prefix in production. Safari won't keep Secure cookies on `http://localhost`, so dev uses plain names.
+
+| Cookie | Holds | Lifetime |
+|---|---|---|
+| `togeda_at` | Cognito access token | the token's `exp` |
+| `togeda_rt` | Cognito refresh token | the Cognito refresh validity (30 days) |
+| `togeda_uid` | Cognito username, needed for the SECRET_HASH on refresh | same as `togeda_rt` |
+
+**`middleware.ts`, on every matched request:**
+1. When `togeda_at` is missing or expires within 2 minutes and `togeda_rt` exists, it refreshes with Cognito, sets the new cookies on the response, and passes the new token on to the request. If the refresh fails, it clears all three.
+2. On signed-in-only paths without a session, it redirects to `/login?returnTo=<path>`. `returnTo` must be a same-origin relative path (`lib/links/safeReturnTo`), never a full URL.
+3. On every `/api` request that isn't GET or HEAD, it requires `Origin` (or `Sec-Fetch-Site: same-origin`) to match the app origin. GET routes never change data.
+4. It adds the security headers and the CSP nonce (§7).
+
+**Server side:**
+- `getSession()` reads the cookies, verifies the JWT (JWKS cached; checks issuer, `token_use=access` and `client_id`) and is wrapped in React `cache()`.
+- `serverApi()` returns the backend acting as the user, or as the service account for public data.
+- Route handlers get the session from `defineRoute`.
+
+**Profile completeness:** `(main)/layout.tsx` checks `hasBasicInfo` (cached per request). A signed-in user with no profile goes to `/onboarding`, matching iOS's `authenticatedNoInformation`.
+
+**Browser side:**
+- `SessionProvider` gets `{ user: { id, username, firstName, photo }, status }` from the root layout and never holds a token.
+- `useSession()` replaces `useAuth()`.
+- Signing in posts to `/api/auth/*`, which sets the cookies. The client then calls `router.refresh()`.
+
+**Sign-out:** `POST /api/auth/logout` revokes the refresh token with Cognito (`RevokeToken`), clears every session cookie with the same attributes it was set with, and clears per-user localStorage (filters, recents, drafts), as iOS's `clearSession` does.
+
+**Blocks:**
+- Any backend 403 with a `caseId` and an `errorCode` other than `BANNED_FROM_EVENT`/`BANNED_FROM_CLUB` is an account or device block.
+- The route answers `{ code, caseId }`. The client signs out and goes to `/blocked`, which shows the case and the appeal form, as iOS's `BlockedDeviceView` does.
+- Event and club bans show the Removed state in place.
+
+## 5. Data layer
+
+**Server pages** load through `features/<x>/server/*` loaders. Each loader:
+- calls `serverApi()`,
+- shapes the DTO for the view, dropping what the viewer may not see (for example, an exact location for someone who hasn't joined),
+- prefetches into a request-scoped `QueryClient` and hands it down with `<HydrationBoundary>`.
+
+Independent loads go through `Promise.all`. A loader used by both `generateMetadata` and the page is wrapped in `cache()`.
+
+**Client hooks** live in `features/<x>/hooks/`, one per query or mutation, using `queryOptions()` and keys from `lib/query/keys.ts`:
+
+```ts
+export const eventKeys = {
+  all: ["events"] as const,
+  detail: (id: string) => [...eventKeys.all, "detail", id] as const,
+  participants: (id: string, tab: "all" | "mutual") => [...eventKeys.all, id, "participants", tab] as const,
+};
+```
+
+| Behaviour | How |
+|---|---|
+| Defaults | `staleTime` 30 s, `refetchOnWindowFocus` on (iOS refreshes on foreground), `retry` 1 for reads and 0 for writes. |
+| Paging | `useInfiniteQuery` through `usePagedList`, the port of iOS `PagedListViewModel`: dedupe by id, keep rows until page 0 answers, drop stale replies. Same page sizes as iOS. |
+| Mutations | Optimistic where iOS is (like, save, pin, vote, archive), rolled back on error with iOS's message, then invalidate the keys the change touches. |
+| Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries). |
+| Races | Search and live quotes debounce, abort the previous request through the query signal, and ignore stale replies. |
+
+`lib/app-api` is the typed `fetch` to our routes. It returns `{ ok, status, data }`, never throws on HTTP errors, and needs no token argument once the session is in cookies. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
+
+## 6. Route handlers: `defineRoute`
+
+Every handler is built with one helper (`lib/http/defineRoute.ts`, Stage 0.3), so the security steps can't be forgotten:
+
+```ts
+export const POST = defineRoute({
+  rateLimit: { key: "events:join", perMinute: 10 },   // required for writes and costly reads
+  auth: "user",                                        // "user" | "service" | "none"
+  body: joinSchema,                                    // or query: …, params: …
+  async handler({ api, body, params }) {
+    const res = await api.posts.tryToJoinPost(params.eventId);
+    return json<JoinResponse>(pickJoin(res));          // T comes from lib/app-api/types
+  },
+  errors: { fallback: "Couldn't join the event", forwardMessage: true, conflictIsSuccess: true },
+});
+```
+
+It does, in order:
+1. Rate limit, keyed by user id when signed in, else by IP. The store sits behind an interface so Redis can replace memory in one file.
+2. Session.
+3. zod validation (400 `{ error }`).
+4. The handler.
+5. Error mapping through `routeError`, with the `isNotFound`/`isConflict`/`isBan`/`isAccountBlocked` branches.
+6. `Cache-Control: private, no-store` on user data.
+
+## 7. Security
+
+The rules live in `CLAUDE.md` § Security. Stage 0 builds:
+- the cookie session, CSRF check and rate limits above;
+- security headers on every response.
+
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | Nonce-based: `default-src 'self'`; scripts `'self' 'nonce-…' 'strict-dynamic'` plus js.stripe.com, maps.googleapis.com, accounts.google.com and appleid.cdn-apple.com; `connect-src 'self'` plus Stripe, Google Maps/Places, `wss://api.togeda.net` and the S3 buckets; `img-src 'self' data: blob:` plus the S3 buckets and Google; frames limited to Stripe, Google and Apple; `frame-ancestors 'none'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'` |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(self "https://js.stripe.com")` |
+| `Cross-Origin-Opener-Policy` | `same-origin-allow-popups`, for the Google and Apple popups |
+| CORS | The current `Access-Control-Allow-*` headers on `/api` are removed; the API is same-origin only. |
+
+A nonce-based CSP makes every page render dynamically, which the per-user pages do anyway.
+
+## 8. Design system and app shell
+
+**Tokens.** The palette stays dark-only and Geist, but components use semantic names defined once in `@theme`, never raw `stone-*`:
+
+| Token | Value | iOS counterpart |
+|---|---|---|
+| `canvas` | stone-950 | `testColor` (page) |
+| `surface` | stone-900 | sheets, sidebar |
+| `elevated` | stone-800 | inputs, menus |
+| `fill` / `fill-hover` | white/8, white/12 | `main-secondary-color` (rows, tags, square buttons) |
+| `glass` | white/5 + `backdrop-blur` | `.bar` / `.ultraThinMaterial` |
+| `hairline` | white/10 | low-opacity strokes |
+| `fg`, `fg-body`, `fg-muted`, `fg-faint` | white, stone-200, stone-400, stone-500 | primary, body, `.secondary`, tertiary |
+
+Tints stay Tailwind's: emerald for success, amber for pending or warning, red for destructive, blue for info.
+
+**Phone (< 768 px), the iOS shell:**
+- **Bottom tab bar:** Home, Map, Create (+), Messages (unread badge), Profile (avatar).
+  - Icons only, with `aria-label`s.
+  - 49 px plus `env(safe-area-inset-bottom)`, a glass bar with a hairline top.
+  - Tapping the active tab scrolls to the top; on Home it also closes search.
+- **Top bar per page:**
+  - Home: city button, filters, search, and a bell with a badge (iOS `CustomNavBar`).
+  - Pushed pages: back (history back, or the parent route when opened from a link), title, actions.
+- **Where the tab bar hides:** in a chat room and on `(focus)` routes.
+- **Sheets:** bottom sheets with a drag handle.
+- **Touch:** targets at least 44 px, inputs at 16 px (no iOS zoom), `100dvh`, `viewport-fit=cover`, `theme-color` = canvas.
+
+**Tablet (768–1023 px):** a 72 px icon rail with the same destinations plus Search and Notifications. Content is centered.
+
+**Desktop (≥ 1024 px):**
+- **Sidebar (244 px):** logo; Home, Search, Map, Messages, Notifications, Create, Profile; Settings at the bottom.
+- **Content:**
+  - Feeds are a 2–3 column card grid.
+  - Reading pages (forms, settings) are `max-w-2xl`.
+  - Event and club pages are two columns.
+  - Messages are two panes (a 360 px inbox beside the room).
+  - The map is full-bleed with a side list of visible events instead of the bottom carousel.
+- **Right rail (≥ 1280 px)** on Home: friends' activity and your upcoming events.
+- **Desktop affordances:** hover states, visible focus, Escape closes, `/` focuses search.
+
+**Get the app:** a dismissible banner on phones only, hidden for 30 days after it's closed. The user agent is read only to pick the store link, never to choose a layout.
+
+**PWA:** `manifest.ts` (name, icons, `display: standalone`, theme colour) and Apple touch icons, so "Add to Home Screen" opens full screen. No service worker until web push.
+
+## 9. Realtime (Stage 7)
+
+- `features/realtime` is a single `RealtimeProvider` mounted in `(main)/layout.tsx` for signed-in users.
+- It gets a token from `GET /api/realtime/token`, which is rate-limited and answers `private, no-store`. The token is held in a closure, never stored, and fetched again on every connect.
+- It connects with `@stomp/stompjs` to `wss://api.togeda.net/ws`, sending `Authorization: Bearer` in the CONNECT frame, and uses 10 s heart-beats.
+- It subscribes to the same 11 `/user/{id}/queue/*` destinations as iOS and turns each event into a TanStack Query cache update: messages, likes, edits, unsends, polls, pins, share requests, room removals and notifications.
+- It sends chat messages on `/app/chat` with a client UUID. The message counts as sent only when the echo arrives; with no echo in 15 s it is marked failed, as on iOS.
+- **Reconnect:** exponential backoff, and on `visibilitychange` and `online`. After a reconnect it catches up with the after-timestamp endpoints (rooms, notifications, open-chat messages), merging under iOS's thresholds (50/50/150) and reloading above them.
+- **Pre-flight (backend ticket):** confirm the socket accepts a browser `Origin` of `https://app.togeda.net` (and localhost in dev) and CONNECT-frame auth.
+
+## 10. Shared building blocks (build once, configure per use)
+
+These are the "bigger classes": generic pieces each feature configures instead of copying. Each is built the first time a ticket needs it, in the folder shown.
+
+| Building block | Where | Configured by | Used by |
+|---|---|---|---|
+| `defineRoute` | `lib/http` | rate limit, auth, schemas, error policy | every route handler |
+| query key factory + `usePagedList` | `lib/query`, `hooks` | key, `fetchPage`, page size | every list |
+| `InfiniteList` | `components/lists` | items, row renderer, skeleton, empty state | feeds, search, people lists, notifications, inbox, chat history (reversed), saved, profile and club lists |
+| `PeopleList` + `PersonRow` | `components/lists` | tabs (All/Mutual/No-tier), search, row actions or menu | participants, join requests, waitlist, members, club requests, friends, friend requests, bans, chat participants, message likes, poll voters, rate participants, new-group picker |
+| `EventCard` / `ClubCard` (full and compact) | `features/feed/components` | variant | feed, search, profile tabs, club events, saved, map preview, chat post previews |
+| entity pieces (`ImageGallery`, `HostRow`, `InfoRow`, `ParticipantScroller`, `LocationMap`, `ExpandableText`) | `components/entity` | data | event, club and user pages |
+| paging `Sheet` shell (progress bar, `CTABar`, `PageHeader`, `NoticeList`) | `components/ui` | pages | event join, club join, membership, location-off, rating flow |
+| `StripeCheckout` | `features/payments` | intent source | ticket cart, flat-price events, club tiers, card update |
+| `PhotoPicker` + `ImageCropper` + `useUpload` | `features/media` | slots (6), aspect, bucket | onboarding, edit profile, create/edit event and club, group photo, chat images (7), report evidence (10) |
+| `PlaceSearch` / `LocationPicker` | `features/places` | cities or places, bias | feed city, onboarding city, edit profile, map search, create/edit venue |
+| `CategoryPicker` | `features/profile/components` | min and max | onboarding (5–20), edit profile (≥5), event and club (≥1), feed filters |
+| `ShareSheet` | `features/sharing` | entity | event, club, profile, after create, welcome sheet |
+| `ReportSheet` | `features/reports` | reason tree per type | event, club, user, message |
+| `RichText` + `LinkGuard` | `features/links` | off-platform list | descriptions, about, chat messages |
+| `RemovedNotice` + `BannedList` | `features/moderation` | scope (event or club) | event and club pages and lists |
+| `ConfirmDialog`, `Menu`, `Toast`, `Banner`, `EmptyState`, `Skeleton` | `components/ui` | props | everywhere |
+| formatters (`formatMoney`, `eventPriceLabel`, relative dates, `formatBigNumbers`) | `lib/format` | none | everywhere |
+
+## 11. Testing
+
+| Kind | What | When |
+|---|---|---|
+| Logic (Vitest) | Every pure module ported from iOS, with the iOS test cases (same inputs, same outputs), next to the file as `*.test.ts`. Rules with no iOS test get cases from the spec. | every ticket |
+| Routes (Vitest) | `defineRoute` itself (rate limit, auth, validation, error mapping) with a mocked API. | Stage 0.3 |
+| Browser QA | Chrome at 390 × 844, 768 × 1024 and 1280 × 800, plus a keyboard-only pass and a console and network check (`/port-from-ios` step 10). | every ticket |
+| End-to-end | Playwright smoke suite (decided in Stage 8). | before launch |
+
+`npm run check` (spec sync, lint, `tsc`, Vitest) and `npm run build` must both pass before every PR.
+
+## 12. Branches and delivery
+
+- `feature/web-app` is the integration branch, and it stays unreleased until launch.
+- Each ticket gets a branch `web/<stage>.<n>-<slug>` off it:
+  1. a spec in `ios-port/<slug>/`
+  2. the user's go
+  3. the build
+  4. check, build and QA
+  5. a PR into `feature/web-app`
+- Merge `develop` into `feature/web-app` whenever `develop` changes (live preview fixes) and fix conflicts there, never on `develop`.
+- Launch: a PR from `feature/web-app` into `develop`, then `master`.

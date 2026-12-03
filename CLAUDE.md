@@ -1,6 +1,95 @@
 # app-preview
 
-The Togeda web preview: public event and club pages, plus sign-in, join and payment flows, on Next.js 15 (App Router).
+The Togeda web app on Next.js 15 (App Router). Today it has the public event and club pages, plus the sign-in, join and payment flows.
+
+On branch `feature/web-app` it is becoming the whole iOS app for phone browsers and desktops. The plan lives in `docs/web-app/`:
+- `ARCHITECTURE.md`: the decisions, folders, data flow, security, design system and shared building blocks.
+- `ROADMAP.md`: every iOS feature as staged tickets.
+
+**Status (2026-12-03):** the plan is decided, but no Stage 0 ticket has landed. The code still has the old layout:
+- components live in `src/app/components/`
+- the access token is in localStorage
+- calls are `appApi.x(token, …)`
+- there are no `features/` folders yet, apart from their READMEs
+
+Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
+
+## Working rules (shared with iOS)
+
+1. **Think before coding.** State your assumptions. When something is unclear or has several readings, ask; don't pick silently. Say so when a simpler way exists, and push back when it's warranted.
+2. **Simplicity first.**
+   - Write the minimum code the ticket needs: no speculative features, options or error handling for impossible cases.
+   - If 200 lines could be 50, rewrite them.
+   - The exception is a piece two features need: it becomes a shared building block (see Code below).
+3. **Surgical changes.**
+   - Touch only what the ticket needs, and match the surrounding style.
+   - Mention unrelated dead code instead of deleting it.
+   - Remove only what your own change orphaned.
+4. **Goal-driven.** Turn the task into checks (tests, `npm run check`, `npm run build`, browser QA) and loop until they pass.
+5. **Questions are not a go.** Answer a question without touching code, and start building only on an explicit go. When you ask, state the facts as found (files, what differs, consequences) so the user can decide without digging.
+6. **Run read-only searches without preamble.**
+7. **No new dependency without asking.** Already approved: `@tanstack/react-query` (0.5), Google Maps JS with `@googlemaps/markerclusterer` (2.7), `@stomp/stompjs` (7.1).
+8. **No developer switches in the UI.** No backend pickers, debug panels or hidden toggles: developer choices go in env vars and npm scripts.
+9. **Commits only when asked,** in the repo's style (`git log`).
+
+## The web-app port
+
+- **Behaviour is iOS's; look and flow are the web's.**
+  - Port rules, limits, states, copy and edge cases exactly, from the Swift source: `/Users/borislavl/Documents/SwiftUI/TogedaTest3`, read-only.
+  - Never copy SwiftUI layout literally.
+- **One ticket at a time:**
+  1. `/port-from-ios <slug>` on branch `web/<n.m>-<slug>` off `feature/web-app`
+  2. a spec in `ios-port/<slug>/`
+  3. the user's go
+  4. build
+  5. `npm run check` and `npm run build`
+  6. Chrome QA
+  7. a PR into `feature/web-app`
+- **Launch is one event at full parity.** Merge `develop` into `feature/web-app` whenever `develop` changes.
+- **Not on the web:**
+  - Togeda staff admin tools: hide every ADMINISTRATOR section.
+  - Native-only pieces, and code that is dead in iOS (ROADMAP § Not on the web).
+- **Backend tickets** for web needs go in `backend-tickets/<Feature>-Backend-Ticket.md` (gitignored). The open ones are B1–B6 in the ROADMAP.
+
+### Product rules shared with iOS
+
+- **Location is optional.** The feed and map work from a picked city when location is off. Check-in (50 m) and travel mode (500 km) use GPS only, never the city. Ask for geolocation only after a user action. The "Location is off" bubble appears only in the location sheet and on check-in event pages.
+- **Join sheets:**
+  - Every event or club participation action opens one paging sheet per entity, with a thin progress bar that is hidden on one-page sheets.
+  - Paid tiers go tier list → separate review page.
+  - Free open clubs join in one tap with no sheet.
+  - The waitlist moves people in automatically.
+  - After a successful event join, the separate welcome sheet opens.
+- **Checkout:** a design change on the multi-ticket pages is mirrored onto the one-page single-ticket checkout.
+- **Tier switches are always immediate** on the web.
+- **Feed sorts:** events Newest = `NEARBY_NEWEST` (default) and Trending = `TRENDING`; clubs Newest = `CREATED_AT`.
+- **Don't re-propose** the notched "ticket stub" card design.
+- **Limits and copy** come from the Swift source (`Constants/GeneralData.swift`, the views), not from memory.
+- **Registration questions and Badges 2.0** are planned on iOS. Port them only after iOS ships them.
+
+## Architecture
+
+The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
+
+| Where | What goes there |
+|---|---|
+| `src/app/` | **Routes only.** `page`, `layout`, `loading`, `error`, `not-found` and `route` files. They check access, load data and compose feature components. Route groups: `(main)` app shell, `(focus)` full-screen tasks, `(auth)` sign-in pages, plus `in-app/` and `api/`. |
+| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`), `schemas.ts` (zod). |
+| `src/components/` | Shared UI: `ui/` primitives, `layout/` shell, `lists/`, `entity/`, `states/`. Never imports from `features/`. |
+| `src/lib/` | Infrastructure: `api/` (backend), `app-api/` (browser → `/api`), `auth/`, `http/`, `query/`, `format/`, `links/`, `config/`, `storage/`, `validation/`. |
+| `src/hooks/` | Cross-feature hooks. |
+
+**Import rules:**
+- A feature may use other features' `components/`, `hooks/` and `logic/`, never their `server/`. There must be no cycles: move a shared piece down instead.
+- No barrel `index.ts` files.
+- Server-only code starts with `import "server-only"`.
+
+**URLs:**
+- Pages: `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]`, `/messages/[chatId]`, …
+- Share links always come from `lib/links` and keep the `https://app.togeda.net/in-app/<kind>?id=` form. The installed app opens those; otherwise the web renders the page in place.
+- Legacy `/event?id=` and `/club?id=` redirect.
+
+**Signed-out visitors** see event and club pages and the welcome page at `/`. Everything else needs sign-in.
 
 ## Backend API
 
@@ -24,8 +113,9 @@ Every call to the Togeda backend goes through a typed client built from the back
 
 1. **Only the server calls the backend:** route handlers, server components and, later, server actions. The browser never calls the backend directly, and `BACKEND_URL` and the service account never reach it.
    - Every file in `src/lib/api/` starts with `import "server-only"`, except `generated/` and `types.ts`. Those two hold types only, so client components may use them with `import type`.
+   - **The one exception (from 7.1):** the realtime socket. The browser fetches the access token from `/api/realtime/token`, keeps it in memory only, and connects to `wss://<api host>/ws` with it in the STOMP CONNECT frame (ARCHITECTURE §9). Nothing else in the browser talks to the backend.
 2. **No raw fetch to the backend.** Only `client.ts` reads `env.BACKEND_URL`. ESLint allows `openapi-fetch` and `~/lib/api/generated/*` only inside `src/lib/api/`.
-   - Cognito, Google OAuth, S3 and OpenStreetMap aren't in the spec and stay plain `fetch`.
+   - Cognito, Google OAuth, Apple, Google Maps, S3 and OpenStreetMap aren't in the spec and stay plain `fetch`.
 3. **One service file per spec tag, and each function is named after its operationId,** like the iOS `APIClient` methods.
    - Path parameters are positional arguments. Query and body come as one object typed from `Operations[...]`.
    - Wrap only the operations the app uses, never the whole spec.
@@ -41,13 +131,147 @@ Every call to the Togeda backend goes through a typed client built from the back
 
 1. Check that it's in `openapi/openapi.yaml`. If not, refresh the spec with `/update-openapi prod`. If the endpoint is only on dev, it waits until it reaches prod (rule 5).
 2. Add a function named after its operationId to `src/lib/api/services/<tag>.ts`, wrapped in `unwrap("<operationId>", client.<METHOD>(...))`. For a new tag, add a new file and register it in `createTogedaApi` (`src/lib/api/index.ts`).
-3. Call it from a route handler or server component. Map failures with `routeError` (`src/lib/api-helpers.ts`), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
+3. Call it from a route handler or a server loader. Map failures with `routeError` (`src/lib/api-helpers.ts`; from 0.3, `defineRoute` does it), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
 4. If the UI names the type, add an alias to `src/lib/api/types.ts`.
-5. If the browser calls a new route, add its response type to `src/lib/app-api/types.ts` and a function to `src/lib/app-api/index.ts`.
+5. If the browser calls a new route, add its response type to `src/lib/app-api/types.ts` and a function to `src/lib/app-api/index.ts`, then a query or mutation hook in the feature's `hooks/` (from 0.5).
 
 ### Refreshing the spec
 
 `/update-openapi [prod|dev]` downloads the live spec, regenerates the types, type-checks and reports what changed. After any manual change to the YAML, run `npm run api:generate`.
+
+## Security
+
+The details and the header values are in ARCHITECTURE §4, §6 and §7. The checklist for routes and client flows is in `.claude/skills/port-from-ios/references/web-rules.md`.
+
+**Tokens and secrets**
+- **(from 0.2)** Tokens live only in httpOnly, Secure, SameSite=Lax cookies.
+- Never put a token, password, personal data or secret in localStorage, a URL, a log line or a client bundle.
+- Only `NEXT_PUBLIC_*` values reach the browser, and only public keys go there.
+- Env is read through `src/env.js`.
+
+**Every route handler**
+- **(from 0.3)** Built with `defineRoute`. Before that, follow the skeleton in `web-rules.md`.
+- It runs, in this order: a rate limit (mandatory for writes and costly reads), the session, zod validation of every input, the call, `routeError`.
+- It answers a typed, minimal body (`Pick<>`), with `Cache-Control: private, no-store` when the data is per-user.
+
+**Requests**
+- GET never changes anything. Writes use POST, PUT, PATCH or DELETE, which the middleware checks for a same-origin `Origin` **(from 0.2)**.
+
+**Never trust the browser** for amounts, identity or permissions:
+- The backend prices.
+- The user comes from the verified session, never from a body field.
+- The UI may hide an action, but the backend decides.
+
+**Send only what the viewer may see**
+- Shape DTOs on the server.
+- Coarsen an exact location for someone who hasn't joined.
+- Leave out other people's private fields.
+
+**Errors**
+- Branch on status and `code`, never on message text.
+- Forward the backend's message only when it is written for this user.
+- Event and club bans show the Removed state.
+- An account or device block signs the user out and goes to `/blocked`.
+
+**User content**
+- Render it as text; never `dangerouslySetInnerHTML`.
+- Links get `rel="noopener noreferrer nofollow"` and the off-platform guard.
+
+**Redirects:** `returnTo` and every redirect target must be a same-origin relative path (`lib/links`).
+
+**Uploads**
+- Only through `/api/uploads/presign`, which keeps a bucket allow-list and checks type and size.
+- Images are re-encoded on a canvas before upload, which strips EXIF and GPS.
+
+**localStorage**
+- Only for harmless per-viewer preferences (filters, recents, drafts).
+- Wrap every access in try/catch and validate what you read back with zod.
+- Clear it on sign-out.
+
+**CSP (from 0.4)**
+- No inline script without the nonce.
+- A new third-party origin goes into the CSP on purpose, in the same change that needs it.
+
+**Location:** ask for geolocation only after a user action. Never send precise coordinates the feature doesn't need.
+
+## Design
+
+The full version is in ARCHITECTURE §8. The iOS → web mapping and every primitive's contract are in `.claude/skills/port-from-ios/references/ui-adaptation.md`.
+
+**Look**
+- **Dark-only, Geist** (the user's choice, 2026-12-03). No light theme and no `dark:` variants.
+- **(from 0.6)** New code uses the semantic tokens (`bg-canvas`, `bg-surface`, `bg-fill`, `border-hairline`, `text-fg-muted`, …), never raw `stone-*`.
+- **No shadows,** the same rule as iOS. Get depth from glass (`bg-glass backdrop-blur`), hairline borders and tints.
+- **Monochrome with semantic tints:** emerald for success or price, amber for pending or warning, red for destructive or ended, blue for info.
+- **Shapes:** `rounded-xl` for buttons and inputs, `rounded-2xl` for cards, `rounded-full` for pills and avatars.
+- **Text hierarchy:** `text-sm font-semibold` is the workhorse (iOS `.subheadline` semibold). Secondary text is `text-sm text-fg-muted`; metadata is `text-xs`.
+
+**Layout by width**
+- **Phone (< 768 px), the iOS shell:**
+  - bottom tab bar: Home, Map, +, Messages, Profile
+  - a top bar per page
+  - bottom sheets
+  - 44 px touch targets
+  - `dvh` units and safe-area insets
+  - the tab bar hides in chat rooms and on `(focus)` routes
+- **Tablet (768–1023 px):** icon rail.
+- **Desktop (≥ 1024 px):** labeled sidebar and a right rail ≥ 1280 px. Desktop is designed on purpose:
+  - grids
+  - two panes for messages
+  - a side list on the map
+  - hover states
+  - `/` focuses search
+- Show and hide by **viewport**, never by user agent. The user agent only picks the app-store link.
+
+**Route or sheet?** A route for anything linkable, long or paged; a `Sheet` for short task steps that return where the user was.
+
+**Every state** is designed, built and QA'd for each screen: loading (skeleton in the real layout), processing, empty, error with retry, success, disabled with a reason, signed out, removed or blocked, not found, app-only.
+
+**Accessibility is required:**
+- semantic elements, one `h1` per page
+- labels on every input and icon button
+- a visible `focus-visible` ring
+- dialogs that trap and return focus
+- `aria-live` for async results
+- contrast at `fg-muted` or lighter for small text
+- `motion-safe:` on animations
+
+**Copy and formats**
+- Copy is iOS's, verbatim. Change it only where the platform differs ("Tap" → "Select"), and list each change in the spec.
+- Money and dates use `lib/format`: `€20`, `€20.50`, `Free`, `Today`/`Tomorrow`, en-GB in the viewer's time zone.
+
+**Native app:** a dismissible "Get the app" banner on phones only. `StoreModal` only for what the web truly can't do.
+
+## Code
+
+- **TypeScript stays strict.** No `any`, and no `!` or `as` on backend data. Prefer `unknown`, then narrow.
+- **Server components by default;** `"use client"` only on interactive leaves. Load heavy, rarely opened UI (Stripe, Maps, the cropper, STOMP) with `next/dynamic` or on demand.
+- **State:**
+  - server state lives in TanStack Query **(from 0.5)**, with keys from `lib/query/keys.ts`
+  - UI state stays local
+  - a React context only for a flow-scoped state (a join sheet)
+  - no global stores
+- **Logic ported from iOS** (rules, formatting, state machines, paging) goes into `features/<x>/logic/` as pure TypeScript.
+  - Port every matching `UnitTests/*Tests.swift` case to Vitest with the same inputs and outputs.
+  - A rule without an iOS test gets cases from the spec.
+- **Shared over copied:**
+  - Before building UI, check `components/` and ARCHITECTURE §10 (the shared building blocks).
+  - The first time two features need the same piece, make it a configurable building block in its shared folder.
+  - Extend it with a prop or variant; never fork it or paste another modal shell, list, row or icon.
+- **Keep files focused.** A component over about 250 lines, or one that does two jobs, gets split. Route handlers and pages stay thin.
+- **Naming:**
+  - `PascalCase.tsx` for components
+  - `useThing.ts` for hooks
+  - kebab-case folders
+  - `thing.test.ts` next to `thing.ts`
+  - Server loaders are named `getX`, mutations are verbs (`joinEvent`).
+- **Errors are visible:** every failure path ends in a designed state or a toast. No empty `catch {}`.
+- **Clean code:**
+  - Comments say why, not what.
+  - No commented-out code.
+  - No TODO without a ticket number from the ROADMAP.
+  - Lint warnings get fixed.
+- **Verification before a PR:** `npm run check` and `npm run build` pass, then Chrome QA at 390 × 844, 768 × 1024 and 1280 × 800 with a keyboard pass. Report failures with their output; never skip them.
 
 ## Commands
 
@@ -58,4 +282,10 @@ Every call to the Togeda backend goes through a typed client built from the back
 
 ## Porting iOS features
 
-`/port-from-ios <feature or catalog slug>` rebuilds a feature of the iOS app (`/Users/borislavl/Documents/SwiftUI/TogedaTest3`) here: it checks what fits the web, writes a spec to `ios-port/<slug>/` (gitignored), waits for a go, then builds, tests and checks it in Chrome.
+`/port-from-ios <feature, catalog slug or roadmap ticket>` rebuilds a feature of the iOS app (`/Users/borislavl/Documents/SwiftUI/TogedaTest3`) here:
+1. It checks what fits the web.
+2. It writes a spec to `ios-port/<slug>/` (gitignored).
+3. It waits for a go.
+4. It builds, tests and checks the result in Chrome.
+
+Its references (`.claude/skills/port-from-ios/references/`) describe the code as it is on `develop`. Ticket 0.1 updates them to the new layout.
