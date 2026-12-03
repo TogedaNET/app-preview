@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "~/lib/session/AuthContext";
 import AuthModal from "./AuthModal";
-import { StoreModal } from "./StoreModal";
+import { StoreModal } from "~/components/app-store/StoreModal";
 import type { UserInfo } from "~/lib/api/types";
 import { authApi } from "~/lib/app-api/auth";
 

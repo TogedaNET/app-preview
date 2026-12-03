@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { StoreModal } from "./StoreModal";
+import { StoreModal } from "~/components/app-store/StoreModal";
 
 export default function HostRow({
   name,

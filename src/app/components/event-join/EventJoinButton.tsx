@@ -1,7 +1,7 @@
 "use client";
 
-import { Icon } from "../ui/Icon";
-import { Spinner } from "../ui/Spinner";
+import { Icon } from "~/components/ui/Icon";
+import { Spinner } from "~/components/ui/Spinner";
 import { useEventJoin } from "./EventJoinProvider";
 
 const PRIMARY =

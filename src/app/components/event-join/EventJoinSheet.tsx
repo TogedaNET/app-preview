@@ -37,7 +37,7 @@ import {
 import { MembershipSheet } from "../membership/MembershipSheet";
 import { BlockedPage, RemovedPage } from "../membership/SimplePages";
 import { stripeFor } from "../payment/lazy";
-import { SheetBody, SheetFrame, SheetHeader } from "../ui/Sheet";
+import { SheetBody, SheetFrame, SheetHeader } from "~/components/ui/Sheet";
 import { FlatCheckoutPage, PaymentPage, TicketCheckoutPage, TicketsPage } from "./checkout";
 import {
   CancelRequestPage,

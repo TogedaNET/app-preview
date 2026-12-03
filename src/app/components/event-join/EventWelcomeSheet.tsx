@@ -5,8 +5,8 @@ import type { EventViewer } from "~/lib/app-api/types/events";
 import { eventShareLink, googleCalendarUrl, icsFile } from "~/lib/links/calendar";
 import { welcomeDateLines } from "~/lib/event-join/dates";
 import { SuccessCheck } from "../membership/parts";
-import { Icon, type IconName } from "../ui/Icon";
-import { Sheet } from "../ui/Sheet";
+import { Icon, type IconName } from "~/components/ui/Icon";
+import { Sheet } from "~/components/ui/Sheet";
 
 /** Shows the details 2 s after the checkmark (iOS: the animation, then a short hold), at once with reduced motion. */
 function useDetailsShown(): boolean {

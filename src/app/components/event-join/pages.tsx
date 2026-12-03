@@ -15,10 +15,10 @@ import {
   isPaidEvent,
   joinNotices,
 } from "~/lib/event-join/rules";
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
-import { PageHeader, SheetFooter } from "../ui/PageHeader";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { Icon } from "~/components/ui/Icon";
+import { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
 import { EventSummaryCard, NoticeList, noticeIcon } from "./parts";
 
 // The one-page actions and the free join of the event sheet (iOS EventJoinPages, EventManagePages,

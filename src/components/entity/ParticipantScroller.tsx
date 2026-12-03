@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { MiniUser } from "~/lib/api/types";
-import { StoreModal } from "./StoreModal";
+import { StoreModal } from "~/components/app-store/StoreModal";
 
 function Avatar({ p, size = 14, onClick }: { p: MiniUser; size?: number; onClick: () => void }) {
   const photo = (p.profilePhotos ?? [])[0];

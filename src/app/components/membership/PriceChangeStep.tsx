@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import type { MembershipPriceChange, MembershipTier } from "~/lib/app-api/types/clubs";
 import { formatDeadline } from "~/lib/format/dates";
 import { formatTierPrice } from "~/lib/club-membership/format";
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { Icon } from "../ui/Icon";
-import { RichText } from "../ui/RichText";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
+import { Icon } from "~/components/ui/Icon";
+import { RichText } from "~/components/ui/RichText";
 import { type PublicClub, SheetFooter, SuccessCheck, TierRow } from "./parts";
 
 /** Accept or decline a tier's new price (iOS TierPriceChangeView). It can't be swiped away: skip asks first. */

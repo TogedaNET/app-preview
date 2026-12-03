@@ -3,7 +3,7 @@
 import type { loadStripe } from "@stripe/stripe-js";
 import dynamic from "next/dynamic";
 import type { StripePaymentSheet } from "~/lib/api/types";
-import { Spinner } from "../ui/Spinner";
+import { Spinner } from "~/components/ui/Spinner";
 
 /** The Stripe form, loaded only when someone actually pays. */
 export const LazyStripeCheckout = dynamic(() => import("./StripeCheckout").then((m) => m.StripeCheckout), {

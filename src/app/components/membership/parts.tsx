@@ -7,9 +7,9 @@ import { formatShortDate, parseDateTime } from "~/lib/format/dates";
 import { tierAccent, tierPriceLabel } from "~/lib/club-membership/format";
 import { truncatedText } from "~/lib/format/text";
 import type { TierBadge } from "~/lib/club-membership/subscription";
-import { Icon, type IconName } from "../ui/Icon";
-import { RichText } from "../ui/RichText";
-import { Skeleton } from "../ui/Skeleton";
+import { Icon, type IconName } from "~/components/ui/Icon";
+import { RichText } from "~/components/ui/RichText";
+import { Skeleton } from "~/components/ui/Skeleton";
 
 /** The club facts every page can show, signed in or not. */
 export type PublicClub = Pick<
@@ -18,7 +18,7 @@ export type PublicClub = Pick<
 >;
 
 // Moved to the shared UI primitives; re-exported so the existing imports keep working.
-export { PageHeader, SheetFooter } from "../ui/PageHeader";
+export { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
 
 /** iOS ClubSummaryCard: the club's first photo, title, members and place. */
 export function ClubSummaryCard({ club }: { club: PublicClub }) {

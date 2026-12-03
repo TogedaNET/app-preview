@@ -1,8 +1,8 @@
 "use client";
 
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { Icon, type IconName } from "../ui/Icon";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { Icon, type IconName } from "~/components/ui/Icon";
 import { ClubSummaryCard, PageHeader, type PublicClub, SheetFooter } from "./parts";
 
 type StepState = "done" | "active" | "upcoming";

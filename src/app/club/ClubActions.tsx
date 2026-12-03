@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "../components/ui/Button";
-import { Icon } from "../components/ui/Icon";
-import { Skeleton } from "../components/ui/Skeleton";
+import { Button } from "~/components/ui/Button";
+import { Icon } from "~/components/ui/Icon";
+import { Skeleton } from "~/components/ui/Skeleton";
 import { CLUB_REMOVED_MESSAGE } from "~/lib/club-membership/entry";
 import { useClubMembership } from "./ClubMembershipProvider";
 

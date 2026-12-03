@@ -9,7 +9,7 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
-import { Spinner } from "../ui/Spinner";
+import { Spinner } from "~/components/ui/Spinner";
 import { friendlyPaymentError } from "~/lib/event-join/failure";
 import { paymentIntentIdFromSecret } from "~/lib/event-join/hold";
 

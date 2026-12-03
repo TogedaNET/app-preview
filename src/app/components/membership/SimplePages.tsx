@@ -1,7 +1,7 @@
 "use client";
 
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
 import { ClubSummaryCard, PageHeader, type PublicClub, SheetFooter, SuccessCheck } from "./parts";
 
 /** Join a free club that doesn't approve members (iOS ClubFreeJoinPage). */

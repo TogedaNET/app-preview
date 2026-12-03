@@ -12,11 +12,11 @@ import {
   tiersHeader,
   tiersPageBar,
 } from "~/lib/club-membership/tiers-page";
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { EmptyState } from "../ui/EmptyState";
-import { Icon } from "../ui/Icon";
-import { RichText } from "../ui/RichText";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { Icon } from "~/components/ui/Icon";
+import { RichText } from "~/components/ui/RichText";
 import { PageHeader, type PublicClub, SheetFooter, TierRow, TierRowSkeleton } from "./parts";
 
 export type TiersLoadState = "loading" | "loaded" | "failed";

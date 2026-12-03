@@ -27,13 +27,13 @@ import {
   purchaseBlockedLabel,
 } from "~/lib/event-join/rules";
 import { LazyStripeCheckout } from "../payment/lazy";
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
-import { PageHeader, SheetFooter } from "../ui/PageHeader";
-import { QuantityStepper } from "../ui/QuantityStepper";
-import { RichText } from "../ui/RichText";
-import { Spinner } from "../ui/Spinner";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { Icon } from "~/components/ui/Icon";
+import { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
+import { QuantityStepper } from "~/components/ui/QuantityStepper";
+import { RichText } from "~/components/ui/RichText";
+import { Spinner } from "~/components/ui/Spinner";
 import { Card, Divider, EventSummaryCard, MessageState, NoticeList, PriceRow, SaleEndNotice, TicketRow } from "./parts";
 import type { CartLine, TicketCheckout } from "./useTicketCheckout";
 

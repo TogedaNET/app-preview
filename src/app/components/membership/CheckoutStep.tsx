@@ -17,9 +17,9 @@ import {
 import { banMessage } from "~/lib/app-api/errors";
 import { euro } from "~/lib/format/money";
 import { tierAccent } from "~/lib/club-membership/format";
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { Spinner } from "../ui/Spinner";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { Spinner } from "~/components/ui/Spinner";
 import { LazyStripeCheckout, stripeFor } from "../payment/lazy";
 import { NoticeBlock, SheetFooter, TierRow } from "./parts";
 

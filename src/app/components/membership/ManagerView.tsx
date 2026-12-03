@@ -16,11 +16,11 @@ import {
   showLeaveLink,
 } from "~/lib/club-membership/manager";
 import { currentTier, hasOngoingPriceChange, rowBadge } from "~/lib/club-membership/subscription";
-import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
-import { EmptyState } from "../ui/EmptyState";
-import { Icon } from "../ui/Icon";
-import { RichText } from "../ui/RichText";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { Icon } from "~/components/ui/Icon";
+import { RichText } from "~/components/ui/RichText";
 import type { PublicClub } from "./parts";
 import { SheetFooter, TierRow, TierRowSkeleton } from "./parts";
 import type { TiersLoadState } from "./TiersStep";

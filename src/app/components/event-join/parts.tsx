@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode } from "react";
 import type { EventTicket } from "~/lib/api/types";
 import type { EventViewer } from "~/lib/app-api/types/events";
 import { summaryDateText } from "~/lib/event-join/dates";
@@ -16,8 +16,9 @@ import {
 import { type SaleDeadline, saleDeadline, saleEndLabel, saleEndNotice } from "~/lib/event-join/sale-deadline";
 import { truncatedText } from "~/lib/format/text";
 import { formatPriceRange } from "~/lib/format/money";
-import { Icon, type IconName } from "../ui/Icon";
-import { RichText } from "../ui/RichText";
+import { useNow } from "~/hooks/useNow";
+import { Icon, type IconName } from "~/components/ui/Icon";
+import { RichText } from "~/components/ui/RichText";
 
 // Shared pieces of the event join sheet (iOS JoinSheetComponents, EventTicketRowView, TicketSaleDeadline).
 
@@ -45,18 +46,6 @@ const NOTICE_ICONS: Record<JoinNotice["id"], IconName> = {
 
 export function noticeIcon(id: JoinNotice["id"]): IconName {
   return NOTICE_ICONS[id];
-}
-
-/** A clock that ticks every second while `active`; the time once otherwise. Renders after mount only. */
-export function useNow(active: boolean): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!active) return;
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, [active]);
-  return now;
 }
 
 /** iOS EventSummaryCard: the first photo, the title and price, then when and where. */
