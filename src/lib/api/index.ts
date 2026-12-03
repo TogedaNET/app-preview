@@ -1,6 +1,6 @@
 import "server-only";
-import type { NextRequest, NextResponse } from "next/server";
-import { type VerifiedUser, verifyAuth } from "~/lib/auth/verify-jwt";
+import { type NextRequest, NextResponse } from "next/server";
+import { type VerifiedUser, verifyAccessToken } from "~/lib/auth/verify-jwt";
 import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
 import { clubsService } from "./services/clubs";
@@ -39,10 +39,12 @@ export async function userApi(
   | { api: TogedaApi; user: VerifiedUser; error?: never }
   | { error: NextResponse; api?: never; user?: never }
 > {
-  const auth = await verifyAuth(req);
-  if (auth.error) return { error: auth.error };
+  // Until phase 2 of 0.2 moves the session into cookies.
+  const token = /^Bearer\s+(\S+)$/.exec(req.headers.get("Authorization") ?? "")?.[1];
+  const verified = token ? await verifyAccessToken(token) : null;
+  if (!token || !verified) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   return {
-    api: createTogedaApi({ kind: "user", token: auth.token }),
-    user: auth.user,
+    api: createTogedaApi({ kind: "user", token }),
+    user: verified.user,
   };
 }

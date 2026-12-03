@@ -28,8 +28,7 @@ export async function POST(req: NextRequest) {
     if (password) {
       let accessToken: string;
       try {
-        const authResult = await cognitoInitiateAuth(email, password);
-        accessToken = authResult.AuthenticationResult.AccessToken;
+        accessToken = (await cognitoInitiateAuth(email, password)).accessToken;
       } catch (err) {
         const error = err as Error;
         return NextResponse.json({ error: error.message }, { status: 400 });

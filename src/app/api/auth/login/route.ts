@@ -14,8 +14,7 @@ export async function POST(req: NextRequest) {
     if (parsed.error) return parsed.error;
     const { email, password } = parsed.data;
 
-    const authResult = await cognitoInitiateAuth(email, password);
-    const { AccessToken: accessToken, RefreshToken: refreshToken } = authResult.AuthenticationResult;
+    const { accessToken, refreshToken } = await cognitoInitiateAuth(email, password);
 
     const res = NextResponse.json<LoginResponse>({ success: true, token: accessToken });
     if (refreshToken) {
