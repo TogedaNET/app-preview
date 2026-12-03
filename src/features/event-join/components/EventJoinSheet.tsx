@@ -7,7 +7,7 @@ import { eventsApi } from "~/lib/app-api/events";
 import { participationApi } from "~/lib/app-api/participation";
 import type { EventViewer } from "~/lib/app-api/types/events";
 import { banMessage, isAccountBlocked } from "~/lib/app-api/errors";
-import { MEMBERSHIP_STILL_ACTIVATING, gateClubFromMembership } from "~/features/club-membership/logic/gate";
+import { MEMBERSHIP_STILL_ACTIVATING } from "~/features/club-membership/logic/gate";
 import type { ArrivalResult } from "../logic/arrival";
 import { failureMessage } from "~/lib/app-api/errors";
 import { friendlyPaymentError } from "~/features/payments/logic/errors";
@@ -23,33 +23,26 @@ import {
   assumeStartedOrEnded,
   blockedReason,
   eventSteps,
-  hasTierGate,
   isCompactSheet,
   isRemoved,
   isTicketedEvent,
-  joinSteps,
   outcomeAfter,
   pageTitle,
   payTitle,
   progress,
   removedMessage,
-  sheetEntry,
 } from "../logic/rules";
 import { MembershipSheet } from "~/features/club-membership/components/MembershipSheet";
 import { BlockedPage, RemovedPage } from "~/features/club-membership/components/SimplePages";
 import { stripeFor } from "~/features/payments/components/LazyStripeCheckout";
 import { SheetBody, SheetFrame, SheetHeader } from "~/components/ui/Sheet";
-import { FlatCheckoutPage, PaymentPage, TicketCheckoutPage, TicketsPage } from "./checkout";
-import {
-  CancelRequestPage,
-  ConfirmArrivalPage,
-  DetailsPage,
-  HostActionPage,
-  HowItWorksPage,
-  LeavePage,
-  ResultPage,
-  StatusPage,
-} from "./pages";
+import { FlatCheckoutPage } from "./checkout/FlatCheckoutPage";
+import { PaymentPage } from "./checkout/PaymentPage";
+import { TicketCheckoutPage } from "./checkout/TicketCheckoutPage";
+import { TicketsPage } from "./checkout/TicketsPage";
+import { DetailsPage, HowItWorksPage, ResultPage } from "./pages/JoinPages";
+import { CancelRequestPage, ConfirmArrivalPage, HostActionPage, LeavePage, StatusPage } from "./pages/ManagePages";
+import { planFrom } from "../logic/plan";
 import { type Prepared, fetchEvent, loadTickets, refreshAfterPayment } from "../hooks/prepare";
 import { type CartLine, useTicketCheckout } from "../hooks/useTicketCheckout";
 
@@ -66,23 +59,6 @@ type Payment = {
 };
 
 type AnyFailure = { ok: false; status: number; data: { error?: string; code?: string } };
-
-/** The page the sheet opens on and the steps it plans (iOS EventSheetEntry + planJoin). */
-function planFrom(p: Prepared, initialPage: JoinPage | null): { stack: JoinPage[]; journey: JoinStep[] } {
-  if (p.blocked) return { stack: [{ kind: "blocked" }], journey: [] };
-  if (initialPage) return { stack: [initialPage], journey: [] };
-  const now = new Date();
-  const clubBanned = p.membership?.club.bannedForCurrentUser ?? p.event.clubBannedForCurrentUser;
-  const entry = sheetEntry(p.event, p.event.isOwner, clubBanned, now);
-  if (entry) return { stack: [entry], journey: [] };
-  // Without the club its membership can't be checked; an event that can't be joined anyway still explains why.
-  if (hasTierGate(p.event) && !p.membership && !blockedReason(p.event, now)) {
-    return { stack: [{ kind: "clubUnavailable" }], journey: [] };
-  }
-  const gate = p.membership ? gateClubFromMembership(p.membership) : null;
-  const journey = joinSteps(p.event, gate, p.tickets?.length ?? null, now);
-  return { stack: [{ kind: journey[0] ?? "details" }], journey };
-}
 
 /**
  * The one sheet for an event (iOS EventJoinSheet + EventJoinModel): join with any club, membership,

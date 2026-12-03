@@ -4,11 +4,21 @@ import { useGoogleLogin } from "@react-oauth/google";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
-import type { Area } from "react-easy-crop";
 import { useAuth } from "~/lib/session/AuthContext";
 import { authApi } from "~/lib/app-api/auth";
-import { uploadsApi } from "~/lib/app-api/uploads";
 import type { ProfileRequest } from "~/lib/app-api/types/auth";
+import { useCityAutocomplete } from "../hooks/useCityAutocomplete";
+import { usePhotoCrop } from "../hooks/usePhotoCrop";
+import { EnvelopeIcon, GoogleIcon, SpinnerIcon } from "./icons";
+import {
+  hasAge18,
+  isValidEmail,
+  isValidName,
+  isValidPassword,
+  passwordChecks,
+  validAge,
+  validDate,
+} from "../logic/validation";
 
 /** No gender picked yet; the form requires one before it submits. */
 const NO_GENDER: ProfileRequest["gender"] | "" = "";
@@ -29,94 +39,6 @@ interface Props {
   onProfileCreated?: () => void;
   initialScreen?: Screen;
   required?: boolean;
-}
-
-// ── Validation ────────────────────────────────────────────────────────────────
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function passwordChecks(pw: string) {
-  return {
-    length: pw.length >= 8,
-    upper: /[A-Z]/.test(pw),
-    lower: /[a-z]/.test(pw),
-    number: /[0-9]/.test(pw),
-    special: /[\^$*.[\]{}()?\-"!@#%&/\\,><':;|_~+=]/.test(pw),
-    noSpace: !/\s/.test(pw),
-  };
-}
-
-function isValidPassword(pw: string): boolean {
-  return Object.values(passwordChecks(pw)).every(Boolean);
-}
-
-function containsOnlyLetters(s: string): boolean {
-  return /^[\p{L}\s]+$/u.test(s);
-}
-
-function isValidName(name: string): boolean {
-  const trimmed = name.trim();
-  return trimmed.length >= 3 && containsOnlyLetters(trimmed);
-}
-
-function validDate(day: string, month: string, year: string): boolean {
-  const d = parseInt(day, 10);
-  const m = parseInt(month, 10);
-  const y = parseInt(year, 10);
-  if (isNaN(d) || isNaN(m) || isNaN(y)) return false;
-  const date = new Date(y, m - 1, d);
-  return (
-    date.getFullYear() === y &&
-    date.getMonth() === m - 1 &&
-    date.getDate() === d
-  );
-}
-
-function hasAge18(day: string, month: string, year: string): boolean {
-  const d = parseInt(day, 10);
-  const m = parseInt(month, 10);
-  const y = parseInt(year, 10);
-  const birth = new Date(y, m - 1, d);
-  const now = new Date();
-  const age18 = new Date(birth.getFullYear() + 18, birth.getMonth(), birth.getDate());
-  return now >= age18;
-}
-
-function validAge(day: string, month: string, year: string): boolean {
-  const y = parseInt(year, 10);
-  const currentYear = new Date().getFullYear();
-  return y >= currentYear - 120;
-}
-
-
-// ── Icons ─────────────────────────────────────────────────────────────────────
-
-function SpinnerIcon() {
-  return (
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-  );
-}
-
-
-function EnvelopeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-14 w-14 text-white/70" stroke="currentColor" strokeWidth={1.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
-    </svg>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg">
-      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-    </svg>
-  );
 }
 
 // ── Shared form input styles ─────────────────────────────────────────────────
@@ -160,32 +82,6 @@ export default function AuthModal({
 
   const regMonthRef = useRef<HTMLInputElement>(null);
   const regYearRef = useRef<HTMLInputElement>(null);
-const photoInputRef = useRef<HTMLInputElement>(null);
-  const [cropSrc, setCropSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-
-  // ── Location autocomplete ─────────────────────────────────────────────────
-  const [cityInput, setCityInput] = useState("");
-  const [citySuggestions, setCitySuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
-  const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
-  const [regLocation, setRegLocation] = useState<{
-    display: string;
-    name: string;
-    address: string;
-    city: string;
-    state: string;
-    country: string;
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const autocompleteServiceRef = useRef<google.maps.places.AutocompleteService | null>(null);
-  const placesServiceRef = useRef<google.maps.places.PlacesService | null>(null);
-  const cityInputRef = useRef<HTMLInputElement>(null);
-  const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPw, setShowLoginPw] = useState(false);
@@ -224,6 +120,22 @@ const photoInputRef = useRef<HTMLInputElement>(null);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
 
   const [verifyCode, setVerifyCode] = useState("");
+
+  const { cityInput, citySuggestions, cityDropdownOpen, setCityDropdownOpen, regLocation, cityInputRef, handleCityInput, handleCitySelect } =
+    useCityAutocomplete(screen);
+  const {
+    photoInputRef,
+    cropSrc,
+    setCropSrc,
+    crop,
+    setCrop,
+    zoom,
+    setZoom,
+    setCroppedAreaPixels,
+    uploadingPhoto,
+    handlePhotoChange,
+    confirmCrop,
+  } = usePhotoCrop({ onUploaded: (url) => setRegForm((f) => ({ ...f, photoUrl: url })), onError: setError });
 
 
   // Pre-fill email from localStorage when resuming a pending verification
@@ -494,181 +406,6 @@ const photoInputRef = useRef<HTMLInputElement>(null);
       setError("Network error. Please try again.");
     } finally {
       setLoading(false);
-    }
-  }
-
-  // ── Google Places ────────────────────────────────────────────────────────────
-  useEffect(() => {
-    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    if (!apiKey || autocompleteServiceRef.current) return;
-    if (typeof google !== "undefined" && google.maps?.places) {
-      autocompleteServiceRef.current = new google.maps.places.AutocompleteService();
-      placesServiceRef.current = new google.maps.places.PlacesService(document.createElement("div"));
-      return;
-    }
-    const existing = document.querySelector('script[src*="maps.googleapis.com"][src*="language=en"]');
-    if (existing) {
-      if (typeof google !== "undefined" && google.maps?.places) {
-        autocompleteServiceRef.current = new google.maps.places.AutocompleteService();
-        placesServiceRef.current = new google.maps.places.PlacesService(document.createElement("div"));
-      } else {
-        existing.addEventListener("load", () => {
-          autocompleteServiceRef.current = new google.maps.places.AutocompleteService();
-          placesServiceRef.current = new google.maps.places.PlacesService(document.createElement("div"));
-        });
-      }
-      return;
-    }
-    // Remove any old script without language=en
-    document.querySelectorAll('script[src*="maps.googleapis.com"]').forEach((s) => s.remove());
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places&language=en`;
-    script.async = true;
-    script.onload = () => {
-      autocompleteServiceRef.current = new google.maps.places.AutocompleteService();
-      placesServiceRef.current = new google.maps.places.PlacesService(document.createElement("div"));
-    };
-    document.head.appendChild(script);
-  }, []);
-
-  // ── Auto-fill location from browser geolocation ──────────────────────────
-  useEffect(() => {
-    if (screen !== "registerDetails" && screen !== "googleProfile") return;
-    if (regLocation) return;
-    if (!navigator.geolocation) return;
-
-    navigator.geolocation.getCurrentPosition((pos) => {
-      const { latitude, longitude } = pos.coords;
-      void fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=en`,
-        { headers: { "User-Agent": "togeda-web-app" } }
-      )
-        .then((r) => r.json())
-        .then((data: { address?: { city?: string; town?: string; village?: string; state?: string; country?: string }; display_name?: string }) => {
-          const addr = data.address ?? {};
-          const city = addr.city ?? addr.town ?? addr.village ?? "";
-          const state = addr.state ?? "";
-          const country = addr.country ?? "";
-          if (!city) return;
-          const display = [city, state, country].filter(Boolean).join(", ");
-          setRegLocation({ display, name: city, address: display, city, state, country, latitude, longitude });
-          setCityInput(display);
-        });
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen]);
-
-  function handleCityInput(value: string) {
-    setCityInput(value);
-    if (regLocation) setRegLocation(null);
-    if (cityDebounceRef.current) clearTimeout(cityDebounceRef.current);
-    if (!value.trim()) {
-      setCitySuggestions([]);
-      setCityDropdownOpen(false);
-      return;
-    }
-    cityDebounceRef.current = setTimeout(() => {
-      if (!autocompleteServiceRef.current) return;
-      void autocompleteServiceRef.current.getPlacePredictions(
-        { input: value, types: ["(cities)"] },
-        (predictions, status) => {
-          if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
-            setCitySuggestions(predictions.slice(0, 4));
-            setCityDropdownOpen(true);
-          } else {
-            setCitySuggestions([]);
-            setCityDropdownOpen(false);
-          }
-        }
-      );
-    }, 500);
-  }
-
-  function handleCitySelect(prediction: google.maps.places.AutocompletePrediction) {
-    if (!placesServiceRef.current) return;
-    placesServiceRef.current.getDetails(
-      { placeId: prediction.place_id, fields: ["address_components", "formatted_address", "geometry", "name"] },
-      (place, status) => {
-        if (status !== google.maps.places.PlacesServiceStatus.OK || !place) return;
-        let city = "";
-        let state = "";
-        let country = "";
-        for (const comp of place.address_components ?? []) {
-          if (comp.types.includes("locality") || comp.types.includes("postal_town")) city = comp.long_name;
-          else if (comp.types.includes("administrative_area_level_1")) state = comp.long_name;
-          else if (comp.types.includes("country")) country = comp.long_name;
-        }
-        if (!city) city = place.name ?? prediction.structured_formatting.main_text;
-        const lat = place.geometry?.location?.lat() ?? 0;
-        const lng = place.geometry?.location?.lng() ?? 0;
-        const display = prediction.description;
-        const name = place.name ?? city;
-        const address = place.formatted_address ?? display;
-        setRegLocation({ display, name, address, city, state, country, latitude: lat, longitude: lng });
-        setCityInput(display);
-        setCitySuggestions([]);
-        setCityDropdownOpen(false);
-      }
-    );
-  }
-
-  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = ""; // allow re-picking the same file
-    const reader = new FileReader();
-    reader.onload = () => {
-      setCropSrc(reader.result as string);
-      setCrop({ x: 0, y: 0 });
-      setZoom(1);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  async function getCroppedBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> {
-    const image = new window.Image();
-    image.src = imageSrc;
-    await new Promise<void>((resolve) => { image.onload = () => resolve(); });
-    const canvas = document.createElement("canvas");
-    canvas.width = 600;
-    canvas.height = 1000;
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(image, pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height, 0, 0, 600, 1000);
-    return new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("Canvas toBlob failed"));
-      }, "image/jpeg", 0.9);
-    });
-  }
-
-  async function confirmCrop() {
-    if (!cropSrc || !croppedAreaPixels) return;
-    setCropSrc(null);
-    setUploadingPhoto(true);
-    try {
-      const blob = await getCroppedBlob(cropSrc, croppedAreaPixels);
-      const token = localStorage.getItem("togeda_token");
-      const uuid = `WEB_${crypto.randomUUID()}`;
-
-      const formData = new FormData();
-      formData.append("file", blob, `${uuid}.jpeg`);
-      formData.append("bucketName", "togeda-profile-photos");
-      formData.append("keyName", uuid);
-
-      const res = await uploadsApi.uploadPhoto(token, formData);
-
-      if (!res.ok) {
-        setError("Photo upload failed. Please try again.");
-        return;
-      }
-
-      const { url } = res.data;
-      setRegForm((f) => ({ ...f, photoUrl: url }));
-    } catch {
-      setError("Photo upload failed. Please try again.");
-    } finally {
-      setUploadingPhoto(false);
     }
   }
 

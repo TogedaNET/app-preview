@@ -1,8 +1,6 @@
 "use client";
 
-import type { loadStripe } from "@stripe/stripe-js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClubMemberRole, StripePaymentSheet } from "~/lib/api/types";
 import { clubsApi } from "~/lib/app-api/clubs";
 import { participationApi } from "~/lib/app-api/participation";
 import type { ClubMembershipResponse, ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
@@ -10,8 +8,6 @@ import type { CheckoutMode, CheckoutOutcome } from "../logic/checkout";
 import {
   assumeJoined,
   assumeRequestCancelled,
-  CLUB_REMOVED_MESSAGE,
-  type ClubEntryFacts,
   type ClubJoinStep,
   type ClubSheetPage,
   clubSheetEntry,
@@ -21,7 +17,6 @@ import { banMessage, isAccountBlocked } from "~/lib/app-api/errors";
 import { formatLongDate, parseDateTime } from "~/lib/format/dates";
 import {
   EVENT_CLUB_REMOVED_MESSAGE,
-  type GateClub,
   MEMBERSHIP_STARTS_LATER,
   MEMBERSHIP_STILL_ACTIVATING,
   membershipSteps,
@@ -44,6 +39,20 @@ import { LazyStripeCheckout } from "~/features/payments/components/LazyStripeChe
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { Sheet, SheetBody, SheetHeader } from "~/components/ui/Sheet";
 import { Spinner } from "~/components/ui/Spinner";
+import {
+  COMPACT,
+  type Data,
+  type Page,
+  type PendingAction,
+  SIGNED_OUT,
+  type Viewer,
+  asSheetPage,
+  gateFacts,
+  pageFor,
+  publicFrom,
+  viewerFromMembership,
+  viewerFromStatus,
+} from "../logic/sheet-model";
 import { CheckoutStep } from "./CheckoutStep";
 import { stripeFor } from "~/features/payments/components/LazyStripeCheckout";
 import { type ManagerBusy, ManagerView } from "./ManagerView";
@@ -64,30 +73,6 @@ import {
 import { TiersStep, type TiersLoadState } from "./TiersStep";
 
 const StripeCheckout = LazyStripeCheckout;
-
-type Page =
-  | { kind: "loading" }
-  | { kind: "activating" }
-  | { kind: "request" }
-  | { kind: "join" }
-  | { kind: "tiers" }
-  | { kind: "review"; tierId: string }
-  | { kind: "resultJoined" }
-  | { kind: "resultRequested" }
-  | { kind: "clubRequested" }
-  | { kind: "leave" }
-  | { kind: "cancelRequest" }
-  | { kind: "owner" }
-  | { kind: "removed"; message: string }
-  | { kind: "blocked" }
-  | { kind: "clubUnavailable" }
-  | { kind: "manager" }
-  | { kind: "managerCheckout"; tierId: string }
-  | { kind: "priceChange" }
-  | { kind: "updateCard"; sheet: StripePaymentSheet; promise: ReturnType<typeof loadStripe> };
-
-/** A commit a signed-out visitor pressed; it runs once they're signed in. */
-type PendingAction = { kind: "request" } | { kind: "join" } | { kind: "joinFree"; tierId: string } | { kind: "review"; tierId: string };
 
 export type MembershipSheetContext =
   | {
@@ -112,122 +97,7 @@ export type MembershipSheetContext =
       returnUrl: string;
     };
 
-/** The viewer's standing in the club, kept fresh after every action. */
-type Viewer = ClubEntryFacts & {
-  currentUserRole: ClubMemberRole | "NORMAL" | null | undefined;
-  isOwner: boolean;
-  subscriptionTierId: string | null;
-  subscriptionTierName: string | null;
-};
-
-type Data = Pick<ClubMembershipResponse, "tiers" | "subscription" | "pendingPriceChange" | "tiersLoadFailed">;
-
-const SIGNED_OUT: Omit<Viewer, "askToJoin" | "hasTiers" | "membersCount"> = {
-  currentUserStatus: "NOT_PARTICIPATING",
-  currentUserRole: null,
-  bannedForCurrentUser: false,
-  isOwner: false,
-  subscriptionTierId: null,
-  subscriptionTierName: null,
-};
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function viewerFromStatus(status: ClubStatusResponse): Viewer {
-  return {
-    currentUserStatus: status.currentUserStatus,
-    currentUserRole: status.currentUserRole,
-    askToJoin: status.askToJoin,
-    hasTiers: status.hasTiers,
-    bannedForCurrentUser: status.bannedForCurrentUser,
-    membersCount: status.membersCount,
-    isOwner: status.isOwner,
-    subscriptionTierId: status.subscriptionTierId,
-    subscriptionTierName: status.subscriptionTierName,
-  };
-}
-
-function viewerFromMembership(m: ClubMembershipResponse): Viewer {
-  return {
-    currentUserStatus: m.club.currentUserStatus,
-    currentUserRole: m.club.currentUserRole,
-    askToJoin: m.club.askToJoin,
-    hasTiers: m.club.hasTiers,
-    bannedForCurrentUser: m.club.bannedForCurrentUser,
-    membersCount: m.club.membersCount,
-    isOwner: m.isOwner,
-    subscriptionTierId: m.subscription?.tierId ?? null,
-    subscriptionTierName: m.subscription?.tierName ?? null,
-  };
-}
-
-/** The club facts the pages show, from a loaded membership. */
-function publicFrom(m: ClubMembershipResponse): PublicClub {
-  return {
-    id: m.club.id,
-    title: m.club.title,
-    image: m.club.image,
-    place: m.club.place,
-    askToJoin: m.club.askToJoin,
-    hasTiers: m.club.hasTiers,
-    membersCount: m.club.membersCount,
-  };
-}
-
-const gateFacts = (v: Viewer): GateClub => ({
-  currentUserStatus: v.currentUserStatus,
-  currentUserRole: v.currentUserRole,
-  askToJoin: v.askToJoin,
-  subscriptionTierId: v.subscriptionTierId,
-});
-
-function pageFor(step: ClubSheetPage): Page {
-  switch (step) {
-    case "request":
-    case "join":
-    case "tiers":
-    case "leave":
-    case "cancelRequest":
-    case "owner":
-      return { kind: step };
-    case "review":
-      return { kind: "tiers" };
-    case "resultJoined":
-      return { kind: "resultJoined" };
-    case "resultRequested":
-      return { kind: "resultRequested" };
-    case "removed":
-      return { kind: "removed", message: CLUB_REMOVED_MESSAGE };
-  }
-}
-
-function asSheetPage(page: Page): ClubSheetPage | null {
-  switch (page.kind) {
-    case "request":
-    case "join":
-    case "tiers":
-    case "review":
-    case "resultJoined":
-    case "resultRequested":
-      return page.kind;
-    default:
-      return null;
-  }
-}
-
-const COMPACT: ReadonlySet<Page["kind"]> = new Set([
-  "request",
-  "join",
-  "leave",
-  "cancelRequest",
-  "owner",
-  "removed",
-  "blocked",
-  "clubUnavailable",
-  "resultJoined",
-  "resultRequested",
-  "clubRequested",
-]);
 
 /**
  * The one sheet for a club's membership: joining (request, free join, tier pick and checkout),
