@@ -61,7 +61,7 @@ Colours are the role tokens of ARCHITECTURE §8 (`src/styles/globals.css`), neve
 
 ## UI primitives (`src/components/ui/`)
 
-Most of the primitives below exist in `src/components/ui/` (tickets 0.1 and 0.6; its README lists them). `Avatar` and `Menu` come with 0.7, `Field`, `Switch` and `Tabs` with 1.1, and the skeleton shapes with the list tickets. Use the primitive; if old code still has a copy of its own, note it as a follow-up.
+Most of the primitives below exist in `src/components/ui/` (tickets 0.1 and 0.6; its README lists them). `Avatar` and `Menu` came with 0.7; `Field`, `Switch` and `Tabs` come with 1.1, and the skeleton shapes with the list tickets. Use the primitive; if old code still has a copy of its own, note it as a follow-up.
 
 - **Look first.** Check `src/components/ui/` for what earlier ports created. Use it, and extend it (a new variant or prop) rather than fork it.
 - **Create on first need.** If the feature needs one of the primitives below and it doesn't exist, create it there with the established classes above, then use it.
@@ -118,7 +118,7 @@ Most of the primitives below exist in `src/components/ui/` (tickets 0.1 and 0.6;
 | Add to calendar (EventKit) | A "Google Calendar" link plus an `.ics` download | |
 | `ShareLink` | `navigator.share` when available, else copy the link with a "Link copied" toast | |
 | Stripe PaymentSheet | `StripeCheckout` inside the `Sheet` | |
-| Tab bar | The app shell from ticket 0.7 (`src/components/layout/`): bottom tabs on phones, a sidebar on desktop (ARCHITECTURE §8). | |
+| Tab bar | The app shell (`src/components/layout/`, ticket 0.7): bottom tabs on phones, a rail then a sidebar from 768 px (ARCHITECTURE §8). A page renders `TopBar` (`back`, `close`, `actions`) inside `PageContainer`. | A destination not built yet shows `AppOnlyState`. A fixed bottom bar sits at `bottom-(--tab-bar-height)`. |
 
 **Route or sheet?**
 - **A route** for content that can be linked to, shared, bookmarked or reloaded, and for anything long: lists with paging, profiles, settings, edit forms with more than a screen of fields.

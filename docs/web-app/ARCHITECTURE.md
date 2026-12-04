@@ -111,9 +111,9 @@ src/
 ├─ components/                       SHARED UI (never imports from features/)
 │  ├─ ui/                            primitives: Button, Sheet, ConfirmDialog, Menu, Field, Tabs, Avatar,
 │  │                                 Pill, Banner, Toast, Skeleton, Spinner, Icon, EmptyState, Switch…
-│  ├─ layout/                        AppShell, BottomTabBar, IconRail, Sidebar, RightRail, TopBar,
-│  │                                 PageContainer, BackButton
-│  ├─ app-store/                     the native app from the web: StoreModal, AppRedirect, GetTheAppBanner
+│  ├─ layout/                        AppShell, BottomTabBar, SideNav (rail → sidebar), TopBar, HomeTopBar,
+│  │                                 PageContainer, BackButton, GetTheAppBanner, SignedOutBar, ShellCounts
+│  ├─ app-store/                     the native app from the web: StoreModal, StoreButtons, AppOnlyState, AppRedirect
 │  ├─ lists/                         InfiniteList, PersonRow, PeopleList, ListSkeleton, SearchField
 │  ├─ entity/                        what event, club and user pages share: ImageGallery, HostRow,
 │  │                                 InfoRow, ParticipantScroller, LocationMap, ExpandableText, InterestChips
@@ -275,7 +275,7 @@ export const eventKeys = {
 | Behaviour | How |
 |---|---|
 | Defaults | `staleTime` 30 s, refetch when the tab is shown again (iOS refreshes on foreground). Reads retry once on a network error or a 5xx and never on a 4xx; writes never retry; a server prefetch never retries. Reads that belong to an open flow (`FLOW_READ`) refresh only when the flow asks. |
-| Sessions | One client per tab (every `useQuery` keeps the client it started with, so it is never swapped). `QueryProvider` empties it while rendering the moment the session changes (sign-in, sign-out, a 401), before any component reads or fetches; per-user data shows only while signed in. |
+| Sessions | One client per tab (every `useQuery` keeps the client it started with, so it is never swapped). `QueryProvider` empties it while rendering the moment the session changes (sign-in, sign-out, a 401), before any component reads or fetches; per-user data shows only while signed in. After that render it reads again what is still shown and enabled (signed in again: the About-you step), ticket 0.7. |
 | Paging | `usePagedList` (`hooks/`), the port of iOS `PagedListViewModel`, on `useInfiniteQuery`: dedupe by id, a refresh swaps in page 0 alone once it arrives (`refreshPagedList`: cancel what's loading, then `infiniteQuery({ pages: 1 })`), a failed page makes Load more a manual retry, no automatic retry. Page size 15 unless iOS says otherwise. A list opened again with rows older than 30 s refreshes; coming back to the tab doesn't (iOS keeps every page until a pull, so nobody loses their place). After a change, call `refreshPagedList`, not `invalidateQueries` (which would refetch every loaded page). |
 | Mutations | Writes are direct `*Api` calls in the flow; afterwards the flow writes the fresh read into the cache (`setQueryData`) or invalidates the keys it touched, then `router.refresh()`. `useMutation`, optimistic where iOS is (like, save, pin, vote, archive) and rolled back with iOS's message, arrives with 2.1. |
 | Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries), each try a `readFresh`. |
@@ -363,7 +363,7 @@ A nonce-based CSP makes every page render dynamically, which the per-user pages 
 - **Icons** are `Icon` (Heroicons outline by name) and `BrandIcon` (Google, Apple, Google Play); the same test refuses an inline `<svg>` anywhere else.
 
 **Phone (< 768 px), the iOS shell:**
-- **Bottom tab bar:** Home, Map, Create (+), Messages (unread badge), Profile (avatar).
+- **Bottom tab bar:** Home, Map, Create (+), Chats (iOS's name for the inbox at `/messages`; unread badge), Profile (avatar).
   - Icons only, with `aria-label`s.
   - 49 px plus `env(safe-area-inset-bottom)`, a glass bar with a hairline top.
   - Tapping the active tab scrolls to the top; on Home it also closes search.
@@ -374,7 +374,7 @@ A nonce-based CSP makes every page render dynamically, which the per-user pages 
 - **Sheets:** bottom sheets with a drag handle.
 - **Touch:** targets at least 44 px, inputs at 16 px (no iOS zoom), `100dvh`, `viewport-fit=cover`, `theme-color` = canvas.
 
-**Tablet (768–1023 px):** a 72 px icon rail with the same destinations plus Search and Notifications. Content is centered.
+**Tablet (768–1023 px):** a 72 px icon rail with the same destinations plus Search and Notifications. Content is centered. The rail and the sidebar are one `SideNav` that widens at 1024 px.
 
 **Desktop (≥ 1024 px):**
 - **Sidebar (244 px):** logo; Home, Search, Map, Messages, Notifications, Create, Profile; Settings at the bottom.
@@ -384,12 +384,14 @@ A nonce-based CSP makes every page render dynamically, which the per-user pages 
   - Event and club pages are two columns.
   - Messages are two panes (a 360 px inbox beside the room).
   - The map is full-bleed with a side list of visible events instead of the bottom carousel.
-- **Right rail (≥ 1280 px)** on Home: friends' activity and your upcoming events.
+- **Right rail (≥ 1280 px)** on Home: friends' activity and your upcoming events. A page-level column, built by 2.1.
 - **Desktop affordances:** hover states, visible focus, Escape closes, `/` focuses search.
 
-**Get the app:** a dismissible banner on phones only, hidden for 30 days after it's closed. The user agent is read only to pick the store link, never to choose a layout.
+**Get the app:** a dismissible banner on phones only, hidden for 30 days after it's closed (a cookie the `(main)` layout reads, so the first paint is right), and never in the installed web app. The user agent is read only to pick the store link, never to choose a layout.
 
-**PWA:** `manifest.ts` (name, icons, `display: standalone`, theme colour) and Apple touch icons, so "Add to Home Screen" opens full screen. No service worker until web push.
+**Signed out** (decided 2026-12-04): no navigation. `/` is the welcome page (iOS `IntroView`); other pages get a slim bar with the logo and Log in (Get the app from 768 px). Log out lives on the Settings page, as on iOS.
+
+**PWA:** `manifest.ts` (name, icons, `display: standalone`, theme colour), `icon.png`, `apple-icon.png` and `favicon.ico` from the iOS app icon, `viewport-fit=cover` and a black status bar, so "Add to Home Screen" opens full screen. No service worker until web push.
 
 ## 9. Realtime (Stage 7)
 

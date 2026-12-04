@@ -1,17 +1,27 @@
 import "~/styles/globals.css";
 
-import { Suspense } from "react";
-import { type Metadata } from "next";
+import { type Metadata, type Viewport } from "next";
 import { Geist } from "next/font/google";
 import { getSession, toSessionUser } from "~/lib/auth/session";
 import { SessionProvider } from "~/lib/session/SessionProvider";
 import { QueryProvider } from "~/lib/query/QueryProvider";
+import { NavigationTracker } from "~/components/layout/BackButton";
+import { AccountChecks } from "~/features/auth/components/AccountChecks";
 import GoogleProvider from "~/features/auth/components/GoogleProvider";
-import UserBadge from "~/features/auth/components/UserBadge";
 
+// The icons are the files next to this one (icon.png, apple-icon.png, favicon.ico) and manifest.ts.
 export const metadata: Metadata = {
   title: "Togeda App Preview",
-  icons: [{ rel: "icon", url: "/favicon.ico" }],
+  applicationName: "Togeda",
+  // Added to the Home Screen it opens full screen, under a black status bar.
+  appleWebApp: { capable: true, title: "Togeda", statusBarStyle: "black" },
+};
+
+/** `canvas` (stone-950) colours the browser's bars; `cover` lets the shell pad for the notch and home indicator. */
+export const viewport: Viewport = {
+  themeColor: "#0c0a09",
+  colorScheme: "dark",
+  viewportFit: "cover",
 };
 
 const geist = Geist({
@@ -30,9 +40,8 @@ export default async function RootLayout({
         <GoogleProvider>
           <SessionProvider initialUser={session ? toSessionUser(session.user) : null}>
             <QueryProvider>
-              <Suspense fallback={null}>
-                <UserBadge />
-              </Suspense>
+              <NavigationTracker />
+              <AccountChecks />
               {children}
             </QueryProvider>
           </SessionProvider>

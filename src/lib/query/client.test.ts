@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AppApiError } from "~/lib/app-api/errors";
-import { emptyCache, makeQueryClient, readFresh, shouldRetry, tabQueryClient } from "./client";
+import { emptyCache, makeQueryClient, readEmptiedAgain, readFresh, shouldRetry, tabQueryClient } from "./client";
 
 describe("shouldRetry", () => {
   it("retries a network error or a 5xx once", () => {
@@ -62,6 +62,52 @@ describe("emptyCache", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(seen.at(-1), "what shows it hears that it's gone").toBeUndefined();
     unsubscribe();
+  });
+});
+
+describe("readEmptiedAgain", () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("reads again what is still shown and enabled after the cache was emptied (signed in again)", async () => {
+    const client = new QueryClient();
+    let profile = "A's profile";
+    const queryFn = vi.fn(() => profile);
+    const observer = new QueryObserver(client, { queryKey: ["users", "me"], queryFn });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await tick();
+    expect(client.getQueryData(["users", "me"])).toBe("A's profile");
+
+    profile = "the saved profile";
+    emptyCache(client);
+    await tick();
+    expect(observer.getCurrentResult().status, "nothing reads it again on its own").toBe("pending");
+    expect(observer.getCurrentResult().fetchStatus).toBe("idle");
+
+    await readEmptiedAgain(client);
+    expect(client.getQueryData(["users", "me"])).toBe("the saved profile");
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it("leaves a reader the change turned off, and one already reading, alone", async () => {
+    const client = new QueryClient();
+    const offFn = vi.fn(() => "status");
+    const off = new QueryObserver(client, { queryKey: ["events", "E1", "status"], queryFn: offFn, enabled: false });
+    let finish: (value: string) => void = () => undefined;
+    const readingFn = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+    const reading = new QueryObserver(client, { queryKey: ["clubs", "C1", "status"], queryFn: readingFn });
+    const unsubscribeOff = off.subscribe(() => undefined);
+    const unsubscribeReading = reading.subscribe(() => undefined);
+
+    await readEmptiedAgain(client);
+    finish("member");
+    await tick();
+
+    expect(offFn).not.toHaveBeenCalled();
+    expect(readingFn).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(["clubs", "C1", "status"])).toBe("member");
+    unsubscribeOff();
+    unsubscribeReading();
   });
 });
 

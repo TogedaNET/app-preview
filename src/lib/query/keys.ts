@@ -24,3 +24,9 @@ export const clubKeys = {
   membership: (clubId: string) => [...clubKeys.club(clubId), "membership"] as const,
   tierFees: (clubId: string, tierId: string) => [...clubKeys.club(clubId), "tiers", tierId, "fees"] as const,
 };
+
+export const userKeys = {
+  all: ["users"] as const,
+  /** The signed-in person's own profile (`/api/users/me`). */
+  me: () => [...userKeys.all, "me"] as const,
+};

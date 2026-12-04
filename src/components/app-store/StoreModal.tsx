@@ -2,25 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BrandIcon } from "~/components/ui/BrandIcon";
 import { Icon } from "~/components/ui/Icon";
+import { StoreButtons } from "./StoreButtons";
+import { type Platform, platformOf } from "./store-links";
 
 // The "get the app" and "contact the organizer" dialogs, and opening a page in the installed app.
 
-const APP_STORE_URL = "https://apps.apple.com/bg/app/togeda-friends-activities/id6737203832";
-const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.togeda.app";
 const DEEP_LINK_SCHEME = "togedaapp";
 const ANDROID_PACKAGE = "net.togeda.app";
 const ANDROID_API_HOST = "api.togeda.net";
 
-export type Platform = "ios" | "android" | "desktop" | "unknown";
+export type { Platform };
 
 export function detectPlatform(): Platform {
   if (typeof navigator === "undefined") return "unknown";
-  const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
-  if (/Android/i.test(ua)) return "android";
-  return "desktop";
+  return platformOf(navigator.userAgent);
 }
 
 export function PlusIcon() {
@@ -66,6 +62,7 @@ export function StoreModal({ type, onClose, variant = "join" }: { type: "event" 
         {/* Close */}
         <button
           onClick={onClose}
+          aria-label="Close"
           className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover transition-colors"
         >
           <Icon name="x-mark" className="h-4 w-4" strokeWidth={2} />
@@ -82,36 +79,7 @@ export function StoreModal({ type, onClose, variant = "join" }: { type: "event" 
           </div>
         </div>
 
-        {/* Store buttons */}
-        <div className="flex flex-col gap-3">
-          <a
-            href={APP_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-2xl bg-primary px-5 py-3.5 transition-all hover:bg-primary-hover active:scale-[0.98]"
-          >
-            <BrandIcon name="apple" className="h-7 w-7 shrink-0 fill-on-primary" />
-            <div className="flex-1">
-              <p className="text-[11px] font-medium text-fg-faint">Download on the</p>
-              <p className="text-base font-bold text-on-primary leading-tight">App Store</p>
-            </div>
-            <Icon name="chevron-right" className="h-4 w-4 text-fg-muted" strokeWidth={2} />
-          </a>
-
-          <a
-            href={PLAY_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-2xl bg-primary px-5 py-3.5 transition-all hover:bg-primary-hover active:scale-[0.98]"
-          >
-            <BrandIcon name="google-play" className="h-7 w-7 shrink-0" />
-            <div className="flex-1">
-              <p className="text-[11px] font-medium text-fg-faint">Get it on</p>
-              <p className="text-base font-bold text-on-primary leading-tight">Google Play</p>
-            </div>
-            <Icon name="chevron-right" className="h-4 w-4 text-fg-muted" strokeWidth={2} />
-          </a>
-        </div>
+        <StoreButtons />
       </div>
     </div>,
     document.body

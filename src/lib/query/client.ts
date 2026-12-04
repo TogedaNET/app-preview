@@ -61,6 +61,20 @@ export function emptyCache(client: QueryClient): void {
   }
 }
 
+/**
+ * After a session change, reads again what something still shows and nothing else will: an entry
+ * `emptyCache` emptied in place whose reader stayed enabled (signed in, then signed in again, as when
+ * the About-you step is saved), now empty and idle. Run after the render that emptied the cache, once
+ * the readers have their new options: a read the change turned on has started by itself, and one it
+ * turned off is disabled, so neither is asked again here.
+ */
+export function readEmptiedAgain(client: QueryClient): Promise<void> {
+  return client.refetchQueries(
+    { type: "active", predicate: (query) => query.state.status === "pending" && query.state.fetchStatus === "idle" },
+    { cancelRefetch: false },
+  );
+}
+
 let tab: { sessionKey: string | null; client: QueryClient } | null = null;
 
 /**

@@ -7,7 +7,19 @@ html, body {
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
+  /* A menu opening from its button (Menu). Animates `scale`, so a translate-centred menu keeps its place. */
+  --animate-menu-in: menu-in 140ms ease-out;
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      scale: 0.92;
+    }
+  }
 }
+
+/* The site opened from the Home Screen (the PWA): the Get-the-app banner hides there. */
+@custom-variant standalone (@media (display-mode: standalone));
 
 /*
  * The colour roles (ARCHITECTURE §8). Components use these, never raw stone-*, white or black:

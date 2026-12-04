@@ -6,7 +6,7 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ARCHITECTURE.md`: the decisions, folders, data flow, security, design system and shared building blocks.
 - `ROADMAP.md`: every iOS feature as staged tickets.
 
-**Status (2026-12-03):**
+**Status (2026-12-04):**
 - **Ticket 0.1 is done** on `web/0.1-restructure`: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
 - **Ticket 0.2 is done** on `web/0.2-session-cookies`:
   - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
@@ -24,8 +24,13 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - the event and club pages read a signed-in visitor's status on the server, so the Join button is right at first paint;
   - `usePagedList` (iOS `PagedListViewModel`, its tests ported) and `usePageStack` (both join sheets) are in `src/hooks/`;
   - the two join sheets are split into a shared flow hook, action hooks and a page switch.
+- **Ticket 0.7 is done** on `web/0.7-app-shell`:
+  - the route groups `(main)` (the app shell), `(focus)` (full-screen tasks) and `(auth)` (no pages until 1.1);
+  - `src/components/layout/`: the phone tab bar, the rail that widens into the sidebar at 1024 px, `TopBar`, `PageContainer`, the Get-the-app banner (closed for 30 days by a cookie); signed-out visitors get a slim bar instead of the navigation, and the iOS welcome page at `/`;
+  - `Avatar` and `Menu` (the Create menu) in `components/ui`; the manifest and icons;
+  - the destinations later tickets build are "coming to the web" pages; Log out is on `/settings`, as on iOS.
 - **What is still old:**
-  - there is no app shell (until 0.7)
+  - the event and club pages are outside the shell, with the floating `UserBadge` (until 0.8)
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
 
@@ -213,7 +218,7 @@ The details and the header values are in ARCHITECTURE §4, §6 and §7. The chec
 
 **Query cache**
 - On the server, only `requestQueryClient()` (one per request); never a module-level client, which would carry one person's data to the next.
-- In the browser, one client per tab: `QueryProvider` empties it the moment the session changes (sign-in, sign-out, a 401), and per-user data shows only while signed in. Never swap the client: every `useQuery` keeps the one it started with.
+- In the browser, one client per tab: `QueryProvider` empties it the moment the session changes (sign-in, sign-out, a 401), then reads again what is still on screen and enabled, and per-user data shows only while signed in. Never swap the client: every `useQuery` keeps the one it started with.
 - A prefetch ends up in the page's HTML: prefetch only what that viewer's own `/api` route would return them.
 - Nothing from the cache is persisted, and no devtools ship.
 
@@ -238,13 +243,14 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 
 **Layout by width**
 - **Phone (< 768 px), the iOS shell:**
-  - bottom tab bar: Home, Map, +, Messages, Profile
+  - bottom tab bar: Home, Map, +, Chats (iOS's name; the URL is `/messages`), Profile
   - a top bar per page
   - bottom sheets
   - 44 px touch targets
   - `dvh` units and safe-area insets
   - the tab bar hides in chat rooms and on `(focus)` routes
-- **Tablet (768–1023 px):** icon rail.
+- **Tablet (768–1023 px):** icon rail (the sidebar's narrow form: one `SideNav`).
+- **Signed out:** no navigation: a slim bar with the logo and Log in, and the welcome page at `/` (decided 2026-12-04).
 - **Desktop (≥ 1024 px):** labeled sidebar and a right rail ≥ 1280 px. Desktop is designed on purpose:
   - grids
   - two panes for messages

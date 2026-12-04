@@ -6,7 +6,7 @@ import type { ErrorResponse, SuccessResponse } from "./types/common";
 
 export const authApi = {
   /** 404 with `needsProfile` when the person has no profile yet. */
-  getMe: () => call<MeResponse, MeNotFoundResponse | ErrorResponse>("/api/users/me"),
+  getMe: (signal?: AbortSignal) => call<MeResponse, MeNotFoundResponse | ErrorResponse>("/api/users/me", { signal }),
 
   /** A profile that already exists counts as saved. */
   saveProfile: (body: ProfileRequest) =>

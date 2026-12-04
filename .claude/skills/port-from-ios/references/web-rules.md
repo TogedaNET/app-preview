@@ -130,4 +130,4 @@ They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1, 0.2
 | Exact coordinates sent to the browser for ask-to-join events | `src/app/event/page.tsx`, `src/app/club/page.tsx` → `src/components/entity/LocationMap.tsx` | Rule 6 | 3.1 |
 | The register screen asks for the browser's position as it opens (no user action) and sends it to `nominatim.openstreetmap.org` from the browser | `src/features/auth/hooks/useCityAutocomplete.ts` | Geolocation only after a user action; place lookups through `features/places` | 1.4, 1.5 |
 | No security headers (CSP, HSTS, frame-ancestors, nosniff, Referrer-Policy) | `next.config.js` | | 0.4 |
-| No `generateMetadata` / Open Graph on public pages; `/favicon.ico` missing | `src/app/event/page.tsx`, `src/app/club/page.tsx`, `src/app/layout.tsx` | New public pages get `generateMetadata` | 0.8 |
+| No `generateMetadata` / Open Graph on public pages (the icons and `/favicon.ico` came with 0.7) | `src/app/event/page.tsx`, `src/app/club/page.tsx`, `src/app/layout.tsx` | New public pages get `generateMetadata` | 0.8 |

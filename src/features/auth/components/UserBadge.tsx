@@ -1,27 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "~/lib/session/SessionProvider";
+import { meQuery } from "~/lib/query/users";
 import AuthModal from "./AuthModal";
 import { StoreModal } from "~/components/app-store/StoreModal";
-import type { UserInfo } from "~/lib/api/types";
-import { authApi } from "~/lib/app-api/auth";
 import { Icon } from "~/components/ui/Icon";
 
 const DEEP_LINK_SCHEME = "togedaapp";
 const ANDROID_PACKAGE = "net.togeda.app";
 const ANDROID_API_HOST = "api.togeda.net";
 
+/**
+ * The floating "Open in App" and account buttons of the pages outside the app shell (event, club,
+ * in-app) until 0.8 moves them in. The profile checks it used to run are AccountChecks now.
+ */
 export default function UserBadge() {
-  const { user, key: sessionKey, signOut } = useSession();
+  const { user, signOut } = useSession();
   const [open, setOpen] = useState(false);
-  const [info, setInfo] = useState<UserInfo | null>(null);
+  const info = useQuery({ ...meQuery(), enabled: user !== null }).data ?? null;
   const [showAuth, setShowAuth] = useState(false);
-  const [showProfileModal, setShowProfileModal] = useState(false);
   const [showStoreModal, setShowStoreModal] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const hasAutoOpenedModal = useRef(false);
   const storeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pathname = usePathname();
@@ -64,42 +66,6 @@ export default function UserBadge() {
     setShowStoreModal(true);
   }
 
-  const fetchInfo = useCallback(() => {
-    if (!sessionKey) return;
-    void authApi.getMe()
-      .then((r) => {
-        if (r.ok) setInfo(r.data);
-      })
-      .catch(() => undefined);
-  }, [sessionKey]);
-
-  // Fetch info + conditionally open profile modal when someone signs in
-  useEffect(() => {
-    if (!sessionKey) {
-      // Reset on logout
-      hasAutoOpenedModal.current = false;
-      setInfo(null);
-      return;
-    }
-    void authApi.getMe()
-      .then((r) => {
-        if (r.ok) {
-          const d = r.data;
-          const isDeleted = d.email === "deletedEmail" && d.firstName === "Deleted" && d.lastName === "user";
-          if (isDeleted) { void signOut(); return; }
-          setInfo(d);
-          if (!d.firstName && !hasAutoOpenedModal.current) {
-            hasAutoOpenedModal.current = true;
-            setShowProfileModal(true);
-          }
-        } else if (r.status === 404 && !hasAutoOpenedModal.current) {
-          hasAutoOpenedModal.current = true;
-          setShowProfileModal(true);
-        }
-      })
-      .catch(() => undefined);
-  }, [sessionKey, signOut]);
-
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
@@ -127,7 +93,7 @@ export default function UserBadge() {
             Log in
           </button>
         </div>
-        {showAuth && <AuthModal onClose={() => setShowAuth(false)} onProfileCreated={fetchInfo} />}
+        {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
         {showStoreModal && <StoreModal type={pageType ?? "event"} onClose={() => setShowStoreModal(false)} variant="explore" />}
       </>
     );
@@ -211,14 +177,6 @@ export default function UserBadge() {
             </button>
           </div>
         </div>
-      )}
-      {showProfileModal && (
-        <AuthModal
-          initialScreen="registerDetails"
-          required
-          onClose={() => setShowProfileModal(false)}
-          onProfileCreated={fetchInfo}
-        />
       )}
       {showStoreModal && <StoreModal type={pageType ?? "event"} onClose={() => setShowStoreModal(false)} variant="explore" />}
     </div>

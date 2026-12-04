@@ -43,7 +43,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
 | 0.5 | `query-layer` | M | 0.2 | ✓ | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
 | 0.6 | `design-tokens` | M | 0.1 | ✓ | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
-| 0.7 | `app-shell` | L | 0.5, 0.6 | | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
+| 0.7 | `app-shell` | L | 0.5, 0.6 | ✓ | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
 | 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
 | 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
 | **1** | **Accounts and profiles** | | | | |
@@ -306,6 +306,18 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - `GetTheAppBanner`: phones, dismissible for 30 days. `StoreModal` stays only for app-only actions.
 - `manifest.ts`, icons, `theme-color`, `viewport-fit=cover`.
 - **Verify:** the shell at 390, 768, 1024 and 1440; keyboard navigation of the nav; safe areas in the iOS simulator's Safari.
+- **Done** on `web/0.7-app-shell`, cut from `web/0.5-query-layer` (spec: `ios-port/app-shell/SPEC.md`).
+  - **Decided 2026-12-04:**
+    - signed-out visitors get a slim bar (logo, Log in, Get the app from 768 px) instead of the navigation; the welcome page has neither;
+    - the destinations later tickets build are "coming to the web" pages with the store buttons (`AppOnlyState`), each replaced by its ticket;
+    - Log out is on the Settings page, as on iOS; no account menu, so `Menu`'s first user is Create (+).
+  - **Built:**
+    - `components/layout/`: `AppShell`, `BottomTabBar`, `SideNav` (the 72 px rail widens into the 244 px sidebar at 1024 px), `TopBar`/`HomeTopBar`, `BackButton` + `NavigationTracker`, `PageContainer`, `GetTheAppBanner`, `SignedOutBar`, `ShellCounts` (0 until 6.2 and 7.1), `nav.ts` with its rules tested;
+    - `components/ui/Avatar` and `Menu`; `components/app-store/StoreButtons`, `AppOnlyState`;
+    - `features/auth`: `WelcomePage` (iOS `IntroView`, with its collage), `AccountChecks` (the profile checks `UserBadge` ran, now on every page), `SignInButton`; `features/settings/LogOutButton`; `lib/query/users.ts` (`meQuery`);
+    - `manifest.ts`, `icon.png`, `apple-icon.png`, `favicon.ico` from the iOS app icon; `viewport` (`theme-color`, `viewport-fit=cover`).
+  - **Small differences:** the inbox is labelled "Chats" (iOS's title); the banner remembers its close in a cookie, so the page renders right from the first paint; the right rail (≥ 1280 px) is a page-level column Home adds with 2.1; closing search when Home is tapped again comes with 2.6.
+  - **Also fixed (0.5's cache):** a read that stays enabled across a sign-in while already signed in (the About-you step) is read again after the cache is emptied (`readEmptiedAgain`, tested).
 
 ### 0.8 · Routes and links · `routes-and-links`
 
