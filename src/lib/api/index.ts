@@ -5,6 +5,7 @@ import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
 import { clubsService } from "./services/clubs";
 import { cognitoService } from "./services/cognito";
+import { mainService } from "./services/main";
 import { postsService } from "./services/posts";
 import { stripeService } from "./services/stripe";
 import { usersService } from "./services/users";
@@ -18,6 +19,7 @@ export function createTogedaApi(auth: ApiAuth) {
     users: usersService(client),
     cognito: cognitoService(client),
     stripe: stripeService(client),
+    main: mainService(client),
   };
 }
 

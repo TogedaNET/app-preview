@@ -165,7 +165,7 @@ describe("architecture (docs/web-app/ARCHITECTURE.md §3)", () => {
       .filter(
         (path) =>
           !path.endsWith(".test.ts") &&
-          (/^lib\/(api|auth|http)\//.test(path) || /^features\/[^/]+\/server\//.test(path)) &&
+          (/^lib\/(api|auth|config|http)\//.test(path) || /^features\/[^/]+\/server\//.test(path)) &&
           // Types only, so client components may `import type` them (CLAUDE.md, Backend API rule 1).
           path !== "lib/api/types.ts",
       );

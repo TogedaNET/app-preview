@@ -45,7 +45,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.6 | `design-tokens` | M | 0.1 | ✓ | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
 | 0.7 | `app-shell` | L | 0.5, 0.6 | ✓ | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
 | 0.8 | `routes-and-links` | M | 0.7 | ✓ | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
-| 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
+| 0.9 | `app-config` | S | 0.3 | ✓ | `/app/config` loader: off-platform link list and the device-blocking flag |
 | **1** | **Accounts and profiles** | | | | |
 | 1.1 | `auth-pages` | L | 0.8, B7 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
 | 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |

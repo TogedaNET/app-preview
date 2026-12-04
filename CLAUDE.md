@@ -38,6 +38,7 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - `shareUrl(kind, id)` in `src/lib/links/urls.ts` gives every share link, and `eventPath`/`clubPath` every internal link and payment return;
   - event and club pages have link previews and a canonical path URL (private ones are noindex); `robots.ts`, `sitemap.ts` (the home page only);
   - `error.tsx` per group ("We hit a snag", retrying by itself), the offline cover, and 404s inside the shell.
+- **Ticket 0.9 is done** on `web/0.9-app-config`: `getAppConfig()` (`src/lib/config/`, server-only) gives the off-platform link list and the device-blocking switch from `/app/config`, cached 5 minutes, with iOS's bundled list as the fallback.
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
 
