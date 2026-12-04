@@ -1,5 +1,5 @@
-// Runs before every page and /api request (see `config.matcher`): the CSRF check on /api writes,
-// the session refresh, the signed-in-only paths and the nonce CSP. The fixed security headers are
+// Runs before every page and /api request (see `config.matcher`): the legacy redirects, the CSRF
+// check on /api writes, the session refresh, the signed-in-only paths and the nonce CSP. The fixed security headers are
 // in next.config.js, so they reach the files this matcher skips too. On Node, not the edge: the
 // refresh needs node:crypto (SECRET_HASH) and the in-memory rate limiter.
 import { type NextRequest, NextResponse } from "next/server";
@@ -12,6 +12,7 @@ import { contentSecurityPolicy, newNonce } from "~/lib/http/csp";
 import { isAllowedApiRequest } from "~/lib/http/csrf";
 import { clientIp, hit } from "~/lib/http/rate-limit";
 import { loginPath } from "~/lib/links/returnTo";
+import { legacyRedirect } from "~/lib/links/urls";
 
 /** Pages that need a signed-in person; a signed-out visit goes to /login and comes back. None yet. */
 const SIGNED_IN_PATHS: readonly string[] = [];
@@ -26,6 +27,12 @@ const isSignedInPath = (pathname: string) =>
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const csp = contentSecurityPolicy(newNonce(), { dev: env.NODE_ENV === "development" });
+
+  // Legacy addresses move for good. Here, not in next.config.js redirects(), which would carry the
+  // old `?id=` along. Next needs an absolute Location and makes a same-origin one relative itself,
+  // so the server's bind address in req.nextUrl never reaches the browser.
+  const legacy = legacyRedirect(pathname, search);
+  if (legacy) return withCsp(NextResponse.redirect(new URL(legacy, req.nextUrl), 308), csp);
 
   if (pathname.startsWith("/api/") && !isAllowedApiRequest(req.method, req.headers)) {
     return withCsp(NextResponse.json<ErrorResponse>({ error: "Forbidden" }, { status: 403 }), csp);

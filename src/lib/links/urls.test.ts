@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalUrl, clubPath, eventPath, shareUrl, withoutParams } from "./urls";
+import { canonicalUrl, clubPath, eventPath, legacyRedirect, shareUrl, withoutParams } from "./urls";
 
 describe("urls", () => {
   it("builds the share link iOS builds, with the id encoded", () => {
@@ -29,5 +29,27 @@ describe("urls", () => {
   it("leaves an address with nothing to drop exactly as it was", () => {
     expect(withoutParams("/in-app/club/C/tiers/T/subscribe", ["tiers"])).toBe("/in-app/club/C/tiers/T/subscribe");
     expect(withoutParams("/event/E?q=a%20b", ["join"])).toBe("/event/E?q=a%20b");
+  });
+
+  it("moves a legacy address to its path page without the old id", () => {
+    expect(legacyRedirect("/event", "?id=07ba42af-7ab7")).toBe("/event/07ba42af-7ab7");
+    expect(legacyRedirect("/club", "?id=f933f666")).toBe("/club/f933f666");
+  });
+
+  it("keeps the rest of a legacy address's query, so a payment still comes back", () => {
+    expect(legacyRedirect("/event", "?id=E1&redirect_status=succeeded&payment_intent=pi_1")).toBe(
+      "/event/E1?redirect_status=succeeded&payment_intent=pi_1",
+    );
+    expect(legacyRedirect("/club", "?tiers=1&id=C1")).toBe("/club/C1?tiers=1");
+  });
+
+  it("leaves every other address alone", () => {
+    expect(legacyRedirect("/event", "")).toBeNull();
+    expect(legacyRedirect("/event", "?id=")).toBeNull();
+    expect(legacyRedirect("/event", "?id=a%2Fb")).toBeNull();
+    expect(legacyRedirect("/event", `?id=${"a".repeat(101)}`)).toBeNull();
+    expect(legacyRedirect("/events", "?id=E1")).toBeNull();
+    expect(legacyRedirect("/event/E1", "?id=E1")).toBeNull();
+    expect(legacyRedirect("/in-app/event", "?id=E1")).toBeNull();
   });
 });

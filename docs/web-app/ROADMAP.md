@@ -341,13 +341,13 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - **Decided 2026-12-04:** the sitemap lists only the home page (the backend has no list of public events; revisit in 8.5); `/in-app/user` waits for 1.9.
   - **Built:**
     - the pages moved (`git mv`) into `(main)` with the shell's `TopBar` (Back to `/`); their phone bars sit above the tab bar; the blurred photo is a sticky layer inside the page, so it never covers the shell's bars;
-    - `next.config.js`: `redirects()` for the legacy addresses, `rewrites()` for the share and tier links, so `src/app/in-app/` is gone; `UserBadge` and the three temporary layouts are gone;
+    - `next.config.js`: `rewrites()` for the share and tier links (the legacy redirects moved to the middleware on 2026-12-04), so `src/app/in-app/` is gone; `UserBadge` and the three temporary layouts are gone;
     - `lib/links`: `urls.ts` (`SITE_URL`, `shareUrl`, `eventPath`, `clubPath`, `canonicalUrl`, `withoutParams`), `app-link.ts` (iOS `transformURL`: the app link from an `/in-app` address, every id encoded; `AppRedirect` and `StoreModal` use it), `metadata.ts` (`entityMetadata`);
     - `generateMetadata` on both pages (one cached backend read shared with the page), the root title template "%s · Togeda", `robots.ts`, `sitemap.ts`;
     - `components/states`: `ServerError` (iOS's copy and retry timing: 5 s, then 10 s, at once when the tab is shown) in `error.tsx` for the root, `(main)` and `(focus)`; `Offline` as a full-screen cover while offline (`OfflineGate`, the page under it `inert`); `NotFound kind="page"` with Go Back; a `(main)/[...missing]` catch-all so every 404 renders inside the shell.
   - **What changed on the way:**
     - a trigger (`join`, `tiers`, `priceChange`, Stripe's return values) now leaves only itself in the address; before, the page reset it to `?id=`;
-    - the legacy redirect keeps a harmless `?id=` (Next passes the whole query on); the canonical drops it;
+    - the legacy redirect kept a harmless `?id=` (Next passes the whole query on). Fixed on 2026-12-04, after the Stage 0 merge: the middleware redirects and drops `id`;
     - `ErrorState` (with retry) waits for the first list that needs one: an error page can't tell a backend outage from a bug, so it always shows `ServerError`;
     - iOS also covers the whole app when an action hits a server outage; on the web a failed action keeps its own error message.
 

@@ -29,6 +29,25 @@ export function canonicalUrl(kind: EntityKind, id: string): string {
   return SITE_URL + entityPath(kind, id);
 }
 
+/** A backend id in the characters it uses (next.config.js `ID`): anything else isn't a legacy link. */
+const LEGACY_ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * Where a legacy address (`/event?id=<id>`, `/club?id=<id>`) lives now: its path page, without the
+ * old `id`. The rest of the query comes along, so a payment that started before the move still
+ * comes back with Stripe's values. Null for any other address, which then 404s as before.
+ */
+export function legacyRedirect(pathname: string, search: string): string | null {
+  const kind = pathname === "/event" ? "event" : pathname === "/club" ? "club" : null;
+  if (!kind) return null;
+  const params = new URLSearchParams(search);
+  const id = params.get("id");
+  if (!id || !LEGACY_ID.test(id)) return null;
+  params.delete("id");
+  const rest = params.toString();
+  return entityPath(kind, id) + (rest ? `?${rest}` : "");
+}
+
 /** The values Stripe adds to a return address after a payment or a card setup. */
 export const STRIPE_RETURN_PARAMS = [
   "redirect_status",

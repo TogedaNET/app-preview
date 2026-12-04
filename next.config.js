@@ -7,7 +7,8 @@ import "./src/env.js";
 /**
  * The backend's ids (UUIDs) in the characters they use. Next puts a captured value into the new
  * address as it is, so anything else (a slash, %, a non-ASCII letter) must not match: it falls
- * through to the 404 instead of a broken redirect.
+ * through to the 404 instead of a broken rewrite. The legacy redirects check the same characters
+ * (`legacyRedirect` in src/lib/links/urls.ts, run by the middleware).
  */
 const ID = "[A-Za-z0-9_-]{1,100}";
 
@@ -19,14 +20,6 @@ const idQuery = [{ type: "query", key: "id", value: `(?<id>${ID})` }];
 
 /** @type {import("next").NextConfig} */
 const config = {
-  // The legacy addresses (ARCHITECTURE §1): permanent, and the rest of the query comes along, so a
-  // payment that started before the move still comes back to its page.
-  async redirects() {
-    return [
-      { source: "/event", has: idQuery, destination: "/event/:id", permanent: true },
-      { source: "/club", has: idQuery, destination: "/club/:id", permanent: true },
-    ];
-  },
   async rewrites() {
     return [
       {

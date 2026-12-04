@@ -33,7 +33,7 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - `Avatar` and `Menu` (the Create menu) in `components/ui`; the manifest and icons;
   - the destinations later tickets build are "coming to the web" pages; Log out is on `/settings`, as on iOS.
 - **0.8**:
-  - the event and club pages are at path URLs, `/event/[eventId]` and `/club/[clubId]`, inside the shell; the legacy `/event?id=` and `/club?id=` redirect there for good (`next.config.js` `redirects()`);
+  - the event and club pages are at path URLs, `/event/[eventId]` and `/club/[clubId]`, inside the shell; the legacy `/event?id=` and `/club?id=` redirect there for good, without the old `id` (`legacyRedirect`, run by `src/middleware.ts`);
   - share links `/in-app/event?id=`, `/in-app/club?id=` and the two tier links render the same page at that address (`next.config.js` `rewrites()`), and only there does `AppRedirect` try the installed app;
   - `shareUrl(kind, id)` in `src/lib/links/urls.ts` gives every share link, and `eventPath`/`clubPath` every internal link and payment return;
   - event and club pages have link previews and a canonical path URL (private ones are noindex); `robots.ts`, `sitemap.ts` (the home page only);
@@ -124,7 +124,7 @@ The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
 - Pages: `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]`, `/messages/[chatId]`, …
 - Share links always come from `shareUrl()` (`lib/links/urls.ts`) and keep the `https://app.togeda.net/in-app/<kind>?id=` form. The installed app opens those; otherwise the web renders the page in place through a `rewrites()` entry in `next.config.js`. A new shareable page adds its entry there.
 - Internal links and return addresses use the path helpers (`eventPath`, `clubPath`), never a hand-built string.
-- Legacy `/event?id=` and `/club?id=` redirect permanently (`redirects()`).
+- Legacy `/event?id=` and `/club?id=` redirect permanently, dropping the old `id` (`legacyRedirect` in `lib/links/urls.ts`, run by the middleware).
 - A public page exports `generateMetadata` (`lib/links/metadata.ts`: title, description, first photo, canonical path URL, noindex when private).
 - Our own routes: `/api/<domain>/[id]/<action>` (`/api/events/[eventId]/cart/fees`, `/api/clubs/[clubId]/tiers/[tierId]/fees`). The signed-in person's own data is under `/api/users/me`. `/api/auth/*` is only for signing in and out: the middleware doesn't refresh the session there.
 
