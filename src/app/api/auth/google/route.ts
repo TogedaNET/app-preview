@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "~/env.js";
 import { publicApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { TokenResponse } from "~/lib/app-api/types";
-import { googleAuthSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { TokenResponse } from "~/lib/app-api/types/auth";
+import { googleAuthSchema } from "~/lib/app-api/schemas/auth";
 
 interface GoogleTokenResponse {
   id_token?: string;

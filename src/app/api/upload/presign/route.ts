@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { routeError } from "~/lib/api-helpers";
-import type { UploadResponse } from "~/lib/app-api/types";
+import { routeError } from "~/lib/http/route-helpers";
+import type { UploadResponse } from "~/lib/app-api/types/uploads";
 
 const ALLOWED_BUCKETS = new Set(["togeda-profile-photos"]);
 const VALID_KEY_PATTERN = /^[a-zA-Z0-9\-_/.]+$/;

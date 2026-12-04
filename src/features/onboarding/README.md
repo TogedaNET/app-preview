@@ -7,4 +7,4 @@ Profile completion after sign-up: name, birth date, gender, city, occupation, ph
 - **Tickets:** 1.5 (`docs/web-app/ROADMAP.md`)
 - **Uses:** `media`, `places`, `profile` (`CategoryPicker`)
 
-Layout: `components/` · `hooks/` (TanStack Query) · `logic/` (pure TS + `*.test.ts`) · `server/` (`server-only` loaders) · `schemas.ts` (zod). Create a subfolder when the first file needs it. See `docs/web-app/ARCHITECTURE.md` §3 for the import rules.
+Layout: `components/` · `hooks/` (TanStack Query) · `logic/` (pure TS + `*.test.ts`) · `server/` (`server-only` loaders). Route input schemas live in `src/lib/app-api/schemas/`. Create a subfolder when the first file needs it. See `docs/web-app/ARCHITECTURE.md` §3 for the import rules.

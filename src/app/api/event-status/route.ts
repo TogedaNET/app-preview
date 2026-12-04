@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseParams, routeError } from "~/lib/api-helpers";
-import type { EventStatusResponse } from "~/lib/app-api/types";
-import { toEventViewer } from "~/lib/event-join/viewer";
-import { rateLimit } from "~/lib/rate-limit";
-import { postIdParamSchema } from "~/lib/schemas";
+import { parseParams, routeError } from "~/lib/http/route-helpers";
+import type { EventStatusResponse } from "~/lib/app-api/types/events";
+import { toEventViewer } from "~/features/event-join/logic/viewer";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { postIdParamSchema } from "~/lib/validation/params";
 
 // The event as the viewer sees it. The join sheet reloads it after every action and on focus.
 export async function GET(req: NextRequest) {

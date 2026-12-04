@@ -3,9 +3,9 @@ import "~/styles/globals.css";
 import { Suspense } from "react";
 import { type Metadata } from "next";
 import { Geist } from "next/font/google";
-import { AuthProvider } from "./components/AuthContext";
-import GoogleProvider from "./components/GoogleProvider";
-import UserBadge from "./components/UserBadge";
+import { AuthProvider } from "~/lib/session/AuthContext";
+import GoogleProvider from "~/features/auth/components/GoogleProvider";
+import UserBadge from "~/features/auth/components/UserBadge";
 
 export const metadata: Metadata = {
   title: "Togeda App Preview",

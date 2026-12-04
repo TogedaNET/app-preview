@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
 import { isNotFound } from "~/lib/api/errors";
-import { routeError } from "~/lib/api-helpers";
-import type { MeNotFoundResponse, MeResponse } from "~/lib/app-api/types";
+import { routeError } from "~/lib/http/route-helpers";
+import type { MeNotFoundResponse, MeResponse } from "~/lib/app-api/types/auth";
 
 export async function GET(req: NextRequest) {
   const auth = await userApi(req);

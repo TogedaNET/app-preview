@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseBody } from "~/lib/api-helpers";
-import { cognitoRefreshAuth } from "~/lib/cognito-utils";
-import { rateLimit } from "~/lib/rate-limit";
-import { refreshSchema } from "~/lib/schemas";
-import type { TokenResponse } from "~/lib/app-api/types";
+import { parseBody } from "~/lib/http/route-helpers";
+import { cognitoRefreshAuth } from "~/lib/auth/cognito";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { refreshSchema } from "~/lib/app-api/schemas/auth";
+import type { TokenResponse } from "~/lib/app-api/types/auth";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "auth:refresh", 10);

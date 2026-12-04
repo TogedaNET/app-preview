@@ -1,3 +1,3 @@
 # `src/lib/http`
 
-`server-only`. `defineRoute` (rate limit → session → zod → handler → `routeError`), the rate limiter and its store, CSRF check, parse helpers (ticket 0.3). Today: `src/lib/api-helpers.ts`, `src/lib/rate-limit.ts`.
+`server-only`. `route-helpers.ts` (`parseBody`, `parseParams`, `routeError`) and `rate-limit.ts` (in memory, per instance). Ticket 0.3 adds `defineRoute` (rate limit → session → zod → handler → `routeError`) and the CSRF check, and puts the limiter's store behind an interface.

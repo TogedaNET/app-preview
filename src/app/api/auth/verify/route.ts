@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { parseBody } from "~/lib/api-helpers";
-import { cognitoConfirmSignUp, cognitoInitiateAuth } from "~/lib/cognito-utils";
-import { rateLimit } from "~/lib/rate-limit";
-import { verifySchema } from "~/lib/schemas";
-import type { VerifyResponse } from "~/lib/app-api/types";
+import { parseBody } from "~/lib/http/route-helpers";
+import { cognitoConfirmSignUp, cognitoInitiateAuth } from "~/lib/auth/cognito";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { verifySchema } from "~/lib/app-api/schemas/auth";
+import type { VerifyResponse } from "~/lib/app-api/types/auth";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "auth:verify", 5);

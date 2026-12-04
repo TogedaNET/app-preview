@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { priceChangeDecisionSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types/common";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { priceChangeDecisionSchema } from "~/lib/app-api/schemas/clubs";
 
 // Accept or decline the new price of the viewer's tier.
 export async function POST(req: NextRequest) {

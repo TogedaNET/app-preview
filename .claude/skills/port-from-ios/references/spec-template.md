@@ -81,8 +81,8 @@ iOS `<sha>` on `<branch>` · web `<sha>` on `<branch>` · <date> · size S | M |
 *Per route and action: who can call it, what stops repeats (rate limit, disable while pending), what the browser is trusted with (nothing that matters), what data leaves the server and why, ban and block handling, races. Also list every known issue from `web-rules.md` the feature touches.*
 
 ## Reuse and new code
-- **Reuse:** <existing components, services, routes, `appApi` calls, `lib` helpers>
-- **New primitives in `src/app/components/ui/`:** <which, and their props>
+- **Reuse:** <existing components, services, routes, `*Api` clients, `lib` helpers>
+- **New primitives in `src/components/ui/`:** <which, and their props>
 - **New files:** <short list>
 - **Changed files:** <short list>
 
@@ -91,14 +91,14 @@ iOS `<sha>` on `<branch>` · web `<sha>` on `<branch>` · <date> · size S | M |
 
 | # | Goal | Files | Done when |
 |---|---|---|---|
-| 1 | Services, aliases, schemas, routes, `appApi` | | |
+| 1 | Services, aliases, schemas, routes, `*Api` clients | | |
 | 2 | Pure logic plus Vitest tests | | |
 | 3 | UI primitives and screens | | |
 | 4 | Entry points and wiring | | |
 
 ## Acceptance criteria
 - [ ] <testable statement>
-*Every relevant iOS unit test becomes a criterion with its inputs and outputs, and a Vitest file: `src/lib/<feature>/<name>.test.ts` ← `UnitTests/<Name>Tests.swift`.*
+*Every relevant iOS unit test becomes a criterion with its inputs and outputs, and a Vitest file: `src/features/<slice>/logic/<name>.test.ts` ← `UnitTests/<Name>Tests.swift`.*
 
 ## QA script (Chrome, run automatically)
 - **Data needed:** <events, clubs or accounts on the dev backend; ask the user for test accounts>

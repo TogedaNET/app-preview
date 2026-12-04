@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { clubSubscriptionSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types/common";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { clubSubscriptionSchema } from "~/lib/app-api/schemas/clubs";
 
 // Undoes a scheduled tier switch, or resumes a subscription set to cancel at period end.
 export async function DELETE(req: NextRequest) {

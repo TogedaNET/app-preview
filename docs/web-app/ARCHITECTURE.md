@@ -36,7 +36,7 @@ Decided with the user on 2026-12-03, on branch `feature/web-app`. iOS was mapped
 ```
 Browser
  ├─ client component ─ TanStack Query hook (features/<x>/hooks)
- │     └─ appApi.<call>() ── fetch /api/... (same origin; the session cookies ride along)
+ │     └─ eventsApi.<call>() (lib/app-api/<domain>.ts) ── fetch /api/... (same origin; the session cookies ride along)
  │                              │
  │                     middleware.ts: CSRF Origin check · refresh the access token when it's near expiry
  │                              │
@@ -106,30 +106,33 @@ src/
 │     ├─ components/                 UI for this domain (server or client)
 │     ├─ hooks/                      TanStack queries/mutations and local UI state
 │     ├─ logic/                      pure TS ported from iOS + *.test.ts (no React, no server)
-│     ├─ server/                     "server-only": page loaders, DTO → view mapping
-│     └─ schemas.ts                  zod for this domain's inputs (shared by route and form)
+│     └─ server/                     "server-only": page loaders, DTO → view mapping
 │
 ├─ components/                       SHARED UI (never imports from features/)
 │  ├─ ui/                            primitives: Button, Sheet, ConfirmDialog, Menu, Field, Tabs, Avatar,
 │  │                                 Pill, Banner, Toast, Skeleton, Spinner, Icon, EmptyState, Switch…
 │  ├─ layout/                        AppShell, BottomTabBar, IconRail, Sidebar, RightRail, TopBar,
-│  │                                 PageContainer, BackButton, GetTheAppBanner
+│  │                                 PageContainer, BackButton
+│  ├─ app-store/                     the native app from the web: StoreModal, AppRedirect, GetTheAppBanner
 │  ├─ lists/                         InfiniteList, PersonRow, PeopleList, ListSkeleton, SearchField
 │  ├─ entity/                        what event, club and user pages share: ImageGallery, HostRow,
 │  │                                 InfoRow, ParticipantScroller, LocationMap, ExpandableText, InterestChips
 │  └─ states/                        full-page states: NotFound, ErrorState, Offline, ServerError
 │
-├─ lib/                              INFRASTRUCTURE (no React except query/)
+├─ lib/                              INFRASTRUCTURE (no React except query/ and session/)
 │  ├─ api/                           backend client (server-only): client, services/<tag>.ts, types.ts
-│  ├─ app-api/                       browser → /api client: core call() + <domain>.ts + types/<domain>.ts
+│  ├─ app-api/                       the route contract: core call(), <domain>.ts clients (eventsApi, clubsApi,
+│  │                                 participationApi, authApi, uploadsApi), types/<domain>.ts,
+│  │                                 schemas/<domain>.ts (zod the routes validate with), errors.ts
+│  ├─ session/                       the client session: AuthProvider/useAuth (SessionProvider/useSession from 0.2)
 │  ├─ auth/                          server-only: session cookies, getSession, verify-jwt, cognito
 │  ├─ http/                          server-only: defineRoute, rate-limit (+ store), csrf, parse, routeError
 │  ├─ query/                         QueryClient factory, query key factory, prefetch/hydrate helpers
-│  ├─ format/                        money (pricing), dates, numbers (K/M/B), text
+│  ├─ format/                        money, dates, numbers (K/M/B), text
 │  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
 │  ├─ config/                        /app/config (off-platform list, device blocking), cached
 │  ├─ storage/                       safe localStorage with zod read-back
-│  └─ validation/                    shared zod primitives: id, trimmed text, coordinates
+│  └─ validation/                    shared zod primitives: id params, trimmed text, coordinates
 ├─ hooks/                            cross-feature hooks: useMediaQuery, useDebouncedValue,
 │                                    useIntersection, useOnline, useVisibility, useMounted
 ├─ styles/globals.css                Tailwind v4 @theme tokens (§8)
@@ -141,7 +144,7 @@ src/
 
 | Slice | Owns | Stage |
 |---|---|---|
-| `auth` | sign-in, register, verify, forgot password, Google, Apple, the session client (`useSession`), the "sign in to continue" gate | 1 |
+| `auth` | sign-in, register, verify, forgot password, Google, Apple, the "sign in to continue" gate (the session itself is `lib/session`) | 1 |
 | `onboarding` | profile completion steps → `addBasicInfo` | 1 |
 | `account-block` | blocked cover, appeal, block-case handling | 1 |
 | `media` | photo picker, cropper, resize/re-encode, presigned upload, image viewer | 1 |
@@ -151,7 +154,7 @@ src/
 | `feed` | Home feeds (events, clubs, friends' activity), cards, filters, feed location | 2 |
 | `search` | search across events, people and clubs, plus recents | 2 |
 | `map` | map tab, tile cache, preview carousel or side list | 2 |
-| `sharing` | share sheet, share into chats, /in-app links, Web Share, Get-the-app banner, StoreModal | 2 |
+| `sharing` | share sheet, share into chats, /in-app links, Web Share (StoreModal and the Get-the-app banner are `components/app-store`) | 2 |
 | `reports` | report sheets for events, clubs, users and messages, with evidence | 2 |
 | `links` | off-platform link rules, guarded rich text, description editor with links | 0–5 |
 | `events` | event page, info rows, participant lists, host tools, check-in | 3 |
@@ -170,16 +173,21 @@ src/
 | `realtime` | STOMP client, token handoff, events → cache, reconnect and catch-up | 7 |
 | `chat` | inbox, chat room, composer, albums, pins, polls, share requests, group chats | 7 |
 
-### Import rules (enforced with ESLint `no-restricted-imports` in Stage 0)
+### Import rules
+
+Checked on every `npm run check` by `src/test/architecture.test.ts` (layers, `server/` access, slice cycles, emptied paths) and in the editor by ESLint `no-restricted-imports`.
+
 
 - `app/` → `features/`, `components/`, `lib/`, `hooks/`.
 - `features/<x>/` → `components/`, `lib/`, `hooks/`, and other features' `components/`, `hooks/`, `logic/`.
   - Never another feature's `server/` internals.
   - No cycles. When two features need each other, move the shared piece down into `components/` or `lib/`.
 - `components/` → `lib/`, `hooks/`. Never `features/`.
+- `hooks/` → `lib/`.
 - `lib/` → `lib/` only.
 - Server-only code is `features/*/server/`, `lib/api|auth|http|config`, and `middleware.ts`. It starts with `import "server-only"`; middleware runs on the edge, so it needs no marker.
 - Client code takes backend types only with `import type` from `~/lib/api/types`.
+- Route input schemas are part of the route contract, so they live in `lib/app-api/schemas/`, not in a slice: the request types derive from them and `lib/` may not import a slice. Form-only rules go in the slice's `logic/`.
 - No barrel `index.ts` files: they blur the client/server boundary and defeat tree-shaking. Import by path.
 
 ## 4. Session and auth
@@ -246,7 +254,7 @@ export const eventKeys = {
 | Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries). |
 | Races | Search and live quotes debounce, abort the previous request through the query signal, and ignore stale replies. |
 
-`lib/app-api` is the typed `fetch` to our routes. It returns `{ ok, status, data }`, never throws on HTTP errors, and needs no token argument once the session is in cookies. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
+`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and needs no token argument once the session is in cookies. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
 
 ## 6. Route handlers: `defineRoute`
 
@@ -259,7 +267,7 @@ export const POST = defineRoute({
   body: joinSchema,                                    // or query: …, params: …
   async handler({ api, body, params }) {
     const res = await api.posts.tryToJoinPost(params.eventId);
-    return json<JoinResponse>(pickJoin(res));          // T comes from lib/app-api/types
+    return json<JoinResponse>(pickJoin(res));          // T comes from lib/app-api/types/<domain>.ts
   },
   errors: { fallback: "Couldn't join the event", forwardMessage: true, conflictIsSuccess: true },
 });

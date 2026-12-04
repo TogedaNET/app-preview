@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, routeError } from "~/lib/api-helpers";
-import type { UpdateCardResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { clubSubscriptionSchema } from "~/lib/schemas";
+import { parseBody, routeError } from "~/lib/http/route-helpers";
+import type { UpdateCardResponse } from "~/lib/app-api/types/clubs";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { clubSubscriptionSchema } from "~/lib/app-api/schemas/clubs";
 
 // A SetupIntent (seti_) for a new card on the viewer's club subscription. Nothing is charged here.
 export async function POST(req: NextRequest) {

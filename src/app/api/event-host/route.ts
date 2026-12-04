@@ -1,9 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { userApi } from "~/lib/api";
-import { parseBody, parseParams, routeError } from "~/lib/api-helpers";
-import type { SuccessResponse } from "~/lib/app-api/types";
-import { rateLimit } from "~/lib/rate-limit";
-import { eventHostSchema, postIdParamSchema } from "~/lib/schemas";
+import { parseBody, parseParams, routeError } from "~/lib/http/route-helpers";
+import type { SuccessResponse } from "~/lib/app-api/types/common";
+import { rateLimit } from "~/lib/http/rate-limit";
+import { eventHostSchema } from "~/lib/app-api/schemas/events";
+import { postIdParamSchema } from "~/lib/validation/params";
 
 // The host starting or ending their event. The backend checks that the caller owns it.
 export async function POST(req: NextRequest) {

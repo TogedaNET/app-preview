@@ -190,13 +190,13 @@ The iOS rules are in `SRC/CLAUDE.md` § Styling Guidelines. The web translation 
 |---|---|---|
 | Push (APNs) | none | Say so. Don't promise notifications. |
 | STOMP websocket (`WebSocketManager`, `wss://<api host>/ws`) | **Blocker.** | iOS sends `Authorization: Bearer` as a handshake header, which browsers can't set, and live data must go through our server anyway (CLAUDE.md rule 1). Ask before designing anything live; polling through an `/api` route is the fallback. |
-| CoreLocation, GPS check-in | `navigator.geolocation`, only after a user action, with a denied state | The existing `JoinCTA` arrival check (50 m) shows the pattern. |
+| CoreLocation, GPS check-in | `navigator.geolocation`, only after a user action, with a denied state | The event sheet's arrival check (`src/features/event-join/logic/arrival.ts`, 50 m) shows the pattern. |
 | MapKit | Google Maps Embed (`LocationMap.tsx`) | |
 | PhotosUI, camera, crop | `<input type="file" accept="image/*">` plus `react-easy-crop` | Upload through `/api/upload/presign`. |
 | EventKit add to calendar | Google Calendar link (`ExternalAppsDeepLinks.swift` `createGoogleCalendarEventWeb`) plus a `.ics` download | |
 | MessageUI mail | `mailto:` | |
 | ShareLink, Instagram stories | Web Share API with a copy-link fallback | No Instagram stories. |
 | Apple Sign-In | not on the web today | Email and Google only. |
-| Stripe PaymentSheet | Stripe Elements (`src/app/components/payment/StripeCheckout.tsx`) | |
+| Stripe PaymentSheet | Stripe Elements (`src/features/payments/components/StripeCheckout.tsx`) | |
 | Keychain, UserDefaults, Core Data | httpOnly cookie for secrets (server); `localStorage` for harmless per-viewer preferences | |
 | Haptics, Lottie | none / CSS or SVG animation | |
