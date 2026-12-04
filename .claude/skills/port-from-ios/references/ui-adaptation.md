@@ -94,7 +94,7 @@ Most of the primitives below exist in `src/components/ui/` (tickets 0.1 and 0.6;
 
 | iOS | Web | Notes |
 |---|---|---|
-| `NavigationStack` push (`SelectionPath` case) | **A route** (`src/app/<kind>/page.tsx`, id in the query like `/event?id=`) | Back, reload and sharing must work. A shareable page also gets an `/in-app/<kind>` re-export so iOS universal links land on it. |
+| `NavigationStack` push (`SelectionPath` case) | **A route** with the id in the path (`src/app/(main)/<kind>/[id]/page.tsx`, like `/event/[eventId]`), its `TopBar` with Back | Back, reload and sharing must work. A shareable page also gets an `/in-app/<kind>` entry in `next.config.js` `rewrites()` so iOS universal links render it in place, and `generateMetadata`. |
 | View model shared across pushed screens | Lift the state to the common parent, or a small React context scoped to the flow | Not a global store. Refetch on the second page if it can open on its own (deep link). |
 | `.sheet` with detents | `Sheet` | |
 | Multi-page sheet (`JoinSheetShell`, paging) | One `Sheet` with internal steps, a back button and a thin progress bar (hidden on one-page flows) | Matches the join-sheet decisions in the iOS memories. Don't split a flow into several sheets. |

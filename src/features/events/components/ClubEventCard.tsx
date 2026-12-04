@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { Club, Post } from "~/lib/api/types";
+import { clubPath } from "~/lib/links/urls";
 import { TierCapsule } from "~/features/club-membership/components/TierCapsule";
 import { Card } from "~/components/ui/Card";
 import { Divider } from "~/components/ui/Divider";
@@ -15,8 +17,8 @@ export function ClubEventCard({ club, clubId, requiredTiers }: { club: Club | nu
   return (
     <Card as="section" padding="lg" blur aria-label="Club">
       {club && (
-        <a
-          href={`/club?id=${encodeURIComponent(clubId)}`}
+        <Link
+          href={clubPath(clubId)}
           className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-glass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {image ? (
@@ -29,7 +31,7 @@ export function ClubEventCard({ club, clubId, requiredTiers }: { club: Club | nu
             <span className="block text-xs font-bold text-fg-muted">Club Event</span>
           </span>
           <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-fg-faint" strokeWidth={2} />
-        </a>
+        </Link>
       )}
       {tiers.length > 0 && (
         <>

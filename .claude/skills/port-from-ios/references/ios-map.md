@@ -110,8 +110,9 @@ Where things live in the iOS app, so a port starts in the right files. Mapped at
 
   Universal links are `https://{app|api}.togeda.net/in-app/<kind>?…`. iOS rewrites them to the custom scheme.
 - **Share links:** `Helpers/StringHelpers.swift` `createURLLink` builds `https://app.togeda.net/in-app/event?id=` and `/in-app/club?id=`.
-  - The web serves those paths (`src/app/in-app/*` re-export `/event` and `/club`).
-  - A new shareable web page should get an `/in-app/<kind>` twin.
+  - Profiles are the exception: `https://api.togeda.net/in-app/user?id=`, a host the backend answers itself (1.9 decides the web's).
+  - The web renders `/in-app/event?id=`, `/in-app/club?id=` and the two tier links in place through `rewrites()` in `next.config.js` (0.8); `lib/links/app-link.ts` is the web's `transformURL`.
+  - A new shareable web page adds its `/in-app/<kind>` entry there.
   - There is no web `/user` page yet.
 
 ## Design language

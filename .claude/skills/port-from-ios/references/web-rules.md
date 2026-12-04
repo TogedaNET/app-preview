@@ -101,7 +101,7 @@ Checklist (each item is mandatory unless it says otherwise):
 - **User content:**
   - Render it as text. Never `dangerouslySetInnerHTML`.
   - Links found in user text open with `rel="noopener noreferrer nofollow"` and `target="_blank"`. If iOS applies its off-platform-link rules there (`Components/OffPlatformLinks/`), port those rules too.
-- **URLs and deep links:** build them with `encodeURIComponent` for every id. Share links follow iOS's `https://app.togeda.net/in-app/<kind>?id=` shape.
+- **URLs and deep links:** never hand-build them. Share links come from `shareUrl()`, page paths from `eventPath`/`clubPath` (`lib/links/urls.ts`), app links from `appLink()` (`lib/links/app-link.ts`); each encodes every id. A new kind of page adds its helper there.
 - **localStorage:**
   - Only for harmless per-viewer preferences (remembered filters, recents, drafts of non-sensitive text).
   - Wrap every read and write in try/catch, and validate what you read back with zod.
@@ -118,7 +118,7 @@ Checklist (each item is mandatory unless it says otherwise):
 
 ## Known pre-existing issues: don't copy, flag when touched
 
-They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1, 0.2 and 0.3; each fixed its rows). If a port touches one, mention it in the spec and the report. Fix it only with the user's OK, as its own step. The last column is the ROADMAP ticket that fixes it.
+They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1, 0.2, 0.3 and 0.8; each fixed its rows). If a port touches one, mention it in the spec and the report. Fix it only with the user's OK, as its own step. The last column is the ROADMAP ticket that fixes it.
 
 | Issue | Where | Don't copy it as | Fixed in |
 |---|---|---|---|
@@ -126,8 +126,7 @@ They exist on `feature/web-app` as of 2026-12-03 (re-checked in tickets 0.1, 0.2
 | WebP is an allowed upload type, but its magic bytes aren't checked for, so a WebP upload is always refused (the browser re-encodes to JPEG, so nobody hits it) | `src/app/api/uploads/presign/route.ts` | | 1.3 |
 | `getServiceToken` reads Cognito's JSON with `as` | `src/lib/api/auth.ts` | Rule 7 | the next ticket that touches the service account |
 | `register`, `resend` and `verify` answer with Cognito's own message text | `src/app/api/auth/*` | iOS's copy per code | 1.1 |
-| An id put into the Android deep link without encoding | `src/components/app-store/AppRedirect.tsx:62` | `encodeURIComponent` | 0.8 |
-| Exact coordinates sent to the browser for ask-to-join events | `src/app/event/page.tsx`, `src/app/club/page.tsx` → `src/components/entity/LocationMap.tsx` | Rule 6 | 3.1 |
+| The photo gallery's button has no visible keyboard focus (`focus:outline-none`, no ring) | `src/components/entity/ImageGallery.tsx` | `focus-visible:ring-2 focus-visible:ring-focus` | 3.1 |
+| Exact coordinates sent to the browser for ask-to-join events | `src/app/(main)/event/[eventId]/page.tsx`, `src/app/(main)/club/[clubId]/page.tsx` → `src/components/entity/LocationMap.tsx` | Rule 6 | 3.1 |
 | The register screen asks for the browser's position as it opens (no user action) and sends it to `nominatim.openstreetmap.org` from the browser | `src/features/auth/hooks/useCityAutocomplete.ts` | Geolocation only after a user action; place lookups through `features/places` | 1.4, 1.5 |
 | No security headers (CSP, HSTS, frame-ancestors, nosniff, Referrer-Policy) | `next.config.js` | | 0.4 |
-| No `generateMetadata` / Open Graph on public pages (the icons and `/favicon.ico` came with 0.7) | `src/app/event/page.tsx`, `src/app/club/page.tsx`, `src/app/layout.tsx` | New public pages get `generateMetadata` | 0.8 |

@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { eventsApi } from "~/lib/app-api/events";
 import { AppApiError, isAccountBlocked } from "~/lib/app-api/errors";
 import type { EventViewer } from "~/lib/app-api/types/events";
+import { STRIPE_RETURN_PARAMS, withoutParams } from "~/lib/links/urls";
 import { eventStatusQuery } from "~/lib/query/events";
 import { arrivalMessage } from "../logic/arrival";
 import { type EventPageButton, type JoinPage, eventPageButton, outcomeAfter, removedMessage } from "../logic/rules";
@@ -69,7 +70,6 @@ export function EventJoinProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const queryClient = useQueryClient();
   const { key: sessionKey, signOut } = useSession();
   const signedIn = sessionKey !== null;
@@ -190,7 +190,10 @@ export function EventJoinProvider({
     if (!trigger || handledTrigger.current) return;
     if (signedIn && !viewerReady) return;
     handledTrigger.current = true;
-    router.replace(`${pathname}?id=${encodeURIComponent(postId)}`, { scroll: false });
+    // Only the trigger leaves the address: a reload doesn't run it again, and a share link stays one.
+    const here = window.location.pathname + window.location.search;
+    const clean = withoutParams(here, ["join", ...STRIPE_RETURN_PARAMS]);
+    if (clean !== here) router.replace(clean, { scroll: false });
     if (!signedIn) return;
     if (trigger.kind === "return") void finishReturn();
     else if (trigger.kind === "tierReturn") void openNow({ waitForTier: true });
@@ -198,7 +201,7 @@ export function EventJoinProvider({
       void eventsApi.releaseCheckoutHold(postId, trigger.paymentIntentId).catch(() => undefined);
       setToast({ message: "Payment failed. Please try again.", tone: "error" });
     }
-  }, [trigger, signedIn, viewerReady, router, pathname, postId, finishReturn, openNow]);
+  }, [trigger, signedIn, viewerReady, router, postId, finishReturn, openNow]);
 
   /** The event page's own Confirm Arrival: the same check, inline, with the message over the page (R33). */
   const confirmArrival = useCallback(() => {

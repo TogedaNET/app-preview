@@ -3,14 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "~/components/ui/Icon";
+import { appLink } from "~/lib/links/app-link";
 import { StoreButtons } from "./StoreButtons";
 import { type Platform, platformOf } from "./store-links";
 
 // The "get the app" and "contact the organizer" dialogs, and opening a page in the installed app.
-
-const DEEP_LINK_SCHEME = "togedaapp";
-const ANDROID_PACKAGE = "net.togeda.app";
-const ANDROID_API_HOST = "api.togeda.net";
 
 export type { Platform };
 
@@ -184,15 +181,6 @@ export function ContactOrganizerModal({
   );
 }
 
-/** The app link for an event or club: an Android intent, else the togedaapp:// scheme. */
-export function buildDeepLink(type: "event" | "club", id: string, platform: Platform): string {
-  const encoded = encodeURIComponent(id);
-  if (platform === "android") {
-    return `intent://${ANDROID_API_HOST}/in-app/${type}?id=${encoded}#Intent;scheme=https;package=${ANDROID_PACKAGE};end`;
-  }
-  return `${DEEP_LINK_SCHEME}://${type}?id=${encoded}`;
-}
-
 /**
  * Opens the page in the installed app on phones; shows the store dialog when the app doesn't
  * open within 1.8 s, and straight away on desktop. Returns the store dialog to render.
@@ -210,7 +198,7 @@ export function useOpenInApp(type: "event" | "club", id: string) {
       setShowStore(true);
       return;
     }
-    window.location.href = buildDeepLink(type, id, platform);
+    window.location.href = appLink({ kind: type, id }, platform);
     const onHide = () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       document.removeEventListener("visibilitychange", onHide);

@@ -16,7 +16,7 @@ Decided with the user on 2026-12-03, on branch `feature/web-app`. iOS was mapped
 |---|---|---|
 | Session | **httpOnly cookie session** | Access and refresh tokens live in httpOnly, Secure, SameSite=Lax cookies. JavaScript never sees them (realtime is the one exception, below). Server pages know who is signed in, so signed-in pages render with data. CSRF is blocked by an Origin check. |
 | Look | **Dark-only, Geist**, as today | iOS styling translated to the web's dark palette. Colors come from semantic tokens (§8), which leaves room for a light theme later. Nobody has asked for one, so don't build it. |
-| URLs | **Path segments**, and **`/in-app/*` keeps working** | Pages live at `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]` and so on. Share links stay `https://app.togeda.net/in-app/<kind>?id=`: the iOS app opens them if installed (the AASA claims `/in-app/*`), otherwise the web renders the page at that URL. Legacy `/event?id=` and `/club?id=` redirect. |
+| URLs | **Path segments**, and **`/in-app/*` keeps working** | Pages live at `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]` and so on. Share links stay `https://app.togeda.net/in-app/<kind>?id=`: the iOS app opens them if installed (the AASA claims `/in-app/*`), otherwise the web renders the page at that URL (a `rewrites()` entry in `next.config.js` to the path route, ticket 0.8). Legacy `/event?id=` and `/club?id=` redirect permanently. |
 | Client data | **TanStack Query** | One cache for lists, paging, optimistic updates, polling and refetch on focus. Server pages prefetch and hydrate it. |
 | Realtime | **Direct STOMP socket with a short-lived token** | The chat page asks `/api/realtime/token` for the access token, keeps it in memory only, and connects to `wss://api.togeda.net/ws` with it in the STOMP CONNECT frame, as iOS does. This is the one written exception to "only the server calls the backend". |
 | Signed out | **Event and club pages only** | They stay public, read through the service account. Everything else needs an account. A signed-out visitor at `/` sees a welcome page, and shared user links ask them to sign in. |
@@ -70,8 +70,11 @@ src/
 ├─ app/                              ROUTES ONLY (page, layout, loading, error, not-found, route)
 │  ├─ layout.tsx                     <html>, Geist, providers: Query, Session, Toast · CSP nonce
 │  ├─ manifest.ts · robots.ts · sitemap.ts · icon.png · apple-icon.png
+│  ├─ not-found.tsx · error.tsx      404 and "We hit a snag" outside the groups (a group layout that fails)
 │  ├─ (main)/                        App shell: bottom tabs < md · icon rail md · sidebar ≥ lg
 │  │  ├─ layout.tsx                  <AppShell>
+│  │  ├─ error.tsx · not-found.tsx   "We hit a snag" and 404 inside the shell
+│  │  ├─ [...missing]/               every unmatched address: its 404 renders inside the shell
 │  │  ├─ page.tsx                    /            signed in: Home feed · signed out: Welcome
 │  │  ├─ map/                        /map
 │  │  ├─ search/                     /search
@@ -94,9 +97,10 @@ src/
 │  ├─ (auth)/                        Centered card, no shell. A signed-in visitor is sent on.
 │  │  └─ login/ · register/ · verify/ · forgot-password/ · onboarding/
 │  ├─ blocked/                       /blocked     account or device block cover + appeal
-│  ├─ in-app/                        Universal-link targets (AASA claims /in-app/*). They render the
-│  │  ├─ event/ · club/ · user/      same page in place, with a canonical link to the path URL.
-│  │  └─ club/[clubId]/tiers/[tierId]/ subscribe/ · accept-price-change/
+│  │                                 No in-app/ folder: next.config.js rewrites the universal links
+│  │                                 (/in-app/event?id=, /in-app/club?id=, the two tier links) to the
+│  │                                 path routes, so they render in place, with a canonical link to the
+│  │                                 path URL. 1.9 adds /in-app/user; each later shareable page adds its own.
 │  └─ api/                           BFF route handlers, by domain (each built with defineRoute)
 │     └─ auth/ · realtime/ · events/ · clubs/ · users/ · chat/ · notifications/ · payments/
 │        uploads/ · search/ · reports/ · config/
@@ -117,7 +121,8 @@ src/
 │  ├─ lists/                         InfiniteList, PersonRow, PeopleList, ListSkeleton, SearchField
 │  ├─ entity/                        what event, club and user pages share: ImageGallery, HostRow,
 │  │                                 InfoRow, ParticipantScroller, LocationMap, ExpandableText, InterestChips
-│  └─ states/                        full-page states: NotFound, ErrorState, Offline, ServerError
+│  └─ states/                        full-page states: NotFound, ServerError (+ RouteError, the error.tsx body),
+│                                    Offline (+ OfflineGate, the cover); ErrorState with the first list that needs it
 │
 ├─ lib/                              INFRASTRUCTURE (no React except query/ and session/)
 │  ├─ api/                           backend client (server-only): client, services/<tag>.ts, types.ts
@@ -131,7 +136,8 @@ src/
 │  │                                 <domain>.ts read options, server.tsx (request client, prefetch, Prefetched),
 │  │                                 paged-list (the paging rules usePagedList runs)
 │  ├─ format/                        money, dates, numbers (K/M/B), text
-│  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
+│  ├─ links/                         urls (share links, page paths, canonical), app-link (opening the app),
+│  │                                 metadata (link previews), calendar links, safe returnTo
 │  ├─ config/                        /app/config (off-platform list, device blocking), cached
 │  ├─ storage/                       safe localStorage with zod read-back
 │  └─ validation/                    shared zod primitives: id params, trimmed text, coordinates

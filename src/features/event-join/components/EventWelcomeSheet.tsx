@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { EventViewer } from "~/lib/app-api/types/events";
-import { eventShareLink, googleCalendarUrl, icsFile } from "~/lib/links/calendar";
+import { googleCalendarUrl, icsFile } from "~/lib/links/calendar";
+import { shareUrl } from "~/lib/links/urls";
 import { welcomeDateLines } from "../logic/dates";
 import { Card } from "~/components/ui/Card";
 import { Divider } from "~/components/ui/Divider";
@@ -132,7 +133,7 @@ export function EventWelcomeSheet({
   }, [event.id]);
 
   async function share() {
-    const url = eventShareLink(event.id);
+    const url = shareUrl("event", event.id);
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ title: event.title, url });

@@ -1,5 +1,6 @@
 "use client";
 
+import { eventPath } from "~/lib/links/urls";
 import { BlockedPage, RemovedPage } from "~/features/club-membership/components/SimplePages";
 import { isTicketedEvent } from "../logic/rules";
 import type { EventActions } from "../hooks/useEventActions";
@@ -90,7 +91,7 @@ export function EventSheetPage({
           stripePromise={pay.payment.stripePromise}
           total={pay.payment.total}
           payLabel={pay.payment.payLabel}
-          returnUrl={`${window.location.origin}/event?id=${encodeURIComponent(postId)}&join=return`}
+          returnUrl={`${window.location.origin}${eventPath(postId)}?join=return`}
           onSuccess={() => void pay.onPaid()}
           onCancel={pay.leavePayment}
           onConfirmError={pay.onPaymentError}

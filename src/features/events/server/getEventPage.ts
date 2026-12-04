@@ -1,5 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { serviceApi } from "~/lib/api";
 import { TogedaApiError } from "~/lib/api/errors";
 import type { Club, MiniUser, Post } from "~/lib/api/types";
@@ -11,16 +12,23 @@ function isMissingPost(err: unknown): boolean {
   return [err.backendMessage, err.debugMessage].some((m) => m && /could not find post/i.test(m));
 }
 
-/** The event page's data, read as the service account: the event, then its first participants and its club. */
-export async function getEventPage(id: string): Promise<{ event: Post; participants: MiniUser[]; club: Club | null }> {
-  const api = serviceApi();
-  let event: Post;
+/**
+ * The event, read as the service account; a missing one is not found. Once per request: the page
+ * and its link preview (generateMetadata) share it.
+ */
+export const getEvent = cache(async (id: string): Promise<Post> => {
   try {
-    event = await api.posts.getPostById(id);
+    return await serviceApi().posts.getPostById(id);
   } catch (err) {
     if (isMissingPost(err)) notFound();
     throw err;
   }
+});
+
+/** The event page's data, read as the service account: the event, then its first participants and its club. */
+export async function getEventPage(id: string): Promise<{ event: Post; participants: MiniUser[]; club: Club | null }> {
+  const api = serviceApi();
+  const event = await getEvent(id);
 
   // Ticket types are shown only in the join sheet, priced for the viewer (iOS: a price row here).
   const [participants, club] = await Promise.all([

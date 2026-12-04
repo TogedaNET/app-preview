@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { participationApi } from "~/lib/app-api/participation";
+import { STRIPE_RETURN_PARAMS, withoutParams } from "~/lib/links/urls";
 import { clubStatusQuery } from "~/lib/query/clubs";
 import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
 import { banMessage } from "~/lib/app-api/errors";
@@ -56,7 +57,6 @@ export function ClubMembershipProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const queryClient = useQueryClient();
   const { key: sessionKey } = useSession();
   const isAuthenticated = sessionKey !== null;
@@ -158,7 +158,11 @@ export function ClubMembershipProvider({
     if (!trigger || handledTrigger.current) return;
     if (isAuthenticated && !statusReady) return;
     handledTrigger.current = true;
-    router.replace(`${pathname}?id=${encodeURIComponent(club.id)}`, { scroll: false });
+    // Only the trigger leaves the address: a reload doesn't run it again, and a share link stays
+    // one. A tier link's trigger is its path, so it opens the tiers again on reload.
+    const here = window.location.pathname + window.location.search;
+    const clean = withoutParams(here, ["tiers", "priceChange", ...STRIPE_RETURN_PARAMS]);
+    if (clean !== here) router.replace(clean, { scroll: false });
     if (trigger.kind === "return" && isAuthenticated) setSheet({ kind: "club", open: "finish" });
     else if (trigger.kind === "priceChange") {
       if (isAuthenticated) setSheet({ kind: "club", open: "priceChange", priceChangeTierId: trigger.tierId });
@@ -167,7 +171,7 @@ export function ClubMembershipProvider({
         setShowAuth(true);
       }
     } else open();
-  }, [trigger, isAuthenticated, statusReady, open, router, pathname, club.id]);
+  }, [trigger, isAuthenticated, statusReady, open, router]);
 
   return (
     <ClubMembershipContext.Provider

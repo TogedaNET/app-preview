@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { serverApi } from "~/lib/api";
+import { locationCityAndCountry } from "~/lib/format/text";
+import { entityMetadata } from "~/lib/links/metadata";
 import { eventStatusQuery } from "~/lib/query/events";
 import { Prefetched, prefetch } from "~/lib/query/server";
+import { id as idSchema } from "~/lib/validation/params";
 import ImageGallery from "~/components/entity/ImageGallery";
 import AppRedirect from "~/components/app-store/AppRedirect";
+import { TopBar } from "~/components/layout/TopBar";
 import LocationMap from "~/components/entity/LocationMap";
 import { Section } from "~/components/ui/Section";
 import { Tag } from "~/components/ui/Tag";
@@ -11,7 +16,7 @@ import { EventJoinBar, EventJoinButton } from "~/features/event-join/components/
 import { EventJoinProvider, type EventTrigger } from "~/features/event-join/components/EventJoinProvider";
 import { toEventViewer } from "~/features/event-join/logic/viewer";
 import { getEventStatus } from "~/features/event-join/server/getEventStatus";
-import { getEventPage } from "~/features/events/server/getEventPage";
+import { getEvent, getEventPage } from "~/features/events/server/getEventPage";
 import { ClubEventCard } from "~/features/events/components/ClubEventCard";
 import { EventDetailCard } from "~/features/events/components/EventDetailCard";
 import { EventParticipantsCard } from "~/features/events/components/EventParticipantsCard";
@@ -39,13 +44,44 @@ function triggerFrom(
   return null;
 }
 
+type Params = Promise<{ eventId: string }>;
+
+/** The event's id from the path; anything that can't be an id is not found, with no backend call. */
+async function eventIdFrom(params: Params): Promise<string> {
+  const { eventId } = await params;
+  if (!idSchema.safeParse(eventId).success) notFound();
+  return eventId;
+}
+
+/** The link preview: title, description, first photo, the canonical path URL; noindex when private. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const event = await getEvent(await eventIdFrom(params));
+  return entityMetadata({
+    kind: "event",
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    image: event.images[0],
+    place: locationCityAndCountry({ ...event.location, name: "" }),
+    isPrivate: event.accessibility === "PRIVATE",
+  });
+}
+
+/**
+ * `/event/<id>`, also rendered at the share link `/in-app/event?id=` (next.config.js rewrites) and
+ * reached from the legacy `/event?id=` (redirects).
+ */
 export default async function EventPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; join?: string; redirect_status?: string; payment_intent?: string }>;
+  params: Params;
+  searchParams: Promise<{ join?: string; redirect_status?: string; payment_intent?: string }>;
 }) {
-  const { id, join, redirect_status: redirectStatus, payment_intent: paymentIntent } = await searchParams;
-  if (!id) notFound();
+  const [id, { join, redirect_status: redirectStatus, payment_intent: paymentIntent }] = await Promise.all([
+    eventIdFrom(params),
+    searchParams,
+  ]);
 
   const { api, user } = await serverApi();
   const [{ event, participants, club }] = await Promise.all([
@@ -65,11 +101,15 @@ export default async function EventPage({
       ownerName={`${event.owner.firstName} ${event.owner.lastName}`}
       trigger={triggerFrom(join, redirectStatus, paymentIntent)}
     >
-      <div className="relative min-h-dvh text-fg">
-        <AppRedirect type="event" id={id} />
-        {/* Blurred background from event image */}
+      {/* isolate: the photo layer paints above the shell's canvas, not under it. */}
+      <div className="relative isolate min-h-dvh text-fg">
+        <AppRedirect />
+        {/*
+          The blurred photo behind the page: sticky and taking no space, so it stays in view while the
+          page scrolls and never covers the shell's own bars. The shell paints the canvas when there's none.
+        */}
         {heroImage && (
-          <div className="fixed inset-0 -z-10 overflow-hidden">
+          <div className="pointer-events-none sticky top-0 -z-10 -mb-[100dvh] h-dvh overflow-hidden">
             <img
               src={heroImage}
               alt=""
@@ -79,14 +119,14 @@ export default async function EventPage({
             <div className="absolute inset-0 bg-canvas/80" />
           </div>
         )}
-        {!heroImage && <div className="fixed inset-0 -z-10 bg-canvas" />}
+        <TopBar back="/" />
 
         {/* Two-column sticky layout */}
         <div className="mx-auto w-full max-w-300">
           <div className="md:grid md:grid-cols-2">
 
             {/* Left — sticky image panel */}
-            <div className="md:sticky md:top-0 md:h-screen md:overflow-hidden flex flex-col justify-start gap-3 p-6 lg:p-10">
+            <div className="md:sticky md:top-12 md:h-[calc(100dvh-3rem)] md:overflow-hidden flex flex-col justify-start gap-3 p-6 lg:p-10">
               {event.images.length > 0 ? (
                 <ImageGallery images={event.images} alt={event.title} />
               ) : (

@@ -44,7 +44,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.5 | `query-layer` | M | 0.2 | ✓ | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
 | 0.6 | `design-tokens` | M | 0.1 | ✓ | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
 | 0.7 | `app-shell` | L | 0.5, 0.6 | ✓ | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
-| 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
+| 0.8 | `routes-and-links` | M | 0.7 | ✓ | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
 | 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
 | **1** | **Accounts and profiles** | | | | |
 | 1.1 | `auth-pages` | L | 0.8, B7 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
@@ -330,6 +330,19 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - `components/states/`, moved here from 0.6: `ErrorState` (with retry), `ServerError` and `Offline`, with iOS's copy (`InternalServerErrorView`, `NoInternetConnectionView`); `NotFound` exists.
 - `lib/links`: `shareUrl(kind, id)` always produces `https://app.togeda.net/in-app/<kind>?id=`, encoded. Every share and copy-link uses it.
 - **Verify:** old links, `/in-app` links and new links all land on the right page; the share button produces `/in-app` links.
+- **Done** on `web/0.8-routes-and-links`, cut from `web/0.7-app-shell` (spec: `ios-port/routes-and-links/SPEC.md`).
+  - **Decided 2026-12-04:** the sitemap lists only the home page (the backend has no list of public events; revisit in 8.5); `/in-app/user` waits for 1.9.
+  - **Built:**
+    - the pages moved (`git mv`) into `(main)` with the shell's `TopBar` (Back to `/`); their phone bars sit above the tab bar; the blurred photo is a sticky layer inside the page, so it never covers the shell's bars;
+    - `next.config.js`: `redirects()` for the legacy addresses, `rewrites()` for the share and tier links, so `src/app/in-app/` is gone; `UserBadge` and the three temporary layouts are gone;
+    - `lib/links`: `urls.ts` (`SITE_URL`, `shareUrl`, `eventPath`, `clubPath`, `canonicalUrl`, `withoutParams`), `app-link.ts` (iOS `transformURL`: the app link from an `/in-app` address, every id encoded; `AppRedirect` and `StoreModal` use it), `metadata.ts` (`entityMetadata`);
+    - `generateMetadata` on both pages (one cached backend read shared with the page), the root title template "%s · Togeda", `robots.ts`, `sitemap.ts`;
+    - `components/states`: `ServerError` (iOS's copy and retry timing: 5 s, then 10 s, at once when the tab is shown) in `error.tsx` for the root, `(main)` and `(focus)`; `Offline` as a full-screen cover while offline (`OfflineGate`, the page under it `inert`); `NotFound kind="page"` with Go Back; a `(main)/[...missing]` catch-all so every 404 renders inside the shell.
+  - **What changed on the way:**
+    - a trigger (`join`, `tiers`, `priceChange`, Stripe's return values) now leaves only itself in the address; before, the page reset it to `?id=`;
+    - the legacy redirect keeps a harmless `?id=` (Next passes the whole query on); the canonical drops it;
+    - `ErrorState` (with retry) waits for the first list that needs one: an error page can't tell a backend outage from a bug, so it always shows `ServerError`;
+    - iOS also covers the whole app when an action hits a server outage; on the web a failed action keeps its own error message.
 
 ### 0.9 · App config · `app-config`
 
@@ -468,6 +481,8 @@ Save (`patchUser`) is enabled only when something changed.
 ### 1.9 · User profile · `user-profile`
 
 `/user/[userId]` (your own id redirects to `/profile`), also the target of `/in-app/user` when signed in.
+
+**Moved here from 0.8 (decided 2026-12-04):** `/in-app/user` (a `rewrites()` entry, and a sign-in step for a signed-out visitor), and the profile share host: iOS shares profiles as `https://api.togeda.net/in-app/user?id=` (`StringHelpers.swift` `createURLLink`), which the backend answers itself, while events and clubs use `app.togeda.net`. Decide whether the web's profile Share follows iOS or points at the web page; `shareUrl` takes `"event" | "club"` until then.
 
 **States:**
 - you blocked them
@@ -1064,6 +1079,7 @@ Decide with the user, then add a Playwright suite at phone and desktop widths:
 - An axe and keyboard pass on every route.
 - Image sizes; bundle analysis (Stripe, Maps and STOMP load only where used).
 - Metadata and OG images.
+- The sitemap: 0.8 lists only the home page, since the backend has no list of public events and clubs. Decide whether to add them (a backend list that leaves private ones out).
 
 ### 8.6 · Launch · `launch`
 

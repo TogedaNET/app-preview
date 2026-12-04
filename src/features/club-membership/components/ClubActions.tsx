@@ -107,8 +107,8 @@ export function ClubStickyBar() {
   const action = useClubMembership();
   const current = useClubAction();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas/95 backdrop-blur-md md:hidden">
-      <div className="mx-auto flex w-full max-w-300 items-center gap-3 px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-(--tab-bar-height) z-40 border-t border-hairline bg-canvas/95 backdrop-blur-md md:hidden">
+      <div className="mx-auto flex w-full max-w-300 items-center gap-3 px-6 pt-3 pb-[max(1rem,calc(env(safe-area-inset-bottom)-var(--tab-bar-height)))]">
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold text-fg">{action.club.title}</span>
           <span className="text-xs text-fg-muted">

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import type { EventViewer } from "~/lib/app-api/types/events";
+import { eventPath } from "~/lib/links/urls";
 import { MEMBERSHIP_STILL_ACTIVATING } from "~/features/club-membership/logic/gate";
 import { MembershipSheet } from "~/features/club-membership/components/MembershipSheet";
 import { SheetBody, SheetFrame, SheetHeader } from "~/components/ui/Sheet";
@@ -109,7 +110,7 @@ export function EventJoinSheet({
               initial: prepared.membership,
               onReady: actions.onMembershipReady,
               initialMessage: prepared.stillActivating ? MEMBERSHIP_STILL_ACTIVATING : null,
-              returnUrl: `/event?id=${encodeURIComponent(postId)}&join=tier-return`,
+              returnUrl: `${eventPath(postId)}?join=tier-return`,
             }}
             onClose={close}
             onChanged={actions.onMembershipChanged}

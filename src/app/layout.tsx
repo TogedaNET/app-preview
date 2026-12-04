@@ -6,12 +6,22 @@ import { getSession, toSessionUser } from "~/lib/auth/session";
 import { SessionProvider } from "~/lib/session/SessionProvider";
 import { QueryProvider } from "~/lib/query/QueryProvider";
 import { NavigationTracker } from "~/components/layout/BackButton";
+import { OfflineGate } from "~/components/states/OfflineGate";
 import { AccountChecks } from "~/features/auth/components/AccountChecks";
 import GoogleProvider from "~/features/auth/components/GoogleProvider";
 
 // The icons are the files next to this one (icon.png, apple-icon.png, favicon.ico) and manifest.ts.
+// Event and club pages set their own title, description and preview (lib/links/metadata.ts).
 export const metadata: Metadata = {
-  title: "Togeda App Preview",
+  title: { default: "Togeda", template: "%s · Togeda" },
+  // iOS IntroView's line, as on the welcome page and in the manifest.
+  description: "Connect, explore, and share adventures with new friends on Togeda.",
+  openGraph: {
+    type: "website",
+    siteName: "Togeda",
+    title: "Togeda",
+    description: "Connect, explore, and share adventures with new friends on Togeda.",
+  },
   applicationName: "Togeda",
   // Added to the Home Screen it opens full screen, under a black status bar.
   appleWebApp: { capable: true, title: "Togeda", statusBarStyle: "black" },
@@ -42,7 +52,7 @@ export default async function RootLayout({
             <QueryProvider>
               <NavigationTracker />
               <AccountChecks />
-              {children}
+              <OfflineGate>{children}</OfflineGate>
             </QueryProvider>
           </SessionProvider>
         </GoogleProvider>

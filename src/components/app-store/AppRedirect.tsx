@@ -1,70 +1,60 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { appLink, appTarget } from "~/lib/links/app-link";
 import { StoreModal } from "./StoreModal";
+import { platformOf } from "./store-links";
 
-const DEEP_LINK_SCHEME = "togedaapp";
-const ANDROID_PACKAGE = "net.togeda.app";
-const ANDROID_API_HOST = "api.togeda.net";
-
-interface AppRedirectProps {
-  type: "event" | "club";
-  id: string;
-}
+// Once per page load: coming back to the page (Back, a recovered error) never tries again.
+let tried = false;
 
 /**
- * On mount, tries to open the app via a deep link.
+ * On a share link (`/in-app/…`, rendered in place), tries the installed app once on mount. The
+ * event and club pages mount it; on their path URLs (`/event/<id>`, in-site navigation, payment
+ * returns) it does nothing.
  *
- * iOS: fires the custom scheme. Universal Links handle links opened outside the
- * browser at OS level so the page never loads in that case.
+ * iOS: fires the togedaapp:// link. Universal Links open links from outside the browser at OS
+ * level, so the page only loads here without the app or inside an in-app browser.
  *
- * Android: fires the intent URL with an `S.browser_fallback_url` pointing back to
- * this page with a `?store=1` flag. When the app is installed the intent opens it
- * directly; when it isn't, Chrome navigates to the fallback (this page + flag)
- * instead of auto-opening Google Play, and we show the StoreModal so the user can
- * choose their store or stay on the website.
+ * Android: fires the intent with `S.browser_fallback_url` pointing back to this page plus
+ * `?store=1`. With the app installed the intent opens it; without it, Chrome comes back here
+ * instead of opening Google Play, and the StoreModal lets the visitor pick a store or stay.
  *
- * Desktop: does nothing.
+ * Desktop: nothing.
  */
-export default function AppRedirect({ type, id }: AppRedirectProps) {
-  const [showModal, setShowModal] = useState(false);
+export default function AppRedirect() {
+  const router = useRouter();
+  const [storeType, setStoreType] = useState<"event" | "club" | null>(null);
 
   useEffect(() => {
-    // Returned here from a failed Android intent (app not installed) → ask the
-    // user via the StoreModal instead of redirecting again. Strip the flag so a
-    // manual refresh doesn't loop or re-show the modal.
+    if (tried) return;
+    tried = true;
+    const target = appTarget(window.location.pathname, window.location.search);
+    if (!target) return;
+
+    // Back from a failed Android intent (app not installed): ask with the StoreModal instead of
+    // redirecting again, and drop the flag so a reload doesn't loop or show it again.
     const params = new URLSearchParams(window.location.search);
     if (params.get("store") === "1") {
-      setShowModal(true);
+      setStoreType(target.kind === "event" ? "event" : "club");
       params.delete("store");
       const query = params.toString();
-      const clean = window.location.pathname + (query ? `?${query}` : "") + window.location.hash;
-      window.history.replaceState(null, "", clean);
+      // Through the router, so its own copy of the address loses the flag too.
+      router.replace(window.location.pathname + (query ? `?${query}` : ""), { scroll: false });
       return;
     }
 
-    const ua = navigator.userAgent;
-    const isIOS = /iPhone|iPad|iPod/i.test(ua);
-    const isAndroid = /Android/i.test(ua);
-
-    if (isIOS) {
-      window.location.href = `${DEEP_LINK_SCHEME}://${type}?id=${id}`;
-      return;
-    }
-
-    if (isAndroid) {
-      // Fall back to this page + ?store=1 so that when the app isn't installed
-      // Chrome returns here (and we show the StoreModal) instead of auto-opening
-      // Google Play. When the app is installed the intent opens it directly.
+    const platform = platformOf(navigator.userAgent);
+    if (platform === "ios") {
+      window.location.href = appLink(target, "ios");
+    } else if (platform === "android") {
       const back = new URL(window.location.href);
       back.searchParams.set("store", "1");
-      const fallback = encodeURIComponent(back.toString());
-      const intentUrl = `intent://${ANDROID_API_HOST}/in-app/${type}?id=${id}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${fallback};end`;
-      window.location.href = intentUrl;
+      window.location.href = appLink(target, "android", back.toString());
     }
-  }, [type, id]);
+  }, [router]);
 
-  if (!showModal) return null;
-
-  return <StoreModal type={type} onClose={() => setShowModal(false)} />;
+  if (!storeType) return null;
+  return <StoreModal type={storeType} onClose={() => setStoreType(null)} />;
 }

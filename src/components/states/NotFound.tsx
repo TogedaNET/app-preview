@@ -1,9 +1,22 @@
 import { Icon, type IconName } from "~/components/ui/Icon";
+import { GoBackButton } from "./GoBackButton";
 
 // Each kind's colours, icon and copy. Class strings stay whole so Tailwind finds them.
 const KINDS: Record<
-  "event" | "club",
-  { orbs: [string, string, string]; glow: string; icon: IconName; eyebrowTone: string; eyebrow: string; title: string; message: string; tip: string; footnote: string }
+  "event" | "club" | "page",
+  {
+    orbs: [string, string, string];
+    glow: string;
+    icon: IconName;
+    eyebrowTone: string;
+    eyebrow: string;
+    title: string;
+    message: string;
+    tip?: string;
+    footnote: string;
+    /** iOS PageNotFoundView's Go Back, for an address that leads nowhere. */
+    goBack?: boolean;
+  }
 > = {
   event: {
     orbs: [
@@ -37,9 +50,25 @@ const KINDS: Record<
     tip: "Open the app to discover clubs and communities near you.",
     footnote: "Error 404 · Club",
   },
+  // iOS PageNotFoundView's copy ("Opss" fixed).
+  page: {
+    orbs: [
+      "from-emerald-500/15 via-cyan-500/10",
+      "from-amber-500/15 via-rose-500/10",
+      "from-indigo-500/20 via-fuchsia-500/10",
+    ],
+    glow: "from-emerald-400/25 via-cyan-400/20 to-indigo-500/30",
+    icon: "question-mark-circle",
+    eyebrowTone: "text-emerald-300/90",
+    eyebrow: "Page not found",
+    title: "Oops, page not found",
+    message: "The page you are looking for was probably deleted.",
+    footnote: "Error 404",
+    goBack: true,
+  },
 };
 
-/** The full-page "not found" for an event or a club link. */
+/** The full-page "not found": an event or club link, or any other address. */
 export function NotFound({ kind }: { kind: keyof typeof KINDS }) {
   const k = KINDS[kind];
   return (
@@ -96,8 +125,12 @@ export function NotFound({ kind }: { kind: keyof typeof KINDS }) {
             <span className="h-px w-10 bg-gradient-to-l from-transparent to-fg/20" />
           </div>
 
-          {/* Tip */}
-          <p className="relative text-xs text-fg-muted">{k.tip}</p>
+          {k.tip && <p className="relative text-xs text-fg-muted">{k.tip}</p>}
+          {k.goBack && (
+            <div className="relative">
+              <GoBackButton />
+            </div>
+          )}
         </div>
 
         {/* Footnote */}

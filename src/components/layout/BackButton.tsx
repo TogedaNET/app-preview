@@ -34,17 +34,23 @@ export function NavigationTracker() {
 export const ICON_BUTTON =
   "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
+/** History back after an in-site navigation, else `fallbackHref`. */
+export function useBack(fallbackHref: string): () => void {
+  const router = useRouter();
+  return () => (depth > 0 ? router.back() : router.push(fallbackHref));
+}
+
 /**
  * Back (a chevron) or Close (an ×, for focus routes): history back after an in-site navigation,
  * else `fallbackHref` (ARCHITECTURE §8).
  */
 export function BackButton({ fallbackHref, variant = "back" }: { fallbackHref: string; variant?: "back" | "close" }) {
-  const router = useRouter();
+  const back = useBack(fallbackHref);
   return (
     <button
       type="button"
       aria-label={variant === "close" ? "Close" : "Back"}
-      onClick={() => (depth > 0 ? router.back() : router.push(fallbackHref))}
+      onClick={back}
       className={ICON_BUTTON}
     >
       <Icon name={variant === "close" ? "x-mark" : "chevron-left"} className="h-6 w-6" strokeWidth={2} />

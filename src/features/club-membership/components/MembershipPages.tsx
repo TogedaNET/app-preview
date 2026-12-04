@@ -2,6 +2,7 @@
 
 import { LazyStripeCheckout as StripeCheckout } from "~/features/payments/components/LazyStripeCheckout";
 import { Spinner } from "~/components/ui/Spinner";
+import { clubPath } from "~/lib/links/urls";
 import type { CheckoutMode } from "../logic/checkout";
 import { managerMode } from "../logic/manager";
 import type { Page } from "../logic/sheet-model";
@@ -55,7 +56,7 @@ export function MembershipPage({ flow, join, manager }: { flow: MembershipFlow; 
   const { clubId, context, signedIn, club, viewer, tiers, subscription, data, error, busy, nav, onClose } = flow;
   const page = nav.page;
   const current = currentTier(tiers, subscription);
-  const returnBase = `/club?id=${encodeURIComponent(clubId)}`;
+  const returnBase = clubPath(clubId);
 
   switch (page.kind) {
     case "loading":
@@ -140,7 +141,7 @@ export function MembershipPage({ flow, join, manager }: { flow: MembershipFlow; 
           returnUrl={
             context.kind === "event"
               ? `${window.location.origin}${context.returnUrl}`
-              : `${window.location.origin}${returnBase}&tiers=${inManager ? "1" : "return"}`
+              : `${window.location.origin}${returnBase}?tiers=${inManager ? "1" : "return"}`
           }
           finishing={!inManager && flow.finishing}
           onBusyChange={flow.setStepBusy}
@@ -181,7 +182,7 @@ export function MembershipPage({ flow, join, manager }: { flow: MembershipFlow; 
           <StripeCheckout
             stripePromise={page.promise}
             clientSecret={page.sheet.clientSecret}
-            returnUrl={`${window.location.origin}${returnBase}&tiers=1`}
+            returnUrl={`${window.location.origin}${returnBase}?tiers=1`}
             totalAmount={0}
             currencySymbol="€"
             payLabel="Save card"

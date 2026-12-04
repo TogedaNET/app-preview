@@ -1,6 +1,7 @@
 // Saving a joined event to a calendar: iOS opens Google Calendar's web form or EventKit. The web
 // gives the same Google link plus an .ics file (Apple Calendar, Outlook and others).
 import { parseDate } from "~/lib/format/dates";
+import { shareUrl } from "./urls";
 
 export type CalendarEvent = {
   id: string;
@@ -21,11 +22,6 @@ export function utcStamp(date: Date): string {
   );
 }
 
-/** The event's share link (iOS createURLLink). */
-export function eventShareLink(id: string): string {
-  return `https://app.togeda.net/in-app/event?id=${encodeURIComponent(id)}`;
-}
-
 /** Start, and end (an hour later when there's none). Null for an event without a date. */
 function span(event: CalendarEvent): { start: Date; end: Date } | null {
   const start = parseDate(event.fromDate);
@@ -35,7 +31,7 @@ function span(event: CalendarEvent): { start: Date; end: Date } | null {
 }
 
 function details(event: CalendarEvent): string {
-  return `${event.description ?? "Event in Togeda."}\n\nEvent link: ${eventShareLink(event.id)}`;
+  return `${event.description ?? "Event in Togeda."}\n\nEvent link: ${shareUrl("event", event.id)}`;
 }
 
 /** Google Calendar's "add event" page, or null when the event has no date. */
@@ -85,7 +81,7 @@ export function icsFile(event: CalendarEvent, now: Date): string | null {
     `SUMMARY:${escapeText(event.title)}`,
     `LOCATION:${escapeText(event.location)}`,
     `DESCRIPTION:${escapeText(details(event))}`,
-    `URL:${eventShareLink(event.id)}`,
+    `URL:${shareUrl("event", event.id)}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ];

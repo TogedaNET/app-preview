@@ -82,7 +82,7 @@ export function EventJoinButton() {
 export function EventJoinBar() {
   const { event } = useEventJoin();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas/90 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+    <div className="fixed inset-x-0 bottom-(--tab-bar-height) z-40 border-t border-hairline bg-canvas/90 px-4 pt-3 pb-[max(1rem,calc(env(safe-area-inset-bottom)-var(--tab-bar-height)))] backdrop-blur-md md:hidden">
       <div className="mx-auto flex max-w-xl flex-col gap-2">
         <RemovedCaption />
         <div className="flex items-center gap-3">

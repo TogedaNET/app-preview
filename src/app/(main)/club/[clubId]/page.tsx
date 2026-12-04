@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { serverApi } from "~/lib/api";
 import { clubStatusQuery } from "~/lib/query/clubs";
 import { Prefetched, prefetch } from "~/lib/query/server";
 import { locationCityAndCountry } from "~/lib/format/text";
+import { entityMetadata } from "~/lib/links/metadata";
+import { id as idSchema } from "~/lib/validation/params";
 import ImageGallery from "~/components/entity/ImageGallery";
 import AppRedirect from "~/components/app-store/AppRedirect";
+import { TopBar } from "~/components/layout/TopBar";
 import LocationMap from "~/components/entity/LocationMap";
 import { Section } from "~/components/ui/Section";
 import { Tag } from "~/components/ui/Tag";
@@ -12,7 +16,7 @@ import type { PublicClub } from "~/features/club-membership/components/parts";
 import { ClubActions, ClubStickyBar } from "~/features/club-membership/components/ClubActions";
 import { ClubMembershipProvider, type ClubTrigger } from "~/features/club-membership/components/ClubMembershipProvider";
 import { MembershipSection } from "~/features/club-membership/components/MembershipSection";
-import { getClubPage } from "~/features/clubs/server/getClubPage";
+import { getClub, getClubPage } from "~/features/clubs/server/getClubPage";
 import { getClubStatus } from "~/features/club-membership/server/getClubStatus";
 import { ClubDetailCard } from "~/features/clubs/components/ClubDetailCard";
 import { ClubMembersCard } from "~/features/clubs/components/ClubMembersCard";
@@ -50,13 +54,45 @@ function triggerFrom(
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+type Params = Promise<{ clubId: string }>;
+
+/** The club's id from the path; anything that can't be an id is not found, with no backend call. */
+async function clubIdFrom(params: Params): Promise<string> {
+  const { clubId } = await params;
+  if (!idSchema.safeParse(clubId).success) notFound();
+  return clubId;
+}
+
+/** The link preview: title, description, first photo, the canonical path URL; noindex when private. */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const club = await getClub(await clubIdFrom(params));
+  return entityMetadata({
+    kind: "club",
+    id: club.id,
+    title: club.title,
+    description: club.description,
+    image: club.images[0],
+    place: locationCityAndCountry({ ...club.location, name: "" }),
+    isPrivate: club.accessibility === "PRIVATE",
+  });
+}
+
+/**
+ * `/club/<id>`, also rendered at the share link `/in-app/club?id=` and the two tier links
+ * (next.config.js rewrites them to `?tiers=1` and `?priceChange=<tierId>`), and reached from the
+ * legacy `/club?id=` (redirects).
+ */
 export default async function ClubPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; tiers?: string; priceChange?: string; redirect_status?: string }>;
+  params: Params;
+  searchParams: Promise<{ tiers?: string; priceChange?: string; redirect_status?: string }>;
 }) {
-  const { id, tiers: tiersParam, priceChange, redirect_status: redirectStatus } = await searchParams;
-  if (!id) notFound();
+  const [id, { tiers: tiersParam, priceChange, redirect_status: redirectStatus }] = await Promise.all([
+    clubIdFrom(params),
+    searchParams,
+  ]);
 
   const { api, user } = await serverApi();
   const [{ club, members, tierList }] = await Promise.all([
@@ -82,11 +118,15 @@ export default async function ClubPage({
   return (
     <Prefetched>
     <ClubMembershipProvider club={publicClub} tiers={publicTiers(tierList)} trigger={triggerFrom(tiersParam, priceChange, redirectStatus)}>
-    <div className="relative min-h-dvh text-fg">
-      <AppRedirect type="club" id={id} />
-      {/* Blurred background */}
+    {/* isolate: the photo layer paints above the shell's canvas, not under it. */}
+    <div className="relative isolate min-h-dvh text-fg">
+      <AppRedirect />
+      {/*
+        The blurred photo behind the page: sticky and taking no space, so it stays in view while the
+        page scrolls and never covers the shell's own bars. The shell paints the canvas when there's none.
+      */}
       {heroImage && (
-        <div className="fixed inset-0 -z-10 overflow-hidden">
+        <div className="pointer-events-none sticky top-0 -z-10 -mb-[100dvh] h-dvh overflow-hidden">
           <img
             src={heroImage}
             alt=""
@@ -96,14 +136,14 @@ export default async function ClubPage({
           <div className="absolute inset-0 bg-canvas/80" />
         </div>
       )}
-      {!heroImage && <div className="fixed inset-0 -z-10 bg-canvas" />}
+      <TopBar back="/" />
 
       {/* Two-column sticky layout */}
       <div className="mx-auto w-full max-w-300">
       <div className="md:grid md:grid-cols-2">
 
         {/* Left — sticky image panel */}
-        <div className="md:sticky md:top-0 md:h-screen md:overflow-hidden flex flex-col justify-start gap-3 p-6 lg:p-10">
+        <div className="md:sticky md:top-12 md:h-[calc(100dvh-3rem)] md:overflow-hidden flex flex-col justify-start gap-3 p-6 lg:p-10">
           {(club.images.length > 0 || club.memories.length > 0) ? (
             <ImageGallery images={[...club.images, ...club.memories]} alt={club.title} />
           ) : (
