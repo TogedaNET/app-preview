@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClubStatusResponse } from "~/lib/app-api/types/clubs";
 import { CLUB_REMOVED_MESSAGE } from "./entry";
-import { asSheetPage, COMPACT, gateFacts, pageFor, viewerFromStatus } from "./sheet-model";
+import { asSheetPage, COMPACT, gateFacts, membershipLoadState, pageFor, viewerFromStatus } from "./sheet-model";
 
 const status: ClubStatusResponse = {
   currentUserStatus: "PARTICIPATING",
@@ -47,5 +47,31 @@ describe("the viewer", () => {
     expect(COMPACT.has("join")).toBe(true);
     expect(COMPACT.has("tiers")).toBe(false);
     expect(COMPACT.has("manager")).toBe(false);
+  });
+});
+
+describe("membershipLoadState", () => {
+  const tier = { id: "gold" } as never;
+  const loaded = { tiers: [tier], subscription: null, pendingPriceChange: null, tiersLoadFailed: false };
+  const noTiers = { tiers: [], subscription: null, pendingPriceChange: null, tiersLoadFailed: true };
+  const read = (over: Partial<Parameters<typeof membershipLoadState>[0]>) =>
+    membershipLoadState({ signedIn: true, data: null, fetching: false, failed: false, ...over });
+
+  it("is loaded for a signed-out visitor (the public tiers)", () => {
+    expect(read({ signedIn: false })).toBe("loaded");
+  });
+  it("is loading until the first answer, and failed when it fails", () => {
+    expect(read({})).toBe("loading");
+    expect(read({ fetching: true })).toBe("loading");
+    expect(read({ failed: true })).toBe("failed");
+  });
+  it("keeps the tiers it has while a later read runs or fails", () => {
+    expect(read({ data: loaded })).toBe("loaded");
+    expect(read({ data: loaded, fetching: true })).toBe("loaded");
+    expect(read({ data: loaded, failed: true })).toBe("loaded");
+  });
+  it("offers Try again when the tiers didn't load, and loads while it's tried", () => {
+    expect(read({ data: noTiers })).toBe("failed");
+    expect(read({ data: noTiers, fetching: true })).toBe("loading");
   });
 });

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useAuth } from "~/lib/session/AuthContext";
-import { clubsApi } from "~/lib/app-api/clubs";
-import { eventsApi } from "~/lib/app-api/events";
+import { useQuery } from "@tanstack/react-query";
+import { useSession } from "~/lib/session/SessionProvider";
+import { clubStatusQuery } from "~/lib/query/clubs";
+import { eventStatusQuery } from "~/lib/query/events";
 
 interface Props {
   lat: number;
@@ -15,27 +15,16 @@ interface Props {
 }
 
 export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: Props) {
-  const { isAuthenticated, token } = useAuth();
-  const [isParticipant, setIsParticipant] = useState(false);
-
-  useEffect(() => {
-    if (!askToJoin) return; // No need to fetch — exact map is always shown
-    if (!isAuthenticated || !token) return;
-
-    const load = type === "event" ? eventsApi.getEventStatus(token, id) : clubsApi.getClubStatus(token, id);
-    load
-      .then((res) => {
-        if (!res.ok) {
-          setIsParticipant(false);
-          return;
-        }
-        const { currentUserStatus: status, currentUserRole: role } = res.data;
-        setIsParticipant(
-          status === "PARTICIPATING" || role === "HOST" || role === "CO_HOST" || role === "ADMIN",
-        );
-      })
-      .catch(() => undefined);
-  }, [askToJoin, id, type, isAuthenticated, token]);
+  const { key: sessionKey } = useSession();
+  // The page's join state reads the same status, so this costs no extra request. Not needed when
+  // the exact map is shown to everyone.
+  const wanted = askToJoin && sessionKey !== null;
+  const eventStatus = useQuery({ ...eventStatusQuery(id), enabled: wanted && type === "event" });
+  const clubStatus = useQuery({ ...clubStatusQuery(id), enabled: wanted && type === "club" });
+  const viewer = type === "event" ? eventStatus.data : clubStatus.data;
+  const role = viewer?.currentUserRole;
+  const isParticipant =
+    wanted && (viewer?.currentUserStatus === "PARTICIPATING" || role === "HOST" || role === "CO_HOST" || role === "ADMIN");
 
   const showExact = !askToJoin || isParticipant;
 

@@ -38,16 +38,16 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 |---|---|---|---|---|---|
 | **0** | **Foundation** | | | | |
 | 0.1 | `restructure` | L | — | ✓ | Move the code into `features/`, `components/` and `lib/`, and split the 700–1,500-line components. No behaviour change. |
-| 0.2 | `session-cookies` | L | 0.1 | | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
-| 0.3 | `route-kit` | M | 0.2 | | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
+| 0.2 | `session-cookies` | L | 0.1 | ✓ | httpOnly cookie session, middleware refresh and route protection, CSRF check, auth fixes |
+| 0.3 | `route-kit` | M | 0.2 | ✓ | `defineRoute`, rate limits on every write, `server-only` everywhere it belongs |
 | 0.4 | `security-headers` | S | 0.2 | | Nonce CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; CORS removed |
-| 0.5 | `query-layer` | M | 0.2 | | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
-| 0.6 | `design-tokens` | M | 0.1 | | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
-| 0.7 | `app-shell` | L | 0.5, 0.6 | | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
-| 0.8 | `routes-and-links` | M | 0.7 | | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
+| 0.5 | `query-layer` | M | 0.2 | ✓ | TanStack Query, the key factory, server prefetch and hydration, `usePagedList` |
+| 0.6 | `design-tokens` | M | 0.1 | ✓ | Semantic dark tokens, the missing primitives, existing pages moved onto tokens |
+| 0.7 | `app-shell` | L | 0.5, 0.6 | ✓ | Tab bar, rail and sidebar; top bars; route-group layouts; welcome page; Get-the-app banner; PWA manifest |
+| 0.8 | `routes-and-links` | M | 0.7 | ✓ | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
 | 0.9 | `app-config` | S | 0.3 | | `/app/config` loader: off-platform link list and the device-blocking flag |
 | **1** | **Accounts and profiles** | | | | |
-| 1.1 | `auth-pages` | L | 0.8 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
+| 1.1 | `auth-pages` | L | 0.8, B7 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
 | 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |
 | 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
 | 1.4 | `places` | M | 0.4 | | Google Maps/Places loader, city search, reverse geocode |
@@ -117,6 +117,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | B4 | A WEB platform value | `deviceType` (`UserDto`, `addDeviceTokenForUser`) and `/app/config?platform` accept only `IOS` and `ANDROID`. |
 | B5 | Stripe Connect from the web | `getOnboardingLink` takes only `accountId`, so the backend picks the return and refresh URLs. Web onboarding needs them to point back to `app.togeda.net/settings/wallet`. |
 | B6 | Device blocking on the web | iOS proves the device with DeviceCheck and Android with Play Integrity. Define what a web client sends, or confirm it's exempt while `deviceBlocking.enabled` is on. |
+| B7 | Sign-in endpoints the web can use | So the web can sign in and refresh through the backend as iOS does, with its ban checks: `/cognito/login` and `/cognito/refreshToken` take the password and refresh token in a POST body instead of the query string (URLs land in access logs), and an unconfirmed account answers with an error code instead of only the text "user is not confirmed" (iOS matches the text, `LoginView.swift:157`). Until then the web signs in with Cognito directly (decided 2026-12-03, ticket 0.2). |
 
 ## Not on the web
 
@@ -201,6 +202,19 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - the dead implicit-flow `/auth/callback` page (deleted)
   - the issuer-only JWT check
 - **Verify:** sign in and out with email and Google; refresh across expiry (shorten the token in dev); every existing flow while signed in; a cross-origin POST is rejected.
+- **Done** on `web/0.2-session-cookies` (spec: `ios-port/session-cookies/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - sign-in and refresh stay with Cognito directly until 1.1 and B7;
+    - the refresh cookie lives until Cognito refuses it (400 days, the browser cap);
+    - people signed in on the old site sign in once more;
+    - the verify screen no longer reopens after a reload.
+  - **Corrections to ARCHITECTURE found on the way:**
+    - `serverApi()` and `userApi()` are in `lib/api/index.ts` (`lib/auth` holding them would be a folder cycle);
+    - `/api/auth/refresh` is gone, because the middleware refreshes;
+    - the middleware runs on Node;
+    - the CSRF check reads the `Host` and `x-forwarded-host` headers;
+    - the client session user is `{ id }` until the (main) layout supplies name and photo.
+  - **Removed localStorage keys:** besides the four above, `togeda_pending_password`, `togeda_joined_events` and `togeda_return_to`, which nothing wrote any more.
 
 ### 0.3 · Route kit · `route-kit`
 
@@ -210,6 +224,18 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - The rate limiter keys on the user id when signed in, and its store sits behind an interface.
 - `Cache-Control: private, no-store` on user data.
 - `forwardMessage` decided per route (web-rules §4).
+- **Done** on `web/0.3-route-kit` (spec: `ios-port/route-kit/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - the URLs are regrouped now: 34 route files, one handler each, under `/api/auth`, `/api/users/me`, `/api/events/[eventId]`, `/api/clubs/[clubId]` and `/api/uploads`;
+    - the session is read (a local JWT check) before the rate limit, so the limit counts per person; sign-in routes always count per IP.
+  - **What changed on the way:**
+    - `/api/auth/me` and `/api/auth/profile` became `/api/users/me` and `/api/users/me/profile`, because the middleware doesn't refresh the session under `/api/auth/`;
+    - the flat-price payment sheet is a POST (it creates a PaymentIntent);
+    - join's 409 answers 200, and `call()` lost its success-status argument;
+    - the browser's `isAccountBlocked` follows iOS: a 403 with a `caseId` and any code that isn't a ban;
+    - a ban's message reaches the Removed page on every route;
+    - `userApi(req)`, `rateLimit()`, `parseBody()` and `parseParams()` are gone, all replaced by `defineRoute`.
+  - **New checks:** `src/test/architecture.test.ts` requires `defineRoute` on every handler and `import "server-only"` on every server file; `src/test/api-routes.test.ts` checks each client call against the route files.
 
 ### 0.4 · Security headers · `security-headers`
 
@@ -230,6 +256,17 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - **Take the two join-sheet controllers apart** as their state moves onto queries: `MembershipSheet.tsx` (~1,180 lines) and `EventJoinSheet.tsx` (~760).
   - Pull out page navigation (one shared page-stack hook for both sheets), the seat hold, payment and the tier manager's actions.
   - Move the page switches into their own files.
+- **Done** on `web/0.5-query-layer`, cut from `web/0.6-design-tokens` (spec: `ios-port/query-layer/SPEC.md`).
+  - **Decided 2026-12-03:** the server prefetch is used now. The event and club pages read a signed-in visitor's status on the server (`getEventStatus`, `getClubStatus`, shared with the `/status` routes), so the Join button is right at first paint.
+  - **Built:**
+    - `lib/query/`: the client and its defaults, one tab client emptied whenever the session changes, `readFresh()`, keys, read options per domain, `server.tsx` (`requestQueryClient`, `prefetch`, `Prefetched`), `paged-list.ts`;
+    - `AppApiError` and `unwrap()` in `lib/app-api/errors.ts`;
+    - `hooks/usePagedList.ts` with the 9 iOS cases (plus one web case: a refresh with several pages loaded asks for page 0 alone), run against a real `QueryClient`;
+    - `hooks/usePageStack.ts`, used by both sheets;
+    - the event sheet as `useEventSheetFlow`, `useSeatHold`, `useEventPayment`, `useEventActions` and `EventSheetPages`; the membership sheet as `useMembershipFlow`, `useMembershipOpening`, `useMembershipFinish`, `useClubJoinActions`, `useManagerActions` and `MembershipPages`.
+  - **What moved onto the cache:** the viewer's event and club status (shared with `LocationMap`: one request instead of two), the club membership, tickets, flat and tier fees, and the ticket quote. Each sheet still keeps its own copy of what it decides with.
+  - **Small differences:** a read the page itself makes retries once on a network error or a 5xx; the event page refreshes when its tab becomes visible, not on window focus alone; a members-only event whose club tiers failed to load offers Try again instead of an empty list; after a join that makes the viewer a participant, the exact map appears without waiting for the page to refresh.
+  - **`fetchQuery`, `prefetchQuery` and `fetchInfiniteQuery` are deprecated** in TanStack Query 5.108: use `queryClient.query()` and `queryClient.infiniteQuery({ pages })`.
 
 ### 0.6 · Design tokens and primitives · `design-tokens`
 
@@ -244,6 +281,15 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - event-join parts' `Card`/`Divider`/`MessageState`
   - `SuccessCheck`
   - in `lib/format/dates.ts`: `parseDate` = `parseDateTime` and `dayMonth` = `formatShortDate`
+- **Done** on `web/0.6-design-tokens` (spec: `ios-port/design-tokens/SPEC.md`).
+  - **Decided 2026-12-03:**
+    - 23 role tokens (ARCHITECTURE §8), so nothing on screen moved; a one-off alpha uses `fg/<n>`;
+    - only the primitives with users now: `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon`, `states/NotFound`. The rest is built by the ticket that first uses it: `Avatar` and `Menu` in 0.7, the error states in 0.8, `Field`/`TextArea`, `Switch` and `Tabs` in 1.1, skeleton shapes in 2.1, 3.1 and 3.3;
+    - two merges changed a few pixels: the sign-in modal's spinners are the shared `Spinner`, and the ticket list's empty and failed states are `EmptyState`.
+  - **What changed on the way:**
+    - `NoticeBlock` stays in club-membership: it ports TierCheckoutView's private `infoBlock`, not iOS `NoticeList`;
+    - every class swap was checked to compile to the same CSS, and every page state to the same computed styles;
+    - `src/test/design-system.test.ts` refuses raw `stone-*`, `white` and `black` classes and any `<svg>` outside `Icon`, `BrandIcon` and `Spinner`.
 
 ### 0.7 · App shell · `app-shell`
 
@@ -255,10 +301,23 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
   - The tab bar hides on chat rooms and `(focus)` routes.
 - `TopBar` variants: Home, pushed page with back, title only.
 - Create (+) opens a `Menu` or sheet with "Create Event" and "Create Club" (iOS `CreateMenuPopup`). Until Stage 5 the items aren't built.
+- New primitives, moved here from 0.6: `Avatar` (iOS `ImageSize` 28/32/40/50/60/80, an initial fallback; the Profile tab) and `Menu` (Create +, the account menu that replaces `UserBadge`'s dropdown).
 - Signed-out `/`: a welcome page with sign in, register and get the app, using copy from iOS `IntroView`.
 - `GetTheAppBanner`: phones, dismissible for 30 days. `StoreModal` stays only for app-only actions.
 - `manifest.ts`, icons, `theme-color`, `viewport-fit=cover`.
 - **Verify:** the shell at 390, 768, 1024 and 1440; keyboard navigation of the nav; safe areas in the iOS simulator's Safari.
+- **Done** on `web/0.7-app-shell`, cut from `web/0.5-query-layer` (spec: `ios-port/app-shell/SPEC.md`).
+  - **Decided 2026-12-04:**
+    - signed-out visitors get a slim bar (logo, Log in, Get the app from 768 px) instead of the navigation; the welcome page has neither;
+    - the destinations later tickets build are "coming to the web" pages with the store buttons (`AppOnlyState`), each replaced by its ticket;
+    - Log out is on the Settings page, as on iOS; no account menu, so `Menu`'s first user is Create (+).
+  - **Built:**
+    - `components/layout/`: `AppShell`, `BottomTabBar`, `SideNav` (the 72 px rail widens into the 244 px sidebar at 1024 px), `TopBar`/`HomeTopBar`, `BackButton` + `NavigationTracker`, `PageContainer`, `GetTheAppBanner`, `SignedOutBar`, `ShellCounts` (0 until 6.2 and 7.1), `nav.ts` with its rules tested;
+    - `components/ui/Avatar` and `Menu`; `components/app-store/StoreButtons`, `AppOnlyState`;
+    - `features/auth`: `WelcomePage` (iOS `IntroView`, with its collage), `AccountChecks` (the profile checks `UserBadge` ran, now on every page), `SignInButton`; `features/settings/LogOutButton`; `lib/query/users.ts` (`meQuery`);
+    - `manifest.ts`, `icon.png`, `apple-icon.png`, `favicon.ico` from the iOS app icon; `viewport` (`theme-color`, `viewport-fit=cover`).
+  - **Small differences:** the inbox is labelled "Chats" (iOS's title); the banner remembers its close in a cookie, so the page renders right from the first paint; the right rail (≥ 1280 px) is a page-level column Home adds with 2.1; closing search when Home is tapped again comes with 2.6.
+  - **Also fixed (0.5's cache):** a read that stays enabled across a sign-in while already signed in (the About-you step) is read again after the cache is emptied (`readEmptiedAgain`, tested).
 
 ### 0.8 · Routes and links · `routes-and-links`
 
@@ -268,8 +327,22 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - `/in-app/user` asks a signed-out visitor to sign in.
 - `generateMetadata` (title, description, OG image from the first photo) for event and club.
 - `sitemap.ts`/`robots.ts`; `not-found.tsx` and `error.tsx` per group.
+- `components/states/`, moved here from 0.6: `ErrorState` (with retry), `ServerError` and `Offline`, with iOS's copy (`InternalServerErrorView`, `NoInternetConnectionView`); `NotFound` exists.
 - `lib/links`: `shareUrl(kind, id)` always produces `https://app.togeda.net/in-app/<kind>?id=`, encoded. Every share and copy-link uses it.
 - **Verify:** old links, `/in-app` links and new links all land on the right page; the share button produces `/in-app` links.
+- **Done** on `web/0.8-routes-and-links`, cut from `web/0.7-app-shell` (spec: `ios-port/routes-and-links/SPEC.md`).
+  - **Decided 2026-12-04:** the sitemap lists only the home page (the backend has no list of public events; revisit in 8.5); `/in-app/user` waits for 1.9.
+  - **Built:**
+    - the pages moved (`git mv`) into `(main)` with the shell's `TopBar` (Back to `/`); their phone bars sit above the tab bar; the blurred photo is a sticky layer inside the page, so it never covers the shell's bars;
+    - `next.config.js`: `redirects()` for the legacy addresses, `rewrites()` for the share and tier links, so `src/app/in-app/` is gone; `UserBadge` and the three temporary layouts are gone;
+    - `lib/links`: `urls.ts` (`SITE_URL`, `shareUrl`, `eventPath`, `clubPath`, `canonicalUrl`, `withoutParams`), `app-link.ts` (iOS `transformURL`: the app link from an `/in-app` address, every id encoded; `AppRedirect` and `StoreModal` use it), `metadata.ts` (`entityMetadata`);
+    - `generateMetadata` on both pages (one cached backend read shared with the page), the root title template "%s · Togeda", `robots.ts`, `sitemap.ts`;
+    - `components/states`: `ServerError` (iOS's copy and retry timing: 5 s, then 10 s, at once when the tab is shown) in `error.tsx` for the root, `(main)` and `(focus)`; `Offline` as a full-screen cover while offline (`OfflineGate`, the page under it `inert`); `NotFound kind="page"` with Go Back; a `(main)/[...missing]` catch-all so every 404 renders inside the shell.
+  - **What changed on the way:**
+    - a trigger (`join`, `tiers`, `priceChange`, Stripe's return values) now leaves only itself in the address; before, the page reset it to `?id=`;
+    - the legacy redirect keeps a harmless `?id=` (Next passes the whole query on); the canonical drops it;
+    - `ErrorState` (with retry) waits for the first list that needs one: an error page can't tell a backend outage from a bug, so it always shows `ServerError`;
+    - iOS also covers the whole app when an action hits a server outage; on the web a failed action keeps its own error message.
 
 ### 0.9 · App config · `app-config`
 
@@ -284,6 +357,8 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 ### 1.1 · Auth pages · `auth-pages`
 
 Routes `/login`, `/register`, `/verify`, `/forgot-password`, plus an in-context `AuthDialog` that wraps the same forms and resumes the action after sign-in.
+
+New primitives, moved here from 0.6: `Field`/`TextArea`, `Switch` and `Tabs` (segmented control). The forms are built on them, and `AuthModal` (with its own inputs, toggles, spinner colours and `green-*` tints) goes away.
 
 **Login:**
 - Email must be valid and the password ≥6 characters.
@@ -407,6 +482,8 @@ Save (`patchUser`) is enabled only when something changed.
 
 `/user/[userId]` (your own id redirects to `/profile`), also the target of `/in-app/user` when signed in.
 
+**Moved here from 0.8 (decided 2026-12-04):** `/in-app/user` (a `rewrites()` entry, and a sign-in step for a signed-out visitor), and the profile share host: iOS shares profiles as `https://api.togeda.net/in-app/user?id=` (`StringHelpers.swift` `createURLLink`), which the backend answers itself, while events and clubs use `app.togeda.net`. Decide whether the web's profile Share follows iOS or points at the web page; `shareUrl` takes `"event" | "club"` until then.
+
 **States:**
 - you blocked them
 - deleted user
@@ -456,7 +533,7 @@ Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters
 | Friends | `getActivityFeed` | 30 | 🥳 |
 
 - **Paging:** the next page loads 7 rows before the end. Events are de-duplicated, and a page of only duplicates loads the next one at once.
-- **States:** skeletons, error with Refresh (👀), "No more posts".
+- **States:** skeletons, error with Refresh (👀), "No more posts". The card skeleton is new here (moved from 0.6; iOS `CardSkeleton`).
 - **EventCard (iOS `PostCell` parity):**
   - image, owner header
   - tags: price, date, time, participants, city truncated at 25, access, "Confirm Location", "Tier Limit"
@@ -556,7 +633,7 @@ Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters
 
 ### 3.1 · Event page · `event-page`
 
-Signed-in parity of `/event/[eventId]`. The public view stays as it is.
+Signed-in parity of `/event/[eventId]`. The public view stays as it is. The hero and page skeleton is new here (moved from 0.6).
 
 **Loads in parallel:** `getPostById`, the club (when `clubId`), join requests or the waitlist count, `getPostParticipants`, `getMutualFriendsInPost`.
 
@@ -602,6 +679,7 @@ Signed-in parity of `/event/[eventId]`. The public view stays as it is.
 
 **`/event/[id]/participants`:**
 - All and Mutual tabs, search (`searchPostParticipants`), page 15.
+- The person-row skeletons are new here (moved from 0.6; iOS `UserListSkeleton`).
 - **Host and co-host:**
   - arrival Arrived, Not Shown or Reset (`updateParticipantLocationStatus`); Reset is allowed after the end
   - Remove, or Remove and Ban for free events (`removeParticipant`), then pull people in from the waitlist
@@ -1001,6 +1079,7 @@ Decide with the user, then add a Playwright suite at phone and desktop widths:
 - An axe and keyboard pass on every route.
 - Image sizes; bundle analysis (Stripe, Maps and STOMP load only where used).
 - Metadata and OG images.
+- The sitemap: 0.8 lists only the home page, since the backend has no list of public events and clubs. Decide whether to add them (a backend list that leaves private ones out).
 
 ### 8.6 · Launch · `launch`
 

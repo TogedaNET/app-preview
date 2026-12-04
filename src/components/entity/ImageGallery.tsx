@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "~/components/ui/Icon";
 
 interface Props {
   images: string[];
@@ -69,28 +70,24 @@ export default function ImageGallery({ images, alt }: Props) {
       {/* Lightbox — portalled to document.body to escape any clipping/stacking context */}
       {lightboxIndex !== null && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-scrim/90"
           onClick={close}
         >
           {/* Close */}
           <button
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover"
             onClick={close}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
+            <Icon name="x-mark" className="h-5 w-5" strokeWidth={2} />
           </button>
 
           {/* Prev */}
           {images.length > 1 && (
             <button
-              className="absolute left-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              className="absolute left-4 flex h-10 w-10 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover"
               onClick={(e) => { e.stopPropagation(); prev(); }}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-              </svg>
+              <Icon name="chevron-left" className="h-5 w-5" strokeWidth={2} />
             </button>
           )}
 
@@ -105,12 +102,10 @@ export default function ImageGallery({ images, alt }: Props) {
           {/* Next */}
           {images.length > 1 && (
             <button
-              className="absolute right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              className="absolute right-4 flex h-10 w-10 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover"
               onClick={(e) => { e.stopPropagation(); next(); }}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-              </svg>
+              <Icon name="chevron-right" className="h-5 w-5" strokeWidth={2} />
             </button>
           )}
 
@@ -121,7 +116,7 @@ export default function ImageGallery({ images, alt }: Props) {
                 <button
                   key={i}
                   onClick={(e) => { e.stopPropagation(); setLightboxIndex(i); }}
-                  className={`h-2 w-2 rounded-full transition-colors ${i === lightboxIndex ? "bg-white" : "bg-white/40"}`}
+                  className={`h-2 w-2 rounded-full transition-colors ${i === lightboxIndex ? "bg-primary" : "bg-fg/40"}`}
                 />
               ))}
             </div>

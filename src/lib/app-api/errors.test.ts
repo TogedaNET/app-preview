@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { banMessage, failureMessage, isAccountBlocked } from "./errors";
+import { AppApiError, banMessage, failureMessage, isAccountBlocked, unwrap } from "./errors";
+
+describe("unwrap", () => {
+  it("returns the data of a success", () => {
+    expect(unwrap({ ok: true, status: 200, data: { success: true } })).toEqual({ success: true });
+  });
+  it("throws a refusal as an AppApiError with its status and body", () => {
+    const thrown = (() => {
+      try {
+        unwrap({ ok: false, status: 404, data: { error: "Not found" } });
+      } catch (err) {
+        return err;
+      }
+    })();
+    expect(thrown).toBeInstanceOf(AppApiError);
+    expect(thrown).toMatchObject({ ok: false, status: 404, data: { error: "Not found" } });
+  });
+  it("is read like a failed answer", () => {
+    expect(banMessage(new AppApiError(403, { code: "BANNED_FROM_EVENT", error: "Removed by host" }))).toBe("Removed by host");
+    expect(isAccountBlocked(new AppApiError(403, { code: "ACCOUNT_BANNED", caseId: "case-1" }))).toBe(true);
+    expect(failureMessage(new AppApiError(400, { error: "Only 2 left" }), "fallback")).toBe("Only 2 left");
+  });
+});
 
 const fail = (status: number, code?: string, error?: string) => ({ ok: false as const, status, data: { code, error } });
+const blocked = (status: number, code?: string, caseId?: string) => ({ ok: false as const, status, data: { code, caseId } });
 
 describe("banMessage", () => {
   it("is the message of a ban 403, with iOS's fallback", () => {
@@ -13,13 +36,19 @@ describe("banMessage", () => {
     expect(banMessage(fail(403))).toBeNull();
     expect(banMessage(fail(400, "BANNED_FROM_CLUB"))).toBeNull();
   });
-  it("spots a blocked account or device", () => {
-    expect(isAccountBlocked(fail(403, "ACCOUNT_BANNED"))).toBe(true);
-    expect(isAccountBlocked(fail(403, "DEVICE_BLOCKED"))).toBe(true);
-    expect(isAccountBlocked(fail(403, "BANNED_FROM_CLUB"))).toBe(false);
+  it("spots a blocked account or device by its case, as iOS does", () => {
+    expect(isAccountBlocked(blocked(403, "ACCOUNT_BANNED", "case-1"))).toBe(true);
+    expect(isAccountBlocked(blocked(403, "DEVICE_BLOCKED", "case-1"))).toBe(true);
+    // The spec: an unrecognised code is still a block.
+    expect(isAccountBlocked(blocked(403, "SOME_FUTURE_BLOCK", "case-1"))).toBe(true);
+  });
+  it("leaves bans and ordinary refusals alone", () => {
+    expect(isAccountBlocked(blocked(403, "BANNED_FROM_CLUB", "case-1"))).toBe(false);
+    expect(isAccountBlocked(blocked(403, "ACCOUNT_BANNED"))).toBe(false);
+    expect(isAccountBlocked(blocked(403, undefined, "case-1"))).toBe(false);
     expect(isAccountBlocked(fail(403))).toBe(false);
     expect(isAccountBlocked(fail(403, "TIER_SUBSCRIPTION_REQUIRED"))).toBe(false);
-    expect(isAccountBlocked(fail(401, "ACCOUNT_BANNED"))).toBe(false);
+    expect(isAccountBlocked(blocked(401, "ACCOUNT_BANNED", "case-1"))).toBe(false);
   });
 });
 

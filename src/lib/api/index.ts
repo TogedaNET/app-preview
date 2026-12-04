@@ -1,6 +1,6 @@
 import "server-only";
-import type { NextRequest, NextResponse } from "next/server";
-import { type VerifiedUser, verifyAuth } from "~/lib/auth/verify-jwt";
+import { getSession } from "~/lib/auth/session";
+import type { VerifiedUser } from "~/lib/auth/verify-jwt";
 import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
 import { clubsService } from "./services/clubs";
@@ -23,6 +23,8 @@ export function createTogedaApi(auth: ApiAuth) {
 
 export type TogedaApi = ReturnType<typeof createTogedaApi>;
 
+// Route handlers get the backend acting as the signed-in person from defineRoute (~/lib/http/defineRoute).
+
 /** The read-only service account, for public pages. */
 export const serviceApi = () => createTogedaApi({ kind: "service" });
 
@@ -30,19 +32,11 @@ export const serviceApi = () => createTogedaApi({ kind: "service" });
 export const publicApi = () => createTogedaApi({ kind: "none" });
 
 /**
- * Runs verifyAuth on the request, then returns `{ api, user }` acting as that person,
- * or `{ error }` with the 401 to return as is.
+ * For server components: the backend acting as the signed-in person, or as the read-only service
+ * account (`user: null`) for a signed-out visitor.
  */
-export async function userApi(
-  req: NextRequest,
-): Promise<
-  | { api: TogedaApi; user: VerifiedUser; error?: never }
-  | { error: NextResponse; api?: never; user?: never }
-> {
-  const auth = await verifyAuth(req);
-  if (auth.error) return { error: auth.error };
-  return {
-    api: createTogedaApi({ kind: "user", token: auth.token }),
-    user: auth.user,
-  };
+export async function serverApi(): Promise<{ api: TogedaApi; user: VerifiedUser | null }> {
+  const session = await getSession();
+  if (!session) return { api: serviceApi(), user: null };
+  return { api: createTogedaApi({ kind: "user", token: session.accessToken }), user: session.user };
 }

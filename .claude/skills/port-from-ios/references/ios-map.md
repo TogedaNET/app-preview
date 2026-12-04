@@ -110,8 +110,9 @@ Where things live in the iOS app, so a port starts in the right files. Mapped at
 
   Universal links are `https://{app|api}.togeda.net/in-app/<kind>?…`. iOS rewrites them to the custom scheme.
 - **Share links:** `Helpers/StringHelpers.swift` `createURLLink` builds `https://app.togeda.net/in-app/event?id=` and `/in-app/club?id=`.
-  - The web serves those paths (`src/app/in-app/*` re-export `/event` and `/club`).
-  - A new shareable web page should get an `/in-app/<kind>` twin.
+  - Profiles are the exception: `https://api.togeda.net/in-app/user?id=`, a host the backend answers itself (1.9 decides the web's).
+  - The web renders `/in-app/event?id=`, `/in-app/club?id=` and the two tier links in place through `rewrites()` in `next.config.js` (0.8); `lib/links/app-link.ts` is the web's `transformURL`.
+  - A new shareable web page adds its `/in-app/<kind>` entry there.
   - There is no web `/user` page yet.
 
 ## Design language
@@ -192,7 +193,7 @@ The iOS rules are in `SRC/CLAUDE.md` § Styling Guidelines. The web translation 
 | STOMP websocket (`WebSocketManager`, `wss://<api host>/ws`) | **Blocker.** | iOS sends `Authorization: Bearer` as a handshake header, which browsers can't set, and live data must go through our server anyway (CLAUDE.md rule 1). Ask before designing anything live; polling through an `/api` route is the fallback. |
 | CoreLocation, GPS check-in | `navigator.geolocation`, only after a user action, with a denied state | The event sheet's arrival check (`src/features/event-join/logic/arrival.ts`, 50 m) shows the pattern. |
 | MapKit | Google Maps Embed (`LocationMap.tsx`) | |
-| PhotosUI, camera, crop | `<input type="file" accept="image/*">` plus `react-easy-crop` | Upload through `/api/upload/presign`. |
+| PhotosUI, camera, crop | `<input type="file" accept="image/*">` plus `react-easy-crop` | Upload through `/api/uploads/presign`. |
 | EventKit add to calendar | Google Calendar link (`ExternalAppsDeepLinks.swift` `createGoogleCalendarEventWeb`) plus a `.ics` download | |
 | MessageUI mail | `mailto:` | |
 | ShareLink, Instagram stories | Web Share API with a copy-link fallback | No Instagram stories. |

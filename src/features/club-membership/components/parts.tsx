@@ -3,10 +3,11 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 import type { MembershipClub, MembershipTier } from "~/lib/app-api/types/clubs";
 import { formatBigNumbers } from "~/lib/format/numbers";
-import { formatShortDate, parseDateTime } from "~/lib/format/dates";
+import { formatShortDate, parseDate } from "~/lib/format/dates";
 import { tierAccent, tierPriceLabel } from "../logic/tier-format";
 import { truncatedText } from "~/lib/format/text";
 import type { TierBadge } from "../logic/subscription";
+import { Card } from "~/components/ui/Card";
 import { Icon, type IconName } from "~/components/ui/Icon";
 import { RichText } from "~/components/ui/RichText";
 import { Skeleton } from "~/components/ui/Skeleton";
@@ -20,7 +21,7 @@ export type PublicClub = Pick<
 /** iOS ClubSummaryCard: the club's first photo, title, members and place. */
 export function ClubSummaryCard({ club }: { club: PublicClub }) {
   return (
-    <div className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-white/5 p-3.5">
+    <Card padding="sm" className="flex items-center gap-3.5">
       {club.image ? (
         <img
           src={club.image}
@@ -29,25 +30,25 @@ export function ClubSummaryCard({ club }: { club: PublicClub }) {
           height={60}
           loading="lazy"
           decoding="async"
-          className="h-15 w-15 shrink-0 rounded-xl bg-white/10 object-cover"
+          className="h-15 w-15 shrink-0 rounded-xl bg-fill-strong object-cover"
         />
       ) : (
-        <span className="h-15 w-15 shrink-0 rounded-xl bg-white/10" aria-hidden />
+        <span className="h-15 w-15 shrink-0 rounded-xl bg-fill-strong" aria-hidden />
       )}
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-semibold text-white">{club.title}</p>
-        <p className="mt-1 flex items-center gap-1 text-xs text-stone-400">
+        <p className="line-clamp-2 text-sm font-semibold text-fg">{club.title}</p>
+        <p className="mt-1 flex items-center gap-1 text-xs text-fg-muted">
           <Icon name="users" className="h-3.5 w-3.5" />
           {formatBigNumbers(club.membersCount)} members
         </p>
         {club.place && (
-          <p className="mt-0.5 flex items-center gap-1 text-xs text-stone-400">
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
             <Icon name="map-pin" className="h-3.5 w-3.5" />
             {truncatedText(club.place, 28)}
           </p>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -73,7 +74,7 @@ export function NoticeBlock({
       <span style={{ color: colour }} className="mt-0.5 shrink-0">
         <Icon name={icon} className="h-4.5 w-4.5" strokeWidth={2} />
       </span>
-      <p className="text-sm leading-snug text-stone-100">
+      <p className="text-sm leading-snug text-fg-bright">
         <RichText text={text} />
       </p>
     </div>
@@ -88,7 +89,7 @@ function BadgePill({ badge }: { badge: TierBadge }) {
       </span>
     );
   }
-  const date = parseDateTime(badge.date);
+  const date = parseDate(badge.date);
   const day = date ? formatShortDate(date) : "";
   if (badge.kind === "ending") {
     return (
@@ -152,16 +153,16 @@ export function TierRow({
   const content = (
     <>
       <div className="flex items-start gap-2.5">
-        <span className="min-w-0 flex-1 text-base font-semibold text-white">{tier.name}</span>
+        <span className="min-w-0 flex-1 text-base font-semibold text-fg">{tier.name}</span>
         {badge && (
-          <span style={accent ? { color: accent } : undefined} className={accent ? "" : "text-white"}>
+          <span style={accent ? { color: accent } : undefined} className={accent ? "" : "text-fg"}>
             <BadgePill badge={badge} />
           </span>
         )}
         {!hidePricePill && (
           <span
             style={pillStyle}
-            className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold text-white ${accent ? "" : "border-white/15 bg-white/8"}`}
+            className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold text-fg ${accent ? "" : "border-hairline-strong bg-fill"}`}
           >
             {tier.isPickable ? (
               tierPriceLabel(tier.monthlyPrice)
@@ -174,10 +175,10 @@ export function TierRow({
       {hasDetails && (
         <div className="mt-3 flex flex-col gap-1.5">
           {tier.discountPercentage > 0 && (
-            <p className="flex items-center gap-2 text-sm text-stone-400">
+            <p className="flex items-center gap-2 text-sm text-fg-muted">
               <span
                 style={accent ? { color: accent, backgroundColor: `${accent}26`, borderColor: `${accent}59` } : undefined}
-                className={`rounded-full border px-1.5 py-px text-xs font-bold ${accent ? "" : "border-white/15 bg-white/8 text-white"}`}
+                className={`rounded-full border px-1.5 py-px text-xs font-bold ${accent ? "" : "border-hairline-strong bg-fill text-fg"}`}
               >
                 {Math.trunc(tier.discountPercentage)}%
               </span>
@@ -185,7 +186,7 @@ export function TierRow({
             </p>
           )}
           {shown.map((b, i) => (
-            <p key={`${b.sortOrder}-${i}`} className="flex items-center gap-2 text-sm text-stone-400">
+            <p key={`${b.sortOrder}-${i}`} className="flex items-center gap-2 text-sm text-fg-muted">
               <span aria-hidden>{b.emoji}</span>
               <span className="truncate">{b.text}</span>
             </p>
@@ -198,14 +199,14 @@ export function TierRow({
   return (
     <div
       style={cardStyle}
-      className={`rounded-2xl border bg-white/5 ${accent ? "" : "border-white/10"} ${selected ? "border-[1.5px]" : ""} ${dimmed ? "opacity-55" : ""} motion-safe:transition-colors`}
+      className={`rounded-2xl border bg-glass ${accent ? "" : "border-hairline"} ${selected ? "border-[1.5px]" : ""} ${dimmed ? "opacity-55" : ""} motion-safe:transition-colors`}
     >
       {onSelect ? (
         <button
           type="button"
           onClick={onSelect}
           aria-pressed={selectable ? selected : undefined}
-          className="block w-full rounded-2xl px-4 pt-3.5 pb-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="block w-full rounded-2xl px-4 pt-3.5 pb-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {content}
         </button>
@@ -219,7 +220,7 @@ export function TierRow({
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
             style={accent ? { color: accent, backgroundColor: `${accent}1F` } : undefined}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${accent ? "" : "bg-white/8 text-stone-300"}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${accent ? "" : "bg-fill text-fg-soft"}`}
           >
             {expanded ? "Show less" : `+${benefits.length - COLLAPSED_BENEFITS} more`}
             <Icon
@@ -236,7 +237,7 @@ export function TierRow({
 
 export function TierRowSkeleton() {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5">
+    <Card className="px-4 py-3.5">
       <div className="flex items-center gap-2.5">
         <Skeleton className="h-4 w-32 rounded-full" />
         <span className="flex-1" />
@@ -244,15 +245,6 @@ export function TierRowSkeleton() {
       </div>
       <Skeleton className="mt-3 h-3.5 w-48 rounded-full" />
       <Skeleton className="mt-1.5 h-3.5 w-40 rounded-full" />
-    </div>
-  );
-}
-
-/** A short CSS check that pops in (stands in for iOS's Lottie checkmark). */
-export function SuccessCheck() {
-  return (
-    <span className="mx-auto flex h-18 w-18 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300 motion-safe:transition-transform motion-safe:duration-500 motion-safe:starting:scale-50">
-      <Icon name="check" className="h-9 w-9" strokeWidth={2.25} />
-    </span>
+    </Card>
   );
 }

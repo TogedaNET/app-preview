@@ -10,7 +10,9 @@ import { Icon } from "~/components/ui/Icon";
 import { SheetFooter } from "~/components/ui/PageHeader";
 import { QuantityStepper } from "~/components/ui/QuantityStepper";
 import { Spinner } from "~/components/ui/Spinner";
-import { Card, Divider, EventSummaryCard, NoticeList, PriceRow, SaleEndNotice, TicketRow } from "../parts";
+import { Card } from "~/components/ui/Card";
+import { Divider } from "~/components/ui/Divider";
+import { EventSummaryCard, JoinNoticeList, PriceRow, SaleEndNotice, TicketRow } from "../parts";
 import type { TicketCheckout } from "../../hooks/useTicketCheckout";
 
 /** The promo code card: the field, or the applied code with its saving (iOS EventTicketOrderControls). */
@@ -19,10 +21,10 @@ function PromoCodeCard({ checkout, symbol }: { checkout: TicketCheckout; symbol:
   const note = promoNote(checkout.quote);
   if (checkout.appliedPromo) {
     return (
-      <Card>
+      <Card padding="md">
         <div className="flex items-center gap-2 text-sm">
           <Icon name="tag" className="h-4.5 w-4.5 text-emerald-300" strokeWidth={2} />
-          <span className="font-semibold text-white">{checkout.appliedPromo}</span>
+          <span className="font-semibold text-fg">{checkout.appliedPromo}</span>
           <span className="flex-1" />
           {saving !== undefined && saving > 0 && (
             <span className="font-semibold text-emerald-300 tabular-nums">−{checkoutAmount(saving, symbol)}</span>
@@ -32,18 +34,18 @@ function PromoCodeCard({ checkout, symbol }: { checkout: TicketCheckout; symbol:
             aria-label="Remove promo code"
             disabled={checkout.isBusy}
             onClick={() => void checkout.removePromo()}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-stone-400 hover:bg-white/10 hover:text-white disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-fg-muted hover:bg-fill-strong hover:text-fg disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Icon name="x-mark" className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
-        {note && <p className="mt-1 text-xs text-stone-400">{note}</p>}
+        {note && <p className="mt-1 text-xs text-fg-muted">{note}</p>}
       </Card>
     );
   }
   const trimmed = checkout.promoInput.trim();
   return (
-    <Card>
+    <Card padding="md">
       <form
         className="flex items-center gap-2.5"
         onSubmit={(e) => {
@@ -67,7 +69,7 @@ function PromoCodeCard({ checkout, symbol }: { checkout: TicketCheckout; symbol:
           enterKeyHint="done"
           aria-invalid={checkout.promoError ? true : undefined}
           aria-describedby={checkout.promoError ? "promo-error" : undefined}
-          className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/8 px-3 text-sm text-white uppercase placeholder-stone-500 placeholder:normal-case focus:border-white/30 focus:outline-none"
+          className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-fill px-3 text-sm text-fg uppercase placeholder-fg-faint placeholder:normal-case focus:border-fg/30 focus:outline-none"
         />
         <Button type="submit" variant="tinted" tone="stone" disabled={trimmed === "" || checkout.isBusy} className="h-10 min-h-10 w-20">
           {checkout.loading && trimmed !== "" ? <Spinner /> : "Apply"}
@@ -208,7 +210,7 @@ export function TicketCheckoutPage({
         <>
           <PromoCodeCard checkout={checkout} symbol={symbol} />
           {quote ? (
-            <Card className="flex flex-col gap-3">
+            <Card padding="md" className="flex flex-col gap-3">
               {quote.order.lines.map((orderLine, index) => {
                 const original = lineOriginalSubtotal(orderLine);
                 const note = lineNote(orderLine, quote.order.promoCode?.code, admin, symbol);
@@ -219,7 +221,7 @@ export function TicketCheckoutPage({
                       value={checkoutAmount(orderLine.subtotal ?? 0, symbol)}
                       originalValue={original !== null ? checkoutAmount(original, symbol) : null}
                     />
-                    {note && <p className="text-xs text-stone-400">{note}</p>}
+                    {note && <p className="text-xs text-fg-muted">{note}</p>}
                   </div>
                 );
               })}
@@ -235,7 +237,7 @@ export function TicketCheckoutPage({
                       value={checkoutAmount(estimatedTax(quote.fees, event.ownerPaysStripeFee), symbol)}
                       style="muted"
                     />
-                    {event.ownerPaysStripeFee === true && <p className="text-xs text-stone-500">The tax is covered by the Host</p>}
+                    {event.ownerPaysStripeFee === true && <p className="text-xs text-fg-faint">The tax is covered by the Host</p>}
                   </div>
                   <Divider />
                   <PriceRow label="Total" value={checkoutAmount(total ?? 0, symbol)} style="emphasized" />
@@ -255,7 +257,7 @@ export function TicketCheckoutPage({
       {checkout.error && <Banner tone="error">{checkout.error}</Banner>}
 
       {/* Waits for the price: until it loads, a free order would show the paid wording. */}
-      {canBuy && quote && <NoticeList notices={joinNotices(event, !free, now)} disabled={sheetBusy} onLink={onLink} />}
+      {canBuy && quote && <JoinNoticeList notices={joinNotices(event, !free, now)} disabled={sheetBusy} onLink={onLink} />}
 
       <SheetFooter>{cta}</SheetFooter>
     </div>

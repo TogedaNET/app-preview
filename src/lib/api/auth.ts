@@ -4,7 +4,7 @@ import { cognitoEndpoint, computeSecretHash } from "~/lib/auth/cognito";
 
 /** Who a backend call acts as. */
 export type ApiAuth =
-  | { kind: "user"; token: string } // the signed-in person's Cognito access token, already checked by verifyAuth
+  | { kind: "user"; token: string } // the signed-in person's Cognito access token, from the verified session cookie
   | { kind: "service" } // the read-only service account, for public pages
   | { kind: "none" }; // operations with no security in the spec, such as googleSignIn
 

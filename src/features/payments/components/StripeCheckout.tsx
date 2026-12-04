@@ -116,14 +116,14 @@ function CheckoutForm({
           type="button"
           onClick={onCancel}
           disabled={isProcessing}
-          className="flex-1 rounded-2xl border border-white/15 py-3.5 text-sm font-semibold text-stone-300 transition-colors hover:bg-white/5 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="flex-1 rounded-2xl border border-hairline-strong py-3.5 text-sm font-semibold text-fg-soft transition-colors hover:bg-glass disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {cancelLabel}
         </button>
         <button
           type="submit"
           disabled={!stripe || !elements || isProcessing}
-          className="flex-1 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-900 transition-all hover:bg-stone-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="flex-1 rounded-2xl bg-primary py-3.5 text-sm font-bold text-on-primary transition-all hover:bg-primary-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {isProcessing ? (
             <span className="flex items-center justify-center gap-2">

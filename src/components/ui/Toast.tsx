@@ -49,10 +49,10 @@ export function Toast({
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
         onBlur={() => setPaused(false)}
-        className={`pointer-events-auto flex max-w-md items-start gap-2.5 rounded-2xl border bg-stone-900/95 px-4 py-3 text-sm backdrop-blur-sm motion-safe:transition-all motion-safe:starting:-translate-y-2 motion-safe:starting:opacity-0 ${style.box}`}
+        className={`pointer-events-auto flex max-w-md items-start gap-2.5 rounded-2xl border bg-surface/95 px-4 py-3 text-sm backdrop-blur-sm motion-safe:transition-all motion-safe:starting:-translate-y-2 motion-safe:starting:opacity-0 ${style.box}`}
       >
         <Icon name={style.icon} className="mt-px h-4.5 w-4.5 shrink-0" strokeWidth={2} />
-        <span className="text-stone-100">{message}</span>
+        <span className="text-fg-bright">{message}</span>
       </div>
     </div>,
     document.body,

@@ -1,60 +1,56 @@
 import "server-only";
-import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-interface SlidingWindow {
-  timestamps: number[];
+/** Where hits are counted. Async, so a shared store (Redis, ticket 8.3) fits without touching callers. */
+export interface RateLimitStore {
+  /** Counts one hit against `key`. False when `max` were already counted in the last `windowMs`; the refused hit isn't counted. */
+  hit(key: string, max: number, windowMs: number): Promise<boolean>;
 }
 
-const windows = new Map<string, SlidingWindow>();
+/** A sliding window per key, in this instance's memory: it slows abuse but doesn't stop it across instances. */
+export function createMemoryStore(now: () => number = Date.now): RateLimitStore {
+  const windows = new Map<string, number[]>();
+  // Stale keys are swept every 5 minutes.
+  const CLEANUP_INTERVAL = 5 * 60 * 1000;
+  let lastCleanup = now();
 
-// Clean up stale entries every 5 minutes
-const CLEANUP_INTERVAL = 5 * 60 * 1000;
-let lastCleanup = Date.now();
-
-function cleanup(windowMs: number) {
-  const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL) return;
-  lastCleanup = now;
-  const cutoff = now - windowMs;
-  for (const [key, window] of windows) {
-    window.timestamps = window.timestamps.filter((t) => t > cutoff);
-    if (window.timestamps.length === 0) windows.delete(key);
+  function cleanup(windowMs: number) {
+    const time = now();
+    if (time - lastCleanup < CLEANUP_INTERVAL) return;
+    lastCleanup = time;
+    const cutoff = time - windowMs;
+    for (const [key, timestamps] of windows) {
+      const live = timestamps.filter((t) => t > cutoff);
+      if (live.length === 0) windows.delete(key);
+      else windows.set(key, live);
+    }
   }
+
+  return {
+    async hit(key, max, windowMs) {
+      cleanup(windowMs);
+      const time = now();
+      const live = (windows.get(key) ?? []).filter((t) => t > time - windowMs);
+      if (live.length >= max) {
+        windows.set(key, live);
+        return false;
+      }
+      live.push(time);
+      windows.set(key, live);
+      return true;
+    },
+  };
 }
 
-/**
- * In-memory sliding-window rate limiter.
- * Returns a 429 NextResponse if limit is exceeded, or null if allowed.
- */
-export function rateLimit(
-  req: NextRequest,
-  key: string,
-  maxRequests: number,
-  windowMs = 60_000,
-): NextResponse | null {
-  cleanup(windowMs);
+// The one line a shared store replaces.
+const store: RateLimitStore = createMemoryStore();
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const fullKey = `${key}:${ip}`;
-  const now = Date.now();
-  const cutoff = now - windowMs;
+/** Counts one hit against `key` in a sliding window (default one minute). False when over the limit. */
+export function hit(key: string, max: number, windowMs = 60_000): Promise<boolean> {
+  return store.hit(key, max, windowMs);
+}
 
-  let window = windows.get(fullKey);
-  if (!window) {
-    window = { timestamps: [] };
-    windows.set(fullKey, window);
-  }
-
-  window.timestamps = window.timestamps.filter((t) => t > cutoff);
-
-  if (window.timestamps.length >= maxRequests) {
-    return NextResponse.json(
-      { error: "Too many requests. Please try again later." },
-      { status: 429 },
-    );
-  }
-
-  window.timestamps.push(now);
-  return null;
+/** The caller's IP as the proxy reports it (the first `x-forwarded-for` entry). */
+export function clientIp(req: NextRequest): string {
+  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
 }

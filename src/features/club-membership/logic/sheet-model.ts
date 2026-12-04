@@ -28,6 +28,30 @@ export type Page =
   | { kind: "priceChange" }
   | { kind: "updateCard"; sheet: StripePaymentSheet; promise: ReturnType<typeof loadStripe> };
 
+/** Where the sheet opened from: the club page, or the club steps of a members-only event. */
+export type MembershipSheetContext =
+  | {
+      kind: "club";
+      /** join: the club sheet; manager: a tier member's manager; priceChange / finish: from a link or a Stripe redirect. */
+      open: "join" | "manager" | "priceChange" | "finish";
+      preselectTierId?: string | null;
+      /** The tier a price-change link names: only a pending change for it opens. */
+      priceChangeTierId?: string | null;
+    }
+  | {
+      kind: "event";
+      eventTitle: string;
+      requiredTierIds: string[];
+      /** The membership loaded before the sheet opened; null when it couldn't be. */
+      initial: ClubMembershipResponse | null;
+      /** The tier counts now: continue the event's own join. */
+      onReady: () => void;
+      /** Shown on the tiers page when it opens, e.g. a tier paid by redirect that is still activating. */
+      initialMessage?: string | null;
+      /** Where a Stripe redirect comes back to: the event page. */
+      returnUrl: string;
+    };
+
 /** A commit a signed-out visitor pressed; it runs once they're signed in. */
 export type PendingAction = { kind: "request" } | { kind: "join" } | { kind: "joinFree"; tierId: string } | { kind: "review"; tierId: string };
 
@@ -145,3 +169,18 @@ export const COMPACT: ReadonlySet<Page["kind"]> = new Set([
   "resultRequested",
   "clubRequested",
 ]);
+
+/** What the tier list and the manager show for the membership read (iOS: loading, the tiers, or Try again). */
+export function membershipLoadState(read: {
+  signedIn: boolean;
+  data: Data | null;
+  fetching: boolean;
+  failed: boolean;
+}): "loading" | "loaded" | "failed" {
+  if (!read.signedIn) return "loaded";
+  // Tiers that didn't load count as no answer: Try again, or loading while it's asked again.
+  const answered = read.data !== null && !(read.data.tiersLoadFailed && read.data.tiers.length === 0);
+  if (answered) return "loaded";
+  if (read.fetching) return "loading";
+  return read.data !== null || read.failed ? "failed" : "loading";
+}

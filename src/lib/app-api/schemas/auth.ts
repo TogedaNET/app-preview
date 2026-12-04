@@ -26,10 +26,6 @@ export const googleAuthSchema = z.object({
   code: z.string().min(1, "Missing authorization code"),
 });
 
-export const refreshSchema = z.object({
-  username: z.string().min(1),
-});
-
 // Its output is the addBasicInfo body, so it must satisfy the spec's UserDto.
 export const profileSchema = z.object({
   firstName: z.string().min(1),

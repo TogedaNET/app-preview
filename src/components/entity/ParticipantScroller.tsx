@@ -17,13 +17,13 @@ function Avatar({ p, size = 14, onClick }: { p: MiniUser; size?: number; onClick
           alt={name}
           title={name}
           loading="lazy"
-          className="rounded-full border-2 border-white/10 object-cover shadow-md"
+          className="rounded-full border-2 border-hairline object-cover shadow-md"
           style={{ width: px, height: px }}
         />
       ) : (
         <div
           title={name}
-          className="flex items-center justify-center rounded-full border-2 border-white/10 bg-gradient-to-br from-stone-600 to-stone-800 font-bold text-white shadow-md"
+          className="flex items-center justify-center rounded-full border-2 border-hairline bg-gradient-to-br from-fg-ghost to-elevated font-bold text-fg shadow-md"
           style={{ width: px, height: px, fontSize: px * 0.35 }}
         >
           {p.firstName?.[0] ?? "?"}
@@ -88,8 +88,8 @@ export default function ParticipantScroller({
 
   if (participants.length === 0) {
     return (
-      <p className="text-sm text-stone-400">
-        <span className="font-semibold text-white">{count}</span> going
+      <p className="text-sm text-fg-muted">
+        <span className="font-semibold text-fg">{count}</span> going
       </p>
     );
   }
@@ -103,7 +103,7 @@ export default function ParticipantScroller({
           ))}
           {count > participants.length && (
             <div
-              className="flex shrink-0 items-center justify-center rounded-full border-2 border-white/10 bg-stone-700 text-sm font-semibold text-stone-300 shadow-md"
+              className="flex shrink-0 items-center justify-center rounded-full border-2 border-hairline bg-raised text-sm font-semibold text-fg-soft shadow-md"
               style={{ width: 56, height: 56 }}
             >
               +{count - participants.length}

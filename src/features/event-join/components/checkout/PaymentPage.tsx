@@ -5,7 +5,8 @@ import type { StripePaymentSheet } from "~/lib/api/types";
 import type { EventViewer } from "~/lib/app-api/types/events";
 import { checkoutAmount, currencySymbol } from "~/lib/format/money";
 import { LazyStripeCheckout } from "~/features/payments/components/LazyStripeCheckout";
-import { Card, EventSummaryCard, PriceRow } from "../parts";
+import { Card } from "~/components/ui/Card";
+import { EventSummaryCard, PriceRow } from "../parts";
 
 /** The card form, where iOS presents its native PaymentSheet. */
 export function PaymentPage({
@@ -35,7 +36,7 @@ export function PaymentPage({
   return (
     <div className="flex flex-col gap-4">
       <EventSummaryCard event={event} showsPrice={false} />
-      <Card>
+      <Card padding="md">
         <PriceRow label="Total" value={checkoutAmount(total, symbol)} style="emphasized" />
       </Card>
       <LazyStripeCheckout
@@ -51,8 +52,8 @@ export function PaymentPage({
         onConfirmError={onConfirmError}
         onProcessingChange={onProcessingChange}
       />
-      <p className="text-center text-xs text-stone-500">
-        Secured by <span className="font-semibold text-stone-400">Stripe</span>
+      <p className="text-center text-xs text-fg-faint">
+        Secured by <span className="font-semibold text-fg-muted">Stripe</span>
       </p>
     </div>
   );

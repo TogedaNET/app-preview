@@ -4,12 +4,14 @@ import { useGoogleLogin } from "@react-oauth/google";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
-import { useAuth } from "~/lib/session/AuthContext";
+import { useSession } from "~/lib/session/SessionProvider";
 import { authApi } from "~/lib/app-api/auth";
-import type { ProfileRequest } from "~/lib/app-api/types/auth";
+import type { ProfileRequest, SessionUser } from "~/lib/app-api/types/auth";
 import { useCityAutocomplete } from "../hooks/useCityAutocomplete";
 import { usePhotoCrop } from "../hooks/usePhotoCrop";
-import { EnvelopeIcon, GoogleIcon, SpinnerIcon } from "./icons";
+import { BrandIcon } from "~/components/ui/BrandIcon";
+import { Spinner } from "~/components/ui/Spinner";
+import { Icon } from "~/components/ui/Icon";
 import {
   hasAge18,
   isValidEmail,
@@ -44,9 +46,9 @@ interface Props {
 // ── Shared form input styles ─────────────────────────────────────────────────
 
 const inputCls =
-  "w-full rounded-xl bg-white/8 border border-white/10 px-4 py-3 text-sm text-white placeholder-stone-500 outline-none focus:border-white/30 focus:bg-white/10 transition-colors";
+  "w-full rounded-xl bg-fill border border-hairline px-4 py-3 text-sm text-fg placeholder-fg-faint outline-none focus:border-fg/30 focus:bg-fill-strong transition-colors";
 
-const labelCls = "block text-xs font-medium text-stone-400 mb-1.5";
+const labelCls = "block text-xs font-medium text-fg-muted mb-1.5";
 
 const errorCls = "mt-1 text-xs text-red-400";
 
@@ -60,7 +62,8 @@ export default function AuthModal({
   initialScreen,
   required = false,
 }: Props) {
-  const { setToken, setDisplayName, logout } = useAuth();
+  const session = useSession();
+  const { signedIn, signOut } = session;
   const noun = type === "event" ? "event" : "club";
   const hasJoinContext = !!type && !!id;
 
@@ -77,6 +80,9 @@ export default function AuthModal({
   });
 
   const [screen, setScreen] = useState<Screen>(initialScreen ?? "welcome");
+  // Who the sign-in route said signed in. The cookies are set already, but the person counts as
+  // signed in (signedIn) only once their profile is complete, as before.
+  const [signInUser, setSignInUser] = useState<SessionUser | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -138,20 +144,6 @@ export default function AuthModal({
   } = usePhotoCrop({ onUploaded: (url) => setRegForm((f) => ({ ...f, photoUrl: url })), onError: setError });
 
 
-  // Pre-fill email from localStorage when resuming a pending verification
-  useEffect(() => {
-    if (initialScreen === "verify") {
-      const pendingEmail = localStorage.getItem("togeda_pending_email");
-      if (pendingEmail) {
-        setRegForm((f) => ({
-          ...f,
-          email: pendingEmail,
-        }));
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Close on Escape (disabled when required or on profile setup screens)
   useEffect(() => {
     if (required || screen === "registerDetails" || screen === "googleProfile" || screen === "verify") return;
@@ -173,6 +165,14 @@ export default function AuthModal({
   // ── Join action ──────────────────────────────────────────────────────────────
 
 
+  /** The profile is complete: the person counts as signed in from now, and the modal closes. */
+  function finishSignIn() {
+    // Opened by the badge for a signed-in person without a profile: the session already knows them.
+    const user = signInUser ?? session.user;
+    if (user) signedIn(user);
+    onClose();
+  }
+
   // ── Google sign-in ───────────────────────────────────────────────────────────
 
   async function handleGoogleCode(code: string) {
@@ -180,22 +180,21 @@ export default function AuthModal({
     setError("");
     try {
       const res = await authApi.googleSignIn(code);
-      if (!res.ok || !res.data.token) {
-        setError((res.ok ? undefined : res.data.error) ?? "Google sign-in failed.");
+      if (!res.ok) {
+        setError(res.data.error ?? "Google sign-in failed.");
         setLoading(false);
         return;
       }
-      const authToken = res.data.token;
-      localStorage.setItem("togeda_token", authToken);
+      const user = res.data.user;
+      setSignInUser(user);
 
       // Check profile while spinner is still showing — never flash the About You form
-      const meRes = await authApi.getMe(authToken);
+      const meRes = await authApi.getMe();
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) {
           // Profile complete — log in directly, no About You
-          localStorage.setItem("togeda_display_name", profile.firstName);
-          setToken(authToken);
+          signedIn(user);
           onClose();
         } else {
           // Profile exists but incomplete — show About You
@@ -219,20 +218,19 @@ export default function AuthModal({
   // ── Check Google user profile ─────────────────────────────────────────────
 
   async function checkGoogleUserProfile() {
-    const token = localStorage.getItem("togeda_token");
-    if (!token) {
+    setLoading(true);
+    const res = await authApi.getMe();
+    if (res.status === 401) {
+      // No session (the cookie is gone): start again.
+      setLoading(false);
       setScreen("welcome");
       return;
     }
-    setLoading(true);
-    const res = await authApi.getMe(token);
     if (res.ok) {
       const profile = res.data;
       if (profile.firstName) {
         // Profile complete — log in and proceed
-        localStorage.setItem("togeda_display_name", profile.firstName);
-        setToken(token);
-        onClose();
+        finishSignIn();
       } else {
         // Profile record exists but firstName not filled yet — show About You
         setLoading(false);
@@ -263,7 +261,6 @@ export default function AuthModal({
       const res = await authApi.login({ email: loginEmail, password: loginPassword });
       if (!res.ok) {
         if (res.data.code === "UserNotConfirmedException") {
-          localStorage.setItem("togeda_pending_email", loginEmail);
           setRegForm((f) => ({ ...f, email: loginEmail, password: loginPassword }));
           setLoading(false);
           void authApi.resendCode({ email: loginEmail });
@@ -274,25 +271,23 @@ export default function AuthModal({
         setLoading(false);
         return;
       }
-      const authToken = res.data.token;
+      const user = res.data.user;
+      setSignInUser(user);
       // Check profile while spinner is still showing — same pattern as Google flow
-      const meRes = await authApi.getMe(authToken);
+      const meRes = await authApi.getMe();
       if (meRes.ok) {
         const profile = meRes.data;
         if (profile.firstName) {
           // Profile complete — log in and proceed
-          setDisplayName(profile.firstName);
-          setToken(authToken);
+          signedIn(user);
           onClose();
         } else {
           // Profile exists but firstName not filled — show About You
-          localStorage.setItem("togeda_token", authToken);
           setLoading(false);
           setScreen("registerDetails");
         }
       } else {
         // No profile yet (404) — show About You
-        localStorage.setItem("togeda_token", authToken);
         setLoading(false);
         setScreen("registerDetails");
       }
@@ -399,8 +394,6 @@ export default function AuthModal({
         setLoading(false);
         return;
       }
-      // Persist email so we can resume verification after a page refresh
-      localStorage.setItem("togeda_pending_email", regForm.email);
       setScreen("verify");
     } catch {
       setError("Network error. Please try again.");
@@ -416,13 +409,6 @@ export default function AuthModal({
     if (gender === "") return;
     setLoading(true);
     try {
-      const token = localStorage.getItem("togeda_token");
-      if (!token) {
-        setError("Session expired. Please start over.");
-        setScreen("register");
-        return;
-      }
-
       const loc: ProfileRequest["location"] = {
         name: regLocation?.name ?? "",
         address: regLocation?.address ?? "",
@@ -462,17 +448,22 @@ export default function AuthModal({
         referralCodeUsed: regForm.referralCode.trim() || undefined,
       };
 
-      const res = await authApi.saveProfile(token, profile);
+      const res = await authApi.saveProfile(profile);
+      if (res.status === 401) {
+        // The session cookie is gone.
+        setError("Session expired. Please start over.");
+        setLoading(false);
+        setScreen("register");
+        return;
+      }
       if (!res.ok) {
         setError(res.data.error ?? "Failed to save profile.");
         setLoading(false);
         return;
       }
 
-      localStorage.setItem("togeda_display_name", regForm.firstName.trim());
-      setToken(token);
       onProfileCreated?.();
-      onClose();
+      finishSignIn();
     } catch {
       setError("Network error. Please try again.");
       setLoading(false);
@@ -501,25 +492,20 @@ export default function AuthModal({
         return;
       }
 
-      localStorage.removeItem("togeda_pending_email");
+      const user = res.data.user;
 
-      const token = res.data.token;
-
-      if (!token) {
-        // Password wasn't available (page was refreshed) — redirect to login
+      if (!user) {
+        // Password wasn't available — confirmed, now log in
         setLoading(false);
         setScreen("login");
         return;
       }
-
-      localStorage.setItem("togeda_token", token);
+      setSignInUser(user);
 
       // Check if user already has a profile
-      const meRes = await authApi.getMe(token);
+      const meRes = await authApi.getMe();
       if (meRes.ok) {
-        const profile = meRes.data;
-        if (profile.firstName) localStorage.setItem("togeda_display_name", profile.firstName);
-        setToken(token);
+        signedIn(user);
         onClose();
       } else {
         // No profile yet — let them fill it in
@@ -559,8 +545,8 @@ export default function AuthModal({
         if (loading) {
           return (
             <div className="flex flex-col items-center justify-center gap-4 p-12">
-              <SpinnerIcon />
-              <p className="text-sm text-stone-400">Checking your account…</p>
+              <Spinner className="h-8 w-8 text-fg" />
+              <p className="text-sm text-fg-muted">Checking your account…</p>
             </div>
           );
         }
@@ -571,19 +557,17 @@ export default function AuthModal({
   function WelcomeScreen() {
     return (
       <div className="p-6 pb-8">
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/togeda-logo.png" alt="Togeda" className="h-10 w-10 rounded-2xl" />
-            <h2 className="text-lg font-bold text-white">{hasJoinContext ? `Join this ${noun}` : "Welcome to Togeda"}</h2>
+            <h2 className="text-lg font-bold text-fg">{hasJoinContext ? `Join this ${noun}` : "Welcome to Togeda"}</h2>
           </div>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover transition-colors"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
+            <Icon name="x-mark" className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
 
@@ -591,30 +575,30 @@ export default function AuthModal({
           <button
             onClick={() => { setLoading(true); loginWithGoogle(); }}
             disabled={loading}
-            className="flex w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-stone-900 hover:bg-stone-100 transition-colors disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-3 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover transition-colors disabled:opacity-60"
           >
             {loading
-              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-stone-400 border-t-stone-900" />
-              : <GoogleIcon />}
+              ? <Spinner />
+              : <BrandIcon name="google" className="h-5 w-5 shrink-0" />}
             Continue with Google
           </button>
 
           <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs text-stone-500">or</span>
-            <div className="h-px flex-1 bg-white/10" />
+            <div className="h-px flex-1 bg-hairline" />
+            <span className="text-xs text-fg-faint">or</span>
+            <div className="h-px flex-1 bg-hairline" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <button
               onClick={() => setScreen("login")}
-              className="rounded-xl border border-white/20 px-4 py-3 text-sm font-semibold text-white hover:bg-white/8 transition-colors"
+              className="rounded-xl border border-fg/20 px-4 py-3 text-sm font-semibold text-fg hover:bg-fill transition-colors"
             >
               Log in
             </button>
             <button
               onClick={() => setScreen("register")}
-              className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-stone-900 hover:bg-stone-100 transition-colors"
+              className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover transition-colors"
             >
               Create account
             </button>
@@ -628,17 +612,15 @@ export default function AuthModal({
   function LoginScreen() {
     return (
       <div className="p-6 pb-8">
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
         <div className="mb-6 flex items-center gap-3">
           <button
             onClick={() => setScreen("welcome")}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover transition-colors"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-            </svg>
+            <Icon name="arrow-left" className="h-4 w-4" strokeWidth={2} />
           </button>
-          <h2 className="text-lg font-bold text-white">Welcome back</h2>
+          <h2 className="text-lg font-bold text-fg">Welcome back</h2>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -668,17 +650,12 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => setShowLoginPw(!showLoginPw)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg transition-colors"
               >
                 {showLoginPw ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-                  </svg>
+                  <Icon name="eye-slash" className="h-5 w-5" />
                 ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                  </svg>
+                  <Icon name="eye" className="h-5 w-5" />
                 )}
               </button>
             </div>
@@ -689,17 +666,17 @@ export default function AuthModal({
           <button
             onClick={() => void handleLogin()}
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-bold text-stone-900 hover:bg-stone-100 transition-colors disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-on-primary hover:bg-primary-hover transition-colors disabled:opacity-50"
           >
-            {loading && <div className="h-4 w-4 animate-spin rounded-full border-2 border-stone-400 border-t-stone-900" />}
+            {loading && <Spinner />}
             Log in
           </button>
 
-          <p className="text-center text-xs text-stone-500">
+          <p className="text-center text-xs text-fg-faint">
             Don&apos;t have an account?{" "}
             <button
               onClick={() => setScreen("register")}
-              className="text-white underline hover:no-underline"
+              className="text-fg underline hover:no-underline"
             >
               Register
             </button>
@@ -722,17 +699,15 @@ export default function AuthModal({
 
     return (
       <div className="p-6 pb-8">
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
         <div className="mb-6 flex items-center gap-3">
           <button
             onClick={() => setScreen("welcome")}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-fg hover:bg-fill-strong-hover transition-colors"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-            </svg>
+            <Icon name="arrow-left" className="h-4 w-4" strokeWidth={2} />
           </button>
-          <h2 className="text-lg font-bold text-white">Create your account</h2>
+          <h2 className="text-lg font-bold text-fg">Create your account</h2>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -761,17 +736,12 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => setShowRegPw(!showRegPw)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg transition-colors"
               >
                 {showRegPw ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-                  </svg>
+                  <Icon name="eye-slash" className="h-5 w-5" />
                 ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                  </svg>
+                  <Icon name="eye" className="h-5 w-5" />
                 )}
               </button>
             </div>
@@ -779,8 +749,8 @@ export default function AuthModal({
             <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
               {checkItems.map(([key, label]) => (
                 <span key={key} className="flex items-center gap-1 text-xs">
-                  <span className={`h-1.5 w-1.5 rounded-full ${checks[key] ? "bg-green-400" : "bg-stone-500"}`} />
-                  <span className={checks[key] ? "text-green-400" : "text-stone-500"}>{label}</span>
+                  <span className={`h-1.5 w-1.5 rounded-full ${checks[key] ? "bg-green-400" : "bg-fg-faint"}`} />
+                  <span className={checks[key] ? "text-green-400" : "text-fg-faint"}>{label}</span>
                 </span>
               ))}
             </div>
@@ -799,17 +769,12 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => setShowConfirmPw(!showConfirmPw)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg transition-colors"
               >
                 {showConfirmPw ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-                  </svg>
+                  <Icon name="eye-slash" className="h-5 w-5" />
                 ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-5 w-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                  </svg>
+                  <Icon name="eye" className="h-5 w-5" />
                 )}
               </button>
             </div>
@@ -821,15 +786,15 @@ export default function AuthModal({
           <button
             onClick={() => void handleSignUp()}
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-bold text-stone-900 hover:bg-stone-100 transition-colors disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-on-primary hover:bg-primary-hover transition-colors disabled:opacity-50"
           >
-            {loading && <div className="h-4 w-4 animate-spin rounded-full border-2 border-stone-400 border-t-stone-900" />}
+            {loading && <Spinner />}
             Continue
           </button>
 
-          <p className="text-center text-xs text-stone-500">
+          <p className="text-center text-xs text-fg-faint">
             Already have an account?{" "}
-            <button onClick={() => setScreen("login")} className="text-white underline hover:no-underline">
+            <button onClick={() => setScreen("login")} className="text-fg underline hover:no-underline">
               Log in
             </button>
           </p>
@@ -841,16 +806,16 @@ export default function AuthModal({
   function RegisterDetailsScreen() {
     return (
       <div className="p-6 pb-8">
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
         <div className="mb-6 flex items-center gap-3">
           <div className="flex-1">
-            <h2 className="text-lg font-bold text-white">About you</h2>
-            <p className="text-xs text-stone-500">Almost done — just a few details</p>
+            <h2 className="text-lg font-bold text-fg">About you</h2>
+            <p className="text-xs text-fg-faint">Almost done — just a few details</p>
           </div>
           {(required || screen === "googleProfile") && (
             <button
-              onClick={() => { logout(); onClose(); }}
-              className="text-xs text-stone-500 hover:text-white transition-colors"
+              onClick={() => { void signOut(); onClose(); }}
+              className="text-xs text-fg-faint hover:text-fg transition-colors"
             >
               Log out
             </button>
@@ -864,7 +829,7 @@ export default function AuthModal({
               type="button"
               onClick={() => !uploadingPhoto && photoInputRef.current?.click()}
               disabled={uploadingPhoto}
-              className="group relative w-24 overflow-hidden rounded-xl ring-2 ring-white/10 transition-opacity hover:opacity-80 disabled:opacity-50"
+              className="group relative w-24 overflow-hidden rounded-xl ring-2 ring-hairline transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{ aspectRatio: "9/12" }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -874,31 +839,25 @@ export default function AuthModal({
                 className="h-full w-full object-cover"
               />
               {uploadingPhoto ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                  <svg className="h-5 w-5 animate-spin text-white" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                  </svg>
+                <div className="absolute inset-0 flex items-center justify-center bg-scrim/50">
+                  <Spinner className="h-5 w-5 text-fg" />
                 </div>
               ) : (
                 <div className="absolute inset-0 flex items-end justify-end p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-md">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-3.5 w-3.5 text-stone-900">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
-                    </svg>
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary shadow-md">
+                    <Icon name="camera" className="h-3.5 w-3.5 text-on-primary" strokeWidth={2} />
                   </div>
                 </div>
               )}
             </button>
-            <p className="text-xs text-stone-500">
-              Profile photo <span className="text-stone-600">(optional)</span>
+            <p className="text-xs text-fg-faint">
+              Profile photo <span className="text-fg-ghost">(optional)</span>
             </p>
             {regForm.photoUrl && (
               <button
                 type="button"
                 onClick={() => setRegForm((f) => ({ ...f, photoUrl: "" }))}
-                className="text-xs text-stone-600 hover:text-stone-400 transition-colors"
+                className="text-xs text-fg-ghost hover:text-fg-muted transition-colors"
               >
                 Remove photo
               </button>
@@ -992,8 +951,8 @@ export default function AuthModal({
                   onClick={() => setRegForm((f) => ({ ...f, gender: g }))}
                   className={`rounded-xl border py-3 text-sm font-semibold transition-colors ${
                     regForm.gender === g
-                      ? "border-white bg-white text-stone-900"
-                      : "border-white/10 bg-white/5 text-stone-300 hover:bg-white/10"
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-hairline bg-glass text-fg-soft hover:bg-fill-strong"
                   }`}
                 >
                   {g === "MALE" ? "Male" : "Female"}
@@ -1002,13 +961,13 @@ export default function AuthModal({
             </div>
             {regErrors.gender && <p className={errorCls}>{regErrors.gender}</p>}
             <div className="mt-3 flex items-center justify-between">
-              <span className="text-xs text-stone-400">Show gender on profile</span>
+              <span className="text-xs text-fg-muted">Show gender on profile</span>
               <button
                 type="button"
                 onClick={() => setRegForm((f) => ({ ...f, visibleGender: !f.visibleGender }))}
-                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${regForm.visibleGender ? "bg-white" : "bg-white/20"}`}
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${regForm.visibleGender ? "bg-primary" : "bg-fg/20"}`}
               >
-                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-stone-900 transition-transform ${regForm.visibleGender ? "translate-x-4" : "translate-x-1"}`} />
+                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-on-primary transition-transform ${regForm.visibleGender ? "translate-x-4" : "translate-x-1"}`} />
               </button>
             </div>
           </div>
@@ -1031,16 +990,16 @@ export default function AuthModal({
                 className={inputCls + (regLocation ? " ring-1 ring-green-500/50" : "")}
               />
               {cityDropdownOpen && citySuggestions.length > 0 && (
-                <ul className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-white/10 bg-stone-800 shadow-xl">
+                <ul className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-hairline bg-elevated shadow-xl">
                   {citySuggestions.map((p) => (
                     <li key={p.place_id}>
                       <button
                         type="button"
                         onMouseDown={() => handleCitySelect(p)}
-                        className="flex w-full flex-col px-4 py-2.5 text-left transition-colors hover:bg-white/8"
+                        className="flex w-full flex-col px-4 py-2.5 text-left transition-colors hover:bg-fill"
                       >
-                        <span className="text-sm text-white">{p.structured_formatting.main_text}</span>
-                        <span className="text-xs text-stone-500">{p.structured_formatting.secondary_text}</span>
+                        <span className="text-sm text-fg">{p.structured_formatting.main_text}</span>
+                        <span className="text-xs text-fg-faint">{p.structured_formatting.secondary_text}</span>
                       </button>
                     </li>
                   ))}
@@ -1063,17 +1022,17 @@ export default function AuthModal({
           </div>
 
 
-          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+          <div className="flex items-center justify-between rounded-xl border border-hairline bg-glass px-4 py-3">
             <div>
-              <p className="text-sm font-medium text-white">Email updates</p>
-              <p className="text-xs text-stone-500">Receive news and activity alerts</p>
+              <p className="text-sm font-medium text-fg">Email updates</p>
+              <p className="text-xs text-fg-faint">Receive news and activity alerts</p>
             </div>
             <button
               type="button"
               onClick={() => setRegForm((f) => ({ ...f, subToEmail: !f.subToEmail }))}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${regForm.subToEmail ? "bg-white" : "bg-white/20"}`}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${regForm.subToEmail ? "bg-primary" : "bg-fg/20"}`}
             >
-              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-stone-900 transition-transform ${regForm.subToEmail ? "translate-x-4" : "translate-x-1"}`} />
+              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-on-primary transition-transform ${regForm.subToEmail ? "translate-x-4" : "translate-x-1"}`} />
             </button>
           </div>
 
@@ -1082,9 +1041,9 @@ export default function AuthModal({
           <button
             onClick={() => void handleRegisterDetailsSubmit()}
             disabled={loading || uploadingPhoto}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-bold text-stone-900 hover:bg-stone-100 transition-colors disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-on-primary hover:bg-primary-hover transition-colors disabled:opacity-50"
           >
-            {loading && <div className="h-4 w-4 animate-spin rounded-full border-2 border-stone-400 border-t-stone-900" />}
+            {loading && <Spinner />}
             Create account
           </button>
         </div>
@@ -1095,22 +1054,22 @@ export default function AuthModal({
   function VerifyScreen() {
     return (
       <div className="p-6 pb-8">
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/20 sm:hidden" />
         <div className="mb-4 flex justify-end">
           <button
-            onClick={() => { localStorage.removeItem("togeda_pending_email"); onClose(); }}
-            className="text-xs text-stone-500 hover:text-white transition-colors"
+            onClick={onClose}
+            className="text-xs text-fg-faint hover:text-fg transition-colors"
           >
             Log out
           </button>
         </div>
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <EnvelopeIcon />
+          <Icon name="envelope" className="h-14 w-14 text-fg/70" />
           <div>
-            <h2 className="text-lg font-bold text-white">Check your email</h2>
-            <p className="mt-1 text-sm text-stone-400">
+            <h2 className="text-lg font-bold text-fg">Check your email</h2>
+            <p className="mt-1 text-sm text-fg-muted">
               We sent a 6-digit code to{" "}
-              <span className="font-medium text-white">{regForm.email}</span>
+              <span className="font-medium text-fg">{regForm.email}</span>
             </p>
           </div>
         </div>
@@ -1132,17 +1091,17 @@ export default function AuthModal({
           <button
             onClick={() => void handleVerify()}
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-bold text-stone-900 hover:bg-stone-100 transition-colors disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-on-primary hover:bg-primary-hover transition-colors disabled:opacity-50"
           >
-            {loading && <div className="h-4 w-4 animate-spin rounded-full border-2 border-stone-400 border-t-stone-900" />}
+            {loading && <Spinner />}
             Verify
           </button>
 
-          <p className="text-center text-xs text-stone-500">
+          <p className="text-center text-xs text-fg-faint">
             Didn&apos;t receive a code?{" "}
             <button
               onClick={() => void handleResendCode()}
-              className="text-white underline hover:no-underline"
+              className="text-fg underline hover:no-underline"
             >
               Resend
             </button>
@@ -1155,19 +1114,19 @@ export default function AuthModal({
 
   if (cropSrc) {
     return createPortal(
-      <div className="fixed inset-0 z-[10000] flex flex-col bg-stone-950">
+      <div className="fixed inset-0 z-[10000] flex flex-col bg-canvas">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
           <button
             onClick={() => setCropSrc(null)}
-            className="text-sm text-stone-400 transition-colors hover:text-white"
+            className="text-sm text-fg-muted transition-colors hover:text-fg"
           >
             Cancel
           </button>
-          <p className="text-sm font-semibold text-white">Crop Photo</p>
+          <p className="text-sm font-semibold text-fg">Crop Photo</p>
           <button
             onClick={() => void confirmCrop()}
-            className="text-sm font-semibold text-white transition-colors hover:text-stone-300"
+            className="text-sm font-semibold text-fg transition-colors hover:text-fg-soft"
           >
             Done
           </button>
@@ -1187,8 +1146,8 @@ export default function AuthModal({
         </div>
 
         {/* Zoom slider */}
-        <div className="border-t border-white/10 px-6 py-4">
-          <p className="mb-2 text-center text-xs text-stone-500">Pinch or drag to adjust</p>
+        <div className="border-t border-hairline px-6 py-4">
+          <p className="mb-2 text-center text-xs text-fg-faint">Pinch or drag to adjust</p>
           <input
             type="range"
             min={1}
@@ -1196,7 +1155,7 @@ export default function AuthModal({
             step={0.01}
             value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))}
-            className="w-full accent-white"
+            className="w-full accent-primary"
           />
         </div>
       </div>,
@@ -1209,9 +1168,9 @@ export default function AuthModal({
       className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center"
       onClick={(required || screen === "registerDetails" || screen === "googleProfile" || screen === "verify") ? undefined : onClose}
     >
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-scrim/70 backdrop-blur-sm" />
       <div
-        className="relative z-10 w-full max-w-sm overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-stone-900 border border-white/10 shadow-2xl max-h-[90vh] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-stone-600 [&::-webkit-scrollbar-thumb:hover]:bg-stone-500"
+        className="relative z-10 w-full max-w-sm overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border border-hairline shadow-2xl max-h-[90vh] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-fg-ghost [&::-webkit-scrollbar-thumb:hover]:bg-fg-faint"
         onClick={(e) => e.stopPropagation()}
       >
         {renderContent()}

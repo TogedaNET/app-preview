@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 type Tone = "neutral" | "emerald" | "amber" | "red" | "blue";
 
 const TONES: Record<Tone, string> = {
-  neutral: "bg-white/8 text-stone-300 border-white/10",
+  neutral: "bg-fill text-fg-soft border-hairline",
   emerald: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   amber: "bg-amber-500/15 text-amber-300 border-amber-500/40",
   red: "bg-red-500/15 text-red-300 border-red-500/30",

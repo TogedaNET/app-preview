@@ -16,7 +16,7 @@ Decided with the user on 2026-12-03, on branch `feature/web-app`. iOS was mapped
 |---|---|---|
 | Session | **httpOnly cookie session** | Access and refresh tokens live in httpOnly, Secure, SameSite=Lax cookies. JavaScript never sees them (realtime is the one exception, below). Server pages know who is signed in, so signed-in pages render with data. CSRF is blocked by an Origin check. |
 | Look | **Dark-only, Geist**, as today | iOS styling translated to the web's dark palette. Colors come from semantic tokens (§8), which leaves room for a light theme later. Nobody has asked for one, so don't build it. |
-| URLs | **Path segments**, and **`/in-app/*` keeps working** | Pages live at `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]` and so on. Share links stay `https://app.togeda.net/in-app/<kind>?id=`: the iOS app opens them if installed (the AASA claims `/in-app/*`), otherwise the web renders the page at that URL. Legacy `/event?id=` and `/club?id=` redirect. |
+| URLs | **Path segments**, and **`/in-app/*` keeps working** | Pages live at `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]` and so on. Share links stay `https://app.togeda.net/in-app/<kind>?id=`: the iOS app opens them if installed (the AASA claims `/in-app/*`), otherwise the web renders the page at that URL (a `rewrites()` entry in `next.config.js` to the path route, ticket 0.8). Legacy `/event?id=` and `/club?id=` redirect permanently. |
 | Client data | **TanStack Query** | One cache for lists, paging, optimistic updates, polling and refetch on focus. Server pages prefetch and hydrate it. |
 | Realtime | **Direct STOMP socket with a short-lived token** | The chat page asks `/api/realtime/token` for the access token, keeps it in memory only, and connects to `wss://api.togeda.net/ws` with it in the STOMP CONNECT frame, as iOS does. This is the one written exception to "only the server calls the backend". |
 | Signed out | **Event and club pages only** | They stay public, read through the service account. Everything else needs an account. A signed-out visitor at `/` sees a welcome page, and shared user links ask them to sign in. |
@@ -70,8 +70,11 @@ src/
 ├─ app/                              ROUTES ONLY (page, layout, loading, error, not-found, route)
 │  ├─ layout.tsx                     <html>, Geist, providers: Query, Session, Toast · CSP nonce
 │  ├─ manifest.ts · robots.ts · sitemap.ts · icon.png · apple-icon.png
+│  ├─ not-found.tsx · error.tsx      404 and "We hit a snag" outside the groups (a group layout that fails)
 │  ├─ (main)/                        App shell: bottom tabs < md · icon rail md · sidebar ≥ lg
 │  │  ├─ layout.tsx                  <AppShell>
+│  │  ├─ error.tsx · not-found.tsx   "We hit a snag" and 404 inside the shell
+│  │  ├─ [...missing]/               every unmatched address: its 404 renders inside the shell
 │  │  ├─ page.tsx                    /            signed in: Home feed · signed out: Welcome
 │  │  ├─ map/                        /map
 │  │  ├─ search/                     /search
@@ -94,9 +97,10 @@ src/
 │  ├─ (auth)/                        Centered card, no shell. A signed-in visitor is sent on.
 │  │  └─ login/ · register/ · verify/ · forgot-password/ · onboarding/
 │  ├─ blocked/                       /blocked     account or device block cover + appeal
-│  ├─ in-app/                        Universal-link targets (AASA claims /in-app/*). They render the
-│  │  ├─ event/ · club/ · user/      same page in place, with a canonical link to the path URL.
-│  │  └─ club/[clubId]/tiers/[tierId]/ subscribe/ · accept-price-change/
+│  │                                 No in-app/ folder: next.config.js rewrites the universal links
+│  │                                 (/in-app/event?id=, /in-app/club?id=, the two tier links) to the
+│  │                                 path routes, so they render in place, with a canonical link to the
+│  │                                 path URL. 1.9 adds /in-app/user; each later shareable page adds its own.
 │  └─ api/                           BFF route handlers, by domain (each built with defineRoute)
 │     └─ auth/ · realtime/ · events/ · clubs/ · users/ · chat/ · notifications/ · payments/
 │        uploads/ · search/ · reports/ · config/
@@ -111,32 +115,36 @@ src/
 ├─ components/                       SHARED UI (never imports from features/)
 │  ├─ ui/                            primitives: Button, Sheet, ConfirmDialog, Menu, Field, Tabs, Avatar,
 │  │                                 Pill, Banner, Toast, Skeleton, Spinner, Icon, EmptyState, Switch…
-│  ├─ layout/                        AppShell, BottomTabBar, IconRail, Sidebar, RightRail, TopBar,
-│  │                                 PageContainer, BackButton
-│  ├─ app-store/                     the native app from the web: StoreModal, AppRedirect, GetTheAppBanner
+│  ├─ layout/                        AppShell, BottomTabBar, SideNav (rail → sidebar), TopBar, HomeTopBar,
+│  │                                 PageContainer, BackButton, GetTheAppBanner, SignedOutBar, ShellCounts
+│  ├─ app-store/                     the native app from the web: StoreModal, StoreButtons, AppOnlyState, AppRedirect
 │  ├─ lists/                         InfiniteList, PersonRow, PeopleList, ListSkeleton, SearchField
 │  ├─ entity/                        what event, club and user pages share: ImageGallery, HostRow,
 │  │                                 InfoRow, ParticipantScroller, LocationMap, ExpandableText, InterestChips
-│  └─ states/                        full-page states: NotFound, ErrorState, Offline, ServerError
+│  └─ states/                        full-page states: NotFound, ServerError (+ RouteError, the error.tsx body),
+│                                    Offline (+ OfflineGate, the cover); ErrorState with the first list that needs it
 │
 ├─ lib/                              INFRASTRUCTURE (no React except query/ and session/)
 │  ├─ api/                           backend client (server-only): client, services/<tag>.ts, types.ts
 │  ├─ app-api/                       the route contract: core call(), <domain>.ts clients (eventsApi, clubsApi,
 │  │                                 participationApi, authApi, uploadsApi), types/<domain>.ts,
 │  │                                 schemas/<domain>.ts (zod the routes validate with), errors.ts
-│  ├─ session/                       the client session: AuthProvider/useAuth (SessionProvider/useSession from 0.2)
-│  ├─ auth/                          server-only: session cookies, getSession, verify-jwt, cognito
-│  ├─ http/                          server-only: defineRoute, rate-limit (+ store), csrf, parse, routeError
-│  ├─ query/                         QueryClient factory, query key factory, prefetch/hydrate helpers
+│  ├─ session/                       the client session: SessionProvider/useSession (who, never a token)
+│  ├─ auth/                          server-only: cookies, session (getSession), refresh, verify-jwt, cognito
+│  ├─ http/                          server-only: csrf, rate-limit (+ store), route-helpers (validate, routeError), defineRoute
+│  ├─ query/                         client (defaults, per-session tab client, readFresh), QueryProvider, keys,
+│  │                                 <domain>.ts read options, server.tsx (request client, prefetch, Prefetched),
+│  │                                 paged-list (the paging rules usePagedList runs)
 │  ├─ format/                        money, dates, numbers (K/M/B), text
-│  ├─ links/                         /in-app share URLs, deep links, calendar links, safe returnTo
+│  ├─ links/                         urls (share links, page paths, canonical), app-link (opening the app),
+│  │                                 metadata (link previews), calendar links, safe returnTo
 │  ├─ config/                        /app/config (off-platform list, device blocking), cached
 │  ├─ storage/                       safe localStorage with zod read-back
 │  └─ validation/                    shared zod primitives: id params, trimmed text, coordinates
-├─ hooks/                            cross-feature hooks: useMediaQuery, useDebouncedValue,
-│                                    useIntersection, useOnline, useVisibility, useMounted
+├─ hooks/                            cross-feature hooks: usePagedList, usePageStack, useNow; later useMediaQuery,
+│                                    useDebouncedValue, useIntersection, useOnline, useVisibility, useMounted
 ├─ styles/globals.css                Tailwind v4 @theme tokens (§8)
-├─ middleware.ts                     session refresh · route protection · CSRF · security headers
+├─ middleware.ts                     Node runtime: CSRF · session refresh · route protection · security headers (0.4)
 └─ env.js
 ```
 
@@ -185,42 +193,63 @@ Checked on every `npm run check` by `src/test/architecture.test.ts` (layers, `se
 - `components/` → `lib/`, `hooks/`. Never `features/`.
 - `hooks/` → `lib/`.
 - `lib/` → `lib/` only.
-- Server-only code is `features/*/server/`, `lib/api|auth|http|config`, and `middleware.ts`. It starts with `import "server-only"`; middleware runs on the edge, so it needs no marker.
+- Server-only code is `features/*/server/`, `lib/api|auth|http|config`, and `middleware.ts`. It starts with `import "server-only"`. The middleware runs on Next's Node runtime (stable in 15.5), so it needs no marker and may import those folders.
 - Client code takes backend types only with `import type` from `~/lib/api/types`.
 - Route input schemas are part of the route contract, so they live in `lib/app-api/schemas/`, not in a slice: the request types derive from them and `lib/` may not import a slice. Form-only rules go in the slice's `logic/`.
 - No barrel `index.ts` files: they blur the client/server boundary and defeat tree-shaking. Import by path.
 
 ## 4. Session and auth
 
-The target is Stage 0.2, `session-cookies`.
+Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-cookies/SPEC.md`).
 
-**Cookies.** All are httpOnly, `SameSite=Lax` and `Path=/`, and Secure with a `__Host-` prefix in production. Safari won't keep Secure cookies on `http://localhost`, so dev uses plain names.
+**Cookies.** All are httpOnly, `SameSite=Lax` and `Path=/`, with no `Domain`. In production they are also Secure, with a `__Host-` prefix. Safari won't keep Secure cookies on `http://localhost`, so dev uses plain names. The name set follows `NODE_ENV`, never the request. `lib/auth/cookies.ts` owns the names and attributes, and clears with the same ones it sets.
 
 | Cookie | Holds | Lifetime |
 |---|---|---|
-| `togeda_at` | Cognito access token | the token's `exp` |
-| `togeda_rt` | Cognito refresh token | the Cognito refresh validity (30 days) |
+| `togeda_at` | Cognito access token | the token's `exp`: 24 h on this pool (measured 2026-12-03), so a copied access token outlives a sign-out by up to a day, as on iOS |
+| `togeda_rt` | Cognito refresh token | 400 days, the browser cap: Cognito decides when it really ends, as on iOS (decided 2026-12-03) |
 | `togeda_uid` | Cognito username, needed for the SECRET_HASH on refresh | same as `togeda_rt` |
 
-**`middleware.ts`, on every matched request:**
-1. When `togeda_at` is missing or expires within 2 minutes and `togeda_rt` exists, it refreshes with Cognito, sets the new cookies on the response, and passes the new token on to the request. If the refresh fails, it clears all three.
-2. On signed-in-only paths without a session, it redirects to `/login?returnTo=<path>`. `returnTo` must be a same-origin relative path (`lib/links/safeReturnTo`), never a full URL.
-3. On every `/api` request that isn't GET or HEAD, it requires `Origin` (or `Sec-Fetch-Site: same-origin`) to match the app origin. GET routes never change data.
-4. It adds the security headers and the CSP nonce (§7).
+**Sign-in and refresh go to Cognito directly** (`USER_PASSWORD_AUTH`, `REFRESH_TOKEN_AUTH`, the web's own app client), as before 0.2. Google goes through the backend's `googleSignIn`, whose tokens come from the same app client (checked in 0.2 QA), so one refresh path serves both. iOS uses the backend's `/cognito/login` and `/cognito/refreshToken` instead, which also check for bans there. The web moves to them in 1.1, once B7 lands (decided 2026-12-03).
+
+**`middleware.ts`, on every matched request** (Node runtime: SECRET_HASH needs `node:crypto`):
+1. **CSRF:** every `/api` request that isn't GET, HEAD or OPTIONS needs an `Origin` whose host equals `x-forwarded-host ?? host`, or, with no `Origin`, `Sec-Fetch-Site: same-origin`. Anything else is a 403 (`lib/http/csrf.ts`).
+   - The host comes from the headers because `req.nextUrl.host` is the server's own bind address.
+   - GET routes never change data.
+2. **Refresh:** when `togeda_at` is missing, invalid or expires within 2 minutes and `togeda_rt` exists (not on `/api/auth/*`), it refreshes with Cognito (`lib/auth/refresh.ts`).
+   - Concurrent requests share one call. A malformed cookie, or more than 10 attempts per IP per minute, means no call.
+   - The new token is verified, and its username must match `togeda_uid`.
+   - **Success:** the new cookie goes on the response, and on the request, so this same page or route sees it.
+   - **Refusal:** all three cookies are cleared.
+   - **Network failure:** the cookies stay.
+3. **Signed-in paths:** a signed-out request to one redirects to `/login?returnTo=<path>`, with `returnTo` from `lib/links/returnTo.ts` (`safeReturnTo`: a same-origin relative path, never a full URL). The list is empty until the first signed-in-only page.
+4. **Headers:** it adds the security headers and the CSP nonce (§7, from 0.4).
 
 **Server side:**
-- `getSession()` reads the cookies, verifies the JWT (JWKS cached; checks issuer, `token_use=access` and `client_id`) and is wrapped in React `cache()`.
-- `serverApi()` returns the backend acting as the user, or as the service account for public data.
-- Route handlers get the session from `defineRoute`.
+- `getSession()` (`lib/auth/session.ts`) reads the cookie and verifies the JWT, and is wrapped in React `cache()`.
+  - The JWKS is cached.
+  - It checks RS256, issuer, `exp`, `token_use=access` and `client_id`.
+- `lib/api/index.ts` builds `serverApi()` from it, for server components: the backend acting as the user, or as the service account for a signed-out visitor. It lives in `lib/api`, not `lib/auth`, because `lib/api` already imports `lib/auth`.
+- Route handlers get the session and the backend acting as the user from `defineRoute` (§6), which reads the access-token cookie with `readSession()`.
 
 **Profile completeness:** `(main)/layout.tsx` checks `hasBasicInfo` (cached per request). A signed-in user with no profile goes to `/onboarding`, matching iOS's `authenticatedNoInformation`.
 
 **Browser side:**
-- `SessionProvider` gets `{ user: { id, username, firstName, photo }, status }` from the root layout and never holds a token.
-- `useSession()` replaces `useAuth()`.
-- Signing in posts to `/api/auth/*`, which sets the cookies. The client then calls `router.refresh()`.
+- `SessionProvider` gets the signed-in user from the root layout and never holds a token.
+  - In 0.2 the user is `{ id }`, the Cognito `username` claim. Name and photo still come from `/api/users/me`; the (main) layout supplies them later.
+- `useSession()` gives `status`, `user`, `key`, `signedIn(user)` and `signOut()`.
+  - `key` changes on every sign-in and sign-out, and per-user fetches key on it.
+- It is seeded once from the server, then changed only by `signedIn`, `signOut`, or a 401 from any route (`SESSION_ENDED_EVENT` in `lib/app-api/core.ts`).
+  - It deliberately doesn't follow later server renders. The sign-in modal's About-you step has the cookie already, but counts as signed in only once the profile is saved.
+- Signing in posts to `/api/auth/*`, which sets the cookies and answers `{ success, user }`. The client calls `signedIn(user)`, which also runs `router.refresh()`.
 
-**Sign-out:** `POST /api/auth/logout` revokes the refresh token with Cognito (`RevokeToken`), clears every session cookie with the same attributes it was set with, and clears per-user localStorage (filters, recents, drafts), as iOS's `clearSession` does.
+**Sign-out:** `useSession().signOut()` flips to signed out at once, then calls `POST /api/auth/logout`.
+- The route revokes the refresh token with Cognito (`RevokeToken`, best effort) and clears every session cookie with the same attributes it was set with.
+- The client clears per-user localStorage (filters, recents, drafts, once they exist), as iOS's `clearSession` does. iOS doesn't revoke the refresh token.
+
+**Retired at launch (decided 2026-12-03):**
+- The pre-0.2 localStorage keys are deleted on load. The old `togeda_refresh` cookie (`Path=/api/auth`) is deleted by the next sign-in or sign-out, the only responses whose requests carry it. People signed in on the old site sign in once more.
+- The verify screen no longer reopens after a reload: login answers "not confirmed" and leads back to it.
 
 **Blocks:**
 - Any backend 403 with a `caseId` and an `errorCode` other than `BANNED_FROM_EVENT`/`BANNED_FROM_CLUB` is an account or device block.
@@ -231,55 +260,70 @@ The target is Stage 0.2, `session-cookies`.
 
 **Server pages** load through `features/<x>/server/*` loaders. Each loader:
 - calls `serverApi()`,
-- shapes the DTO for the view, dropping what the viewer may not see (for example, an exact location for someone who hasn't joined),
-- prefetches into a request-scoped `QueryClient` and hands it down with `<HydrationBoundary>`.
+- shapes the DTO for the view, dropping what the viewer may not see (for example, an exact location for someone who hasn't joined).
+
+A page that hands data to client components prefetches it into this request's `QueryClient` and wraps them in `<Prefetched>` (`lib/query/server.tsx`). It uses the browser's query options with a server `queryFn`, so the key and the data's shape match: the event and club pages do it for a signed-in visitor's status (`getEventStatus`, `getClubStatus`, shared with their `/status` routes). A prefetch never throws; what fails there the browser reads again.
 
 Independent loads go through `Promise.all`. A loader used by both `generateMetadata` and the page is wrapped in `cache()`.
 
-**Client hooks** live in `features/<x>/hooks/`, one per query or mutation, using `queryOptions()` and keys from `lib/query/keys.ts`:
+**Keys and read options** live in `lib/query/`: the key factory in `keys.ts`, and one `queryOptions()` per read in `<domain>.ts`, so a shared component (`LocationMap`) and a feature read the same cache entry. Keys start with the domain and the id, so `eventKeys.event(id)` reaches everything about one event:
 
 ```ts
 export const eventKeys = {
   all: ["events"] as const,
-  detail: (id: string) => [...eventKeys.all, "detail", id] as const,
-  participants: (id: string, tab: "all" | "mutual") => [...eventKeys.all, id, "participants", tab] as const,
+  event: (eventId: string) => [...eventKeys.all, eventId] as const,
+  status: (eventId: string) => [...eventKeys.event(eventId), "status"] as const,
 };
 ```
 
+**Client hooks** live in `features/<x>/hooks/`. A join sheet keeps its flow state (its pages, its copy of the viewer, busy flags) in its own hooks: it decides once when it opens, and a background refresh never moves its page. Its reads go through the cache with `readFresh()` (fresh, one try), so the page behind follows.
+
 | Behaviour | How |
 |---|---|
-| Defaults | `staleTime` 30 s, `refetchOnWindowFocus` on (iOS refreshes on foreground), `retry` 1 for reads and 0 for writes. |
-| Paging | `useInfiniteQuery` through `usePagedList`, the port of iOS `PagedListViewModel`: dedupe by id, keep rows until page 0 answers, drop stale replies. Same page sizes as iOS. |
-| Mutations | Optimistic where iOS is (like, save, pin, vote, archive), rolled back on error with iOS's message, then invalidate the keys the change touches. |
-| Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries). |
-| Races | Search and live quotes debounce, abort the previous request through the query signal, and ignore stale replies. |
+| Defaults | `staleTime` 30 s, refetch when the tab is shown again (iOS refreshes on foreground). Reads retry once on a network error or a 5xx and never on a 4xx; writes never retry; a server prefetch never retries. Reads that belong to an open flow (`FLOW_READ`) refresh only when the flow asks. |
+| Sessions | One client per tab (every `useQuery` keeps the client it started with, so it is never swapped). `QueryProvider` empties it while rendering the moment the session changes (sign-in, sign-out, a 401), before any component reads or fetches; per-user data shows only while signed in. After that render it reads again what is still shown and enabled (signed in again: the About-you step), ticket 0.7. |
+| Paging | `usePagedList` (`hooks/`), the port of iOS `PagedListViewModel`, on `useInfiniteQuery`: dedupe by id, a refresh swaps in page 0 alone once it arrives (`refreshPagedList`: cancel what's loading, then `infiniteQuery({ pages: 1 })`), a failed page makes Load more a manual retry, no automatic retry. Page size 15 unless iOS says otherwise. A list opened again with rows older than 30 s refreshes; coming back to the tab doesn't (iOS keeps every page until a pull, so nobody loses their place). After a change, call `refreshPagedList`, not `invalidateQueries` (which would refetch every loaded page). |
+| Mutations | Writes are direct `*Api` calls in the flow; afterwards the flow writes the fresh read into the cache (`setQueryData`) or invalidates the keys it touched, then `router.refresh()`. `useMutation`, optimistic where iOS is (like, save, pin, vote, archive) and rolled back with iOS's message, arrives with 2.1. |
+| Polling | Only where realtime doesn't reach: unread counts before Stage 7, and payment webhook waits (bounded, as iOS: event 2 × 1 s, club 4 tries), each try a `readFresh`. |
+| Races | `readFresh()` lets a read of the same key already on its way land, then asks again, so an answer that started before a change never stands for after it. The ticket quote's requests are cancelled when a new checkout begins, and every sheet starts without an earlier sheet's quotes. Search will debounce and abort the previous request through the query signal. |
 
-`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and needs no token argument once the session is in cookies. Hooks turn `!ok` into a thrown `AppApiError` so TanStack Query sees the failure.
+`lib/app-api` is the typed `fetch` to our routes, one client per domain (`eventsApi`, `clubsApi`, …). It returns `{ ok, status, data }`, never throws on HTTP errors, and takes no token argument: the session cookie rides along. Query functions turn `!ok` into a thrown `AppApiError` with `unwrap()`, so TanStack Query sees the failure; `banMessage`, `isAccountBlocked` and `failureMessage` read an `AppApiError` like a failed answer.
 
 ## 6. Route handlers: `defineRoute`
 
-Every handler is built with one helper (`lib/http/defineRoute.ts`, Stage 0.3), so the security steps can't be forgotten:
+Every handler is built with one helper (`lib/http/defineRoute.ts`, Stage 0.3), so the security steps can't be forgotten. `src/test/architecture.test.ts` fails on a route handler that isn't.
 
 ```ts
+// src/app/api/events/[eventId]/join/route.ts
 export const POST = defineRoute({
-  rateLimit: { key: "events:join", perMinute: 10 },   // required for writes and costly reads
-  auth: "user",                                        // "user" | "service" | "none"
-  body: joinSchema,                                    // or query: …, params: …
-  async handler({ api, body, params }) {
-    const res = await api.posts.tryToJoinPost(params.eventId);
-    return json<JoinResponse>(pickJoin(res));          // T comes from lib/app-api/types/<domain>.ts
+  rateLimit: { key: "events:join", perMinute: 10 },    // required on every route
+  auth: "user",                                        // "user" | "none"
+  params: eventIdParams,                               // and/or query: …, body: … (zod)
+  async handler({ api, params }) {
+    await api.posts.tryToJoinPost(params.eventId);
+    return NextResponse.json<SuccessResponse>({ success: true }); // T from lib/app-api/types/<domain>.ts
   },
-  errors: { fallback: "Couldn't join the event", forwardMessage: true, conflictIsSuccess: true },
+  errors: { fallback: "Couldn't join the event. Please try again.", forwardMessage: true, conflictIsSuccess: true },
 });
 ```
 
 It does, in order:
-1. Rate limit, keyed by user id when signed in, else by IP. The store sits behind an interface so Redis can replace memory in one file.
-2. Session.
-3. zod validation (400 `{ error }`).
-4. The handler.
-5. Error mapping through `routeError`, with the `isNotFound`/`isConflict`/`isBan`/`isAccountBlocked` branches.
-6. `Cache-Control: private, no-store` on user data.
+1. **Session** (`auth: "user"`): the access-token cookie, verified locally. The pool's keys are cached, and jose refetches them at most every 30 s, so this costs no network call.
+2. **Rate limit**, keyed by the person when step 1 found one, else by IP. `auth: "none"` routes (signing in and out) always key by IP, so collecting sessions can't buy more password guesses. 429 `{ error }` over the limit. The store sits behind an interface (`RateLimitStore` in `lib/http/rate-limit.ts`), so Redis (8.3) replaces memory in one line.
+3. **401** `{ error: "Unauthorized" }` when the route needs a session and there is none.
+4. **zod** on the path segments, the query and the JSON body: 400 `{ error }`.
+5. **The handler.** It gets `{ req, api, user, params, query, body }`. It may catch a case of its own and lets the rest throw.
+6. **Error mapping** (`routeError` in `lib/http/route-helpers.ts`):
+   - a club or event ban (`isBan`): 403 with the backend's message, whatever `forwardMessage` says, as iOS's `AppError.banMessage`;
+   - an account or device block (`isAccountBlocked`): 403 `{ code, caseId }`;
+   - a 409 on a route with `conflictIsSuccess`: 200 `{ success: true }`;
+   - any other backend error: its status (5xx becomes 502), `{ error, code }`, the backend's message only when `forwardMessage` is true;
+   - anything else: 500 with the fallback, and one log line with the route key and the error's name.
+7. **`Cache-Control: private, no-store`** on every answer.
+
+`auth: "service"` (the read-only service account) is added when a route first needs it.
+
+**URLs:** `/api/<domain>/[id]/<action>`, for example `/api/events/[eventId]/cart/fees` and `/api/clubs/[clubId]/tiers/[tierId]/fees`. The signed-in person's own data is under `/api/users/me`. `/api/auth/*` is only for signing in and out, because the middleware doesn't refresh the session there. The `*Api` clients in `lib/app-api` build the paths; `src/test/api-routes.test.ts` checks that each client call reaches a route with the method it exports.
 
 ## 7. Security
 
@@ -301,22 +345,31 @@ A nonce-based CSP makes every page render dynamically, which the per-user pages 
 
 ## 8. Design system and app shell
 
-**Tokens.** The palette stays dark-only and Geist, but components use semantic names defined once in `@theme`, never raw `stone-*`:
+**Tokens.** The palette stays dark-only and Geist, but components use role names defined once in `src/styles/globals.css` (`@theme inline`, ticket 0.6), never raw `stone-*`, `white` or `black`. Each compiles to exactly the CSS of the class it replaced, so moving onto them changed no pixel. `src/test/design-system.test.ts` enforces them.
 
-| Token | Value | iOS counterpart |
-|---|---|---|
-| `canvas` | stone-950 | `testColor` (page) |
-| `surface` | stone-900 | sheets, sidebar |
-| `elevated` | stone-800 | inputs, menus |
-| `fill` / `fill-hover` | white/8, white/12 | `main-secondary-color` (rows, tags, square buttons) |
-| `glass` | white/5 + `backdrop-blur` | `.bar` / `.ultraThinMaterial` |
-| `hairline` | white/10 | low-opacity strokes |
-| `fg`, `fg-body`, `fg-muted`, `fg-faint` | white, stone-200, stone-400, stone-500 | primary, body, `.secondary`, tertiary |
+| Token | Value | Role | iOS counterpart |
+|---|---|---|---|
+| `canvas` | stone-950 | page background; bottom bars (`/90`, `/95`) and the photo veil (`/80`) | `testColor` (page) |
+| `surface` | stone-900 | sheets, dropdowns, toasts | sheets, sidebar |
+| `elevated` | stone-800 | things on a surface: suggestions, the busy card, the no-photo box | menus |
+| `raised` | stone-700 | the "+N" avatar bubble | |
+| `glass` | white/5 | glass cards (with `backdrop-blur-sm` over a photo); hover wash on quiet buttons | `.bar` / `.ultraThinMaterial` |
+| `fill` / `fill-hover` | white/8, white/12 | rows, chips, inputs | `main-secondary-color` (rows, tags, square buttons) |
+| `fill-strong` / `fill-strong-hover` | white/10, white/20 | round icon buttons, skeletons, image placeholders, neutral icon discs | nav buttons |
+| `hairline` | white/10 | borders and dividers | low-opacity strokes |
+| `hairline-strong` | white/15 | secondary button and chip borders | |
+| `focus` | white/60 | the keyboard focus ring | |
+| `scrim` | black, always with an alpha | dim layers: `/70` behind dialogs, `/90` photo viewer | |
+| `fg`, `fg-bright`, `fg-body`, `fg-soft` | white, stone-100, stone-200, stone-300 | primary text; toast text; body; chips and dialog text | primary, body |
+| `fg-muted`, `fg-faint`, `fg-ghost` | stone-400, stone-500, stone-600 | `.secondary`; tertiary (large or non-essential text only); decorative only | `.secondary`, tertiary |
+| `primary`, `primary-hover`, `on-primary` | white, stone-100, stone-900 | the primary button and selected fills, and what sits on them | `blackAndWhite` fill with `testColor` text |
 
-Tints stay Tailwind's: emerald for success, amber for pending or warning, red for destructive, blue for info.
+- **A one-off alpha** uses `fg/<n>` or `scrim/<n>` (`border-fg/20`). A role that repeats gets a name here instead.
+- **Tints stay Tailwind's:** emerald for success, amber for pending or warning, red for destructive, blue for info.
+- **Icons** are `Icon` (Heroicons outline by name) and `BrandIcon` (Google, Apple, Google Play); the same test refuses an inline `<svg>` anywhere else.
 
 **Phone (< 768 px), the iOS shell:**
-- **Bottom tab bar:** Home, Map, Create (+), Messages (unread badge), Profile (avatar).
+- **Bottom tab bar:** Home, Map, Create (+), Chats (iOS's name for the inbox at `/messages`; unread badge), Profile (avatar).
   - Icons only, with `aria-label`s.
   - 49 px plus `env(safe-area-inset-bottom)`, a glass bar with a hairline top.
   - Tapping the active tab scrolls to the top; on Home it also closes search.
@@ -327,7 +380,7 @@ Tints stay Tailwind's: emerald for success, amber for pending or warning, red fo
 - **Sheets:** bottom sheets with a drag handle.
 - **Touch:** targets at least 44 px, inputs at 16 px (no iOS zoom), `100dvh`, `viewport-fit=cover`, `theme-color` = canvas.
 
-**Tablet (768–1023 px):** a 72 px icon rail with the same destinations plus Search and Notifications. Content is centered.
+**Tablet (768–1023 px):** a 72 px icon rail with the same destinations plus Search and Notifications. Content is centered. The rail and the sidebar are one `SideNav` that widens at 1024 px.
 
 **Desktop (≥ 1024 px):**
 - **Sidebar (244 px):** logo; Home, Search, Map, Messages, Notifications, Create, Profile; Settings at the bottom.
@@ -337,12 +390,14 @@ Tints stay Tailwind's: emerald for success, amber for pending or warning, red fo
   - Event and club pages are two columns.
   - Messages are two panes (a 360 px inbox beside the room).
   - The map is full-bleed with a side list of visible events instead of the bottom carousel.
-- **Right rail (≥ 1280 px)** on Home: friends' activity and your upcoming events.
+- **Right rail (≥ 1280 px)** on Home: friends' activity and your upcoming events. A page-level column, built by 2.1.
 - **Desktop affordances:** hover states, visible focus, Escape closes, `/` focuses search.
 
-**Get the app:** a dismissible banner on phones only, hidden for 30 days after it's closed. The user agent is read only to pick the store link, never to choose a layout.
+**Get the app:** a dismissible banner on phones only, hidden for 30 days after it's closed (a cookie the `(main)` layout reads, so the first paint is right), and never in the installed web app. The user agent is read only to pick the store link, never to choose a layout.
 
-**PWA:** `manifest.ts` (name, icons, `display: standalone`, theme colour) and Apple touch icons, so "Add to Home Screen" opens full screen. No service worker until web push.
+**Signed out** (decided 2026-12-04): no navigation. `/` is the welcome page (iOS `IntroView`); other pages get a slim bar with the logo and Log in (Get the app from 768 px). Log out lives on the Settings page, as on iOS.
+
+**PWA:** `manifest.ts` (name, icons, `display: standalone`, theme colour), `icon.png`, `apple-icon.png` and `favicon.ico` from the iOS app icon, `viewport-fit=cover` and a black status bar, so "Add to Home Screen" opens full screen. No service worker until web push.
 
 ## 9. Realtime (Stage 7)
 
@@ -362,6 +417,7 @@ These are the "bigger classes": generic pieces each feature configures instead o
 |---|---|---|---|
 | `defineRoute` | `lib/http` | rate limit, auth, schemas, error policy | every route handler |
 | query key factory + `usePagedList` | `lib/query`, `hooks` | key, `fetchPage`, page size | every list |
+| `usePageStack` | `hooks` | the page and step types | the event and club join sheets |
 | `InfiniteList` | `components/lists` | items, row renderer, skeleton, empty state | feeds, search, people lists, notifications, inbox, chat history (reversed), saved, profile and club lists |
 | `PeopleList` + `PersonRow` | `components/lists` | tabs (All/Mutual/No-tier), search, row actions or menu | participants, join requests, waitlist, members, club requests, friends, friend requests, bans, chat participants, message likes, poll voters, rate participants, new-group picker |
 | `EventCard` / `ClubCard` (full and compact) | `features/feed/components` | variant | feed, search, profile tabs, club events, saved, map preview, chat post previews |

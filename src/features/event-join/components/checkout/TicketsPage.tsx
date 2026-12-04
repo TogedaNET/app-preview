@@ -9,7 +9,8 @@ import { Icon } from "~/components/ui/Icon";
 import { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
 import { QuantityStepper } from "~/components/ui/QuantityStepper";
 import { Spinner } from "~/components/ui/Spinner";
-import { MessageState, TicketRow } from "../parts";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { TicketRow } from "../parts";
 import type { CartLine } from "../../hooks/useTicketCheckout";
 import { MemberNote } from "./MemberNote";
 
@@ -36,7 +37,7 @@ export function TicketsPage({
   const symbol = currencySymbol(event.currency);
   if (ticketsError) {
     return (
-      <MessageState
+      <EmptyState
         icon="ticket"
         title="Couldn't load tickets"
         message={ticketsError}
@@ -57,7 +58,7 @@ export function TicketsPage({
     );
   }
   if (tickets.length === 0) {
-    return <MessageState icon="ticket" title="No tickets available" message="This event isn't selling tickets right now." />;
+    return <EmptyState icon="ticket" title="No tickets available" message="This event isn't selling tickets right now." />;
   }
 
   const blocked = purchaseBlockedLabel(event, new Date());

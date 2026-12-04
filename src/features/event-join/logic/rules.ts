@@ -4,7 +4,7 @@
 import type { EventTicket, Post, PostFees, TicketFeeResponse, TicketOrderLine } from "~/lib/api/types";
 import { type GateClub, membershipSteps } from "~/features/club-membership/logic/gate";
 import { checkoutAmount, formatMoney } from "~/lib/format/money";
-import { dayMonth, parseDate } from "~/lib/format/dates";
+import { formatShortDate, parseDate } from "~/lib/format/dates";
 
 /** The event facts the rules read. The server's PostResponseDto has them all. */
 export type JoinFacts = Pick<
@@ -504,7 +504,7 @@ export function buyerStatus(ticket: EventTicket, now: Date): TicketStatus | null
   if (ticket.soldOut) return { text: "Sold out", tone: "red" };
   if (!ticket.onSale) {
     const start = parseDate(ticket.salesStartDate);
-    if (start && start.getTime() > now.getTime()) return { text: `On sale from ${dayMonth(start)}`, tone: "amber" };
+    if (start && start.getTime() > now.getTime()) return { text: `On sale from ${formatShortDate(start)}`, tone: "amber" };
     const end = parseDate(ticket.salesEndDate);
     if (end && end.getTime() < now.getTime()) return { text: "Sales ended", tone: "muted" };
     return { text: "Not on sale", tone: "muted" };

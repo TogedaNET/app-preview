@@ -1,5 +1,9 @@
+import Link from "next/link";
 import type { Club, Post } from "~/lib/api/types";
+import { clubPath } from "~/lib/links/urls";
 import { TierCapsule } from "~/features/club-membership/components/TierCapsule";
+import { Card } from "~/components/ui/Card";
+import { Divider } from "~/components/ui/Divider";
 import { Icon } from "~/components/ui/Icon";
 
 /**
@@ -11,29 +15,29 @@ export function ClubEventCard({ club, clubId, requiredTiers }: { club: Club | nu
   if (!club && tiers.length === 0) return null;
   const image = club?.images[0];
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm" aria-label="Club">
+    <Card as="section" padding="lg" blur aria-label="Club">
       {club && (
-        <a
-          href={`/club?id=${encodeURIComponent(clubId)}`}
-          className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        <Link
+          href={clubPath(clubId)}
+          className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-glass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {image ? (
             <img src={image} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 shrink-0 rounded-full object-cover" />
           ) : (
-            <span className="h-10 w-10 shrink-0 rounded-full bg-white/10" aria-hidden />
+            <span className="h-10 w-10 shrink-0 rounded-full bg-fill-strong" aria-hidden />
           )}
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-sm font-semibold text-white">{club.title}</span>
-            <span className="block text-xs font-bold text-stone-400">Club Event</span>
+            <span className="line-clamp-2 text-sm font-semibold text-fg">{club.title}</span>
+            <span className="block text-xs font-bold text-fg-muted">Club Event</span>
           </span>
-          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-stone-500" strokeWidth={2} />
-        </a>
+          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-fg-faint" strokeWidth={2} />
+        </Link>
       )}
       {tiers.length > 0 && (
         <>
-          {club && <div className="my-4 h-px bg-white/10" />}
+          {club && <Divider className="my-4" />}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 flex items-center gap-1.5 text-xs font-bold text-stone-400">
+            <span className="mr-0.5 flex items-center gap-1.5 text-xs font-bold text-fg-muted">
               <Icon name="check-badge" className="h-4 w-4" strokeWidth={2} />
               Allowed Tiers:
             </span>
@@ -43,6 +47,6 @@ export function ClubEventCard({ club, clubId, requiredTiers }: { club: Club | nu
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }

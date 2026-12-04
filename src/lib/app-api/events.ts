@@ -1,63 +1,51 @@
 // The viewer's status in an event, tickets, payment and host actions. One function per route; safe for client components.
-import { call, get, postJson, bearer, q } from "./core";
+import { call, postJson, q } from "./core";
 import type { SuccessResponse } from "./types/common";
 import type { ConfirmArrivalRequest, ConfirmArrivalResponse, EventHostRequest, EventStatusResponse, EventTicketsResponse, PaymentSheetResponse, PostFeesResponse, ReleaseHoldResponse, TicketCartFeesResponse, TicketCartRequest } from "./types/events";
 
+const event = (postId: string) => `/api/events/${q(postId)}`;
+
 export const eventsApi = {
-  getEventStatus: (token: string, postId: string) =>
-    call<EventStatusResponse>(
-      `/api/event-status?postId=${q(postId)}`,
-      get(token),
-    ),
+  getEventStatus: (postId: string, signal?: AbortSignal) =>
+    call<EventStatusResponse>(`${event(postId)}/status`, { signal }),
 
-  getPostFees: (token: string, postId: string) =>
-    call<PostFeesResponse>(`/api/post-fees?postId=${q(postId)}`, get(token)),
+  getPostFees: (postId: string, signal?: AbortSignal) =>
+    call<PostFeesResponse>(`${event(postId)}/fees`, { signal }),
 
-  getPaymentSheet: (token: string, postId: string) =>
-    call<PaymentSheetResponse>(
-      `/api/payment-sheet/event?postId=${q(postId)}`,
-      get(token),
-    ),
+  /** POST: the backend creates a PaymentIntent for it. */
+  getPaymentSheet: (postId: string) =>
+    call<PaymentSheetResponse>(`${event(postId)}/payment-sheet`, { method: "POST" }),
 
-  getEventTickets: (token: string, postId: string) =>
-    call<EventTicketsResponse>(
-      `/api/event-tickets?postId=${q(postId)}`,
-      get(token),
-    ),
+  getEventTickets: (postId: string, signal?: AbortSignal) =>
+    call<EventTicketsResponse>(`${event(postId)}/tickets`, { signal }),
 
   /** The backend's quote for a cart. A bad promo code answers 400 with the reason. */
-  getTicketCartFees: (token: string, body: TicketCartRequest, signal?: AbortSignal) =>
-    call<TicketCartFeesResponse>("/api/ticket-cart/fees", {
-      ...postJson(body, token),
-      signal,
-    }),
+  getTicketCartFees: ({ postId, ...cart }: TicketCartRequest, signal?: AbortSignal) =>
+    call<TicketCartFeesResponse>(`${event(postId)}/cart/fees`, { ...postJson(cart), signal }),
 
   /** For a cart that costs nothing (order.free). */
-  joinWithTicketCart: (token: string, body: TicketCartRequest) =>
-    call<SuccessResponse>("/api/ticket-cart/join", postJson(body, token)),
+  joinWithTicketCart: ({ postId, ...cart }: TicketCartRequest) =>
+    call<SuccessResponse>(`${event(postId)}/cart/join`, postJson(cart)),
 
   /** Holds the seats for the checkout window and returns the PaymentIntent. */
-  getTicketCartPaymentSheet: (token: string, body: TicketCartRequest) =>
-    call<PaymentSheetResponse>(
-      "/api/payment-sheet/event/cart",
-      postJson(body, token),
-    ),
+  getTicketCartPaymentSheet: ({ postId, ...cart }: TicketCartRequest) =>
+    call<PaymentSheetResponse>(`${event(postId)}/cart/payment-sheet`, postJson(cart)),
 
   /** keepalive, so the release still goes out when the tab is closing. */
-  releaseCheckoutHold: (token: string, postId: string, paymentIntentId?: string | null) =>
+  releaseCheckoutHold: (postId: string, paymentIntentId?: string | null) =>
     call<ReleaseHoldResponse>(
-      `/api/payment-sheet/hold?postId=${q(postId)}${paymentIntentId ? `&paymentIntentId=${q(paymentIntentId)}` : ""}`,
-      { method: "DELETE", headers: bearer(token), keepalive: true },
+      `${event(postId)}/cart/hold${paymentIntentId ? `?paymentIntentId=${q(paymentIntentId)}` : ""}`,
+      { method: "DELETE", keepalive: true },
     ),
 
   /** The route checks the 50 m from the browser's position itself and may answer `tooFar`. */
-  confirmArrival: (token: string, body: ConfirmArrivalRequest) =>
-    call<ConfirmArrivalResponse>("/api/confirm-arrival", postJson(body, token)),
+  confirmArrival: ({ postId, ...position }: ConfirmArrivalRequest) =>
+    call<ConfirmArrivalResponse>(`${event(postId)}/arrival`, postJson(position)),
 
   /** The host starting (START) or ending (END) their event. */
-  startOrEndEvent: (token: string, body: EventHostRequest) =>
-    call<SuccessResponse>("/api/event-host", postJson(body, token)),
+  startOrEndEvent: ({ postId, ...body }: EventHostRequest) =>
+    call<SuccessResponse>(`${event(postId)}/start-or-end`, postJson(body)),
 
-  deleteEvent: (token: string, postId: string) =>
-    call<SuccessResponse>(`/api/event-host?postId=${q(postId)}`, { method: "DELETE", headers: bearer(token) }),
+  deleteEvent: (postId: string) =>
+    call<SuccessResponse>(event(postId), { method: "DELETE" }),
 };

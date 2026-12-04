@@ -6,13 +6,35 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ARCHITECTURE.md`: the decisions, folders, data flow, security, design system and shared building blocks.
 - `ROADMAP.md`: every iOS feature as staged tickets.
 
-**Status (2026-12-03):**
+**Status (2026-12-04):**
 - **Ticket 0.1 is done** on `web/0.1-restructure`: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
-- **What is still old:**
-  - the access token lives in localStorage, and calls are `<domain>Api.x(token, …)` (until 0.2)
-  - routes are hand-written, without `defineRoute` (until 0.3)
-  - there is no TanStack Query (until 0.5)
-  - there is no app shell (until 0.7)
+- **Ticket 0.2 is done** on `web/0.2-session-cookies`:
+  - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
+  - the browser knows only who is signed in (`useSession()`), and `<domain>Api` calls take no token.
+- **Ticket 0.3 is done** on `web/0.3-route-kit`:
+  - every `/api` route is built with `defineRoute` (`src/lib/http/defineRoute.ts`), and a test enforces it;
+  - the routes are grouped by domain (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, `/api/users/me`);
+  - every route has a rate limit, counted per person when signed in.
+- **Ticket 0.6 is done** on `web/0.6-design-tokens`:
+  - colours come from role tokens in `src/styles/globals.css` (`bg-canvas`, `bg-fill`, `border-hairline`, `text-fg-muted`, `bg-primary`, …), and pages look exactly as before;
+  - `src/test/design-system.test.ts` fails on a raw `stone-*`, `white` or `black` class and on an `<svg>` outside `Icon`, `BrandIcon` and `Spinner`;
+  - `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon` and `states/NotFound` replace the copies.
+- **Ticket 0.5 is done** on `web/0.5-query-layer`:
+  - TanStack Query: `src/lib/query/` (the client and its defaults, keys, read options, the server prefetch); one cache per tab, emptied whenever the signed-in person changes;
+  - the event and club pages read a signed-in visitor's status on the server, so the Join button is right at first paint;
+  - `usePagedList` (iOS `PagedListViewModel`, its tests ported) and `usePageStack` (both join sheets) are in `src/hooks/`;
+  - the two join sheets are split into a shared flow hook, action hooks and a page switch.
+- **Ticket 0.7 is done** on `web/0.7-app-shell`:
+  - the route groups `(main)` (the app shell), `(focus)` (full-screen tasks) and `(auth)` (no pages until 1.1);
+  - `src/components/layout/`: the phone tab bar, the rail that widens into the sidebar at 1024 px, `TopBar`, `PageContainer`, the Get-the-app banner (closed for 30 days by a cookie); signed-out visitors get a slim bar instead of the navigation, and the iOS welcome page at `/`;
+  - `Avatar` and `Menu` (the Create menu) in `components/ui`; the manifest and icons;
+  - the destinations later tickets build are "coming to the web" pages; Log out is on `/settings`, as on iOS.
+- **Ticket 0.8 is done** on `web/0.8-routes-and-links`:
+  - the event and club pages are at path URLs, `/event/[eventId]` and `/club/[clubId]`, inside the shell; the legacy `/event?id=` and `/club?id=` redirect there for good (`next.config.js` `redirects()`);
+  - share links `/in-app/event?id=`, `/in-app/club?id=` and the two tier links render the same page at that address (`next.config.js` `rewrites()`), and only there does `AppRedirect` try the installed app;
+  - `shareUrl(kind, id)` in `src/lib/links/urls.ts` gives every share link, and `eventPath`/`clubPath` every internal link and payment return;
+  - event and club pages have link previews and a canonical path URL (private ones are noindex); `robots.ts`, `sitemap.ts` (the home page only);
+  - `error.tsx` per group ("We hit a snag", retrying by itself), the offline cover, and 404s inside the shell.
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
 
@@ -76,9 +98,9 @@ The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
 | Where | What goes there |
 |---|---|
 | `src/app/` | **Routes only.** `page`, `layout`, `loading`, `error`, `not-found` and `route` files. They check access, load data and compose feature components. Route groups: `(main)` app shell, `(focus)` full-screen tasks, `(auth)` sign-in pages, plus `in-app/` and `api/`. |
-| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query from 0.5), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`). |
+| `src/features/<slice>/` | One folder per domain, each with a README of its scope: `components/`, `hooks/` (TanStack Query hooks and flow state), `logic/` (pure TS ported from iOS, with tests), `server/` (loaders, `server-only`). |
 | `src/components/` | Shared UI: `ui/` primitives, `entity/` (pieces event, club and user pages share), `app-store/` (`StoreModal`, `AppRedirect`), and later `layout/` shell, `lists/`, `states/`. Never imports from `features/`. |
-| `src/lib/` | Infrastructure, the bottom layer: `api/` (backend), `app-api/` (the `/api` route contract: clients, types, zod schemas, error readers), `session/` (the client session), `auth/` and `http/` (server-only), `format/`, `links/`, `validation/`, and later `query/`, `config/`, `storage/`. |
+| `src/lib/` | Infrastructure, the bottom layer: `api/` (backend), `app-api/` (the `/api` route contract: clients, types, zod schemas, error readers), `session/` (the client session), `auth/` and `http/` (server-only), `query/` (the QueryClient, keys, read options, prefetch, paging), `format/`, `links/`, `validation/`, and later `config/`, `storage/`. |
 | `src/hooks/` | Cross-feature hooks. |
 
 **Import rules:**
@@ -90,8 +112,11 @@ The full version is in `docs/web-app/ARCHITECTURE.md`. In short:
 
 **URLs:**
 - Pages: `/event/[eventId]`, `/club/[clubId]`, `/user/[userId]`, `/messages/[chatId]`, …
-- Share links always come from `lib/links` and keep the `https://app.togeda.net/in-app/<kind>?id=` form. The installed app opens those; otherwise the web renders the page in place.
-- Legacy `/event?id=` and `/club?id=` redirect.
+- Share links always come from `shareUrl()` (`lib/links/urls.ts`) and keep the `https://app.togeda.net/in-app/<kind>?id=` form. The installed app opens those; otherwise the web renders the page in place through a `rewrites()` entry in `next.config.js`. A new shareable page adds its entry there.
+- Internal links and return addresses use the path helpers (`eventPath`, `clubPath`), never a hand-built string.
+- Legacy `/event?id=` and `/club?id=` redirect permanently (`redirects()`).
+- A public page exports `generateMetadata` (`lib/links/metadata.ts`: title, description, first photo, canonical path URL, noindex when private).
+- Our own routes: `/api/<domain>/[id]/<action>` (`/api/events/[eventId]/cart/fees`, `/api/clubs/[clubId]/tiers/[tierId]/fees`). The signed-in person's own data is under `/api/users/me`. `/api/auth/*` is only for signing in and out: the middleware doesn't refresh the session there.
 
 **Signed-out visitors** see event and club pages and the welcome page at `/`. Everything else needs sign-in.
 
@@ -109,10 +134,10 @@ Every call to the Togeda backend goes through a typed client built from the back
 - `src/lib/api/` is the server-only layer:
   - `client.ts`: base URL, timeout and middleware
   - `services/<tag>.ts`: one function per operationId
-  - `index.ts`: `serviceApi()`, `publicApi()` and `userApi(req)`
+  - `index.ts`: `serviceApi()`, `publicApi()` and `serverApi()` (server components: the user, or the service account when signed out). Route handlers get theirs from `defineRoute`.
   - `types.ts`: the spec aliases
 - `src/lib/app-api/` is the browser's typed client for our own `/api` routes:
-  - one client per domain (`eventsApi`, `participationApi`, `clubsApi`, `authApi`, `uploadsApi`)
+  - one client per domain (`eventsApi`, `participationApi`, `clubsApi`, `authApi`, `uploadsApi`); no token argument, because the session cookie rides along
   - the shared `call()` in `core.ts`
   - the response types in `types/<domain>.ts`, which each route declares with `NextResponse.json<T>()`
   - the zod schemas the routes validate with, in `schemas/<domain>.ts`
@@ -139,9 +164,9 @@ Every call to the Togeda backend goes through a typed client built from the back
 
 1. Check that it's in `openapi/openapi.yaml`. If not, refresh the spec with `/update-openapi prod`. If the endpoint is only on dev, it waits until it reaches prod (rule 5).
 2. Add a function named after its operationId to `src/lib/api/services/<tag>.ts`, wrapped in `unwrap("<operationId>", client.<METHOD>(...))`. For a new tag, add a new file and register it in `createTogedaApi` (`src/lib/api/index.ts`).
-3. Call it from a route handler or a server loader. Map failures with `routeError` (`src/lib/http/route-helpers.ts`; from 0.3, `defineRoute` does it), and branch on `isNotFound`, `isConflict`, `isBan` or `isAccountBlocked` (`src/lib/api/errors.ts`) where the behavior differs.
+3. Call it from a route handler (built with `defineRoute`, `src/lib/http/defineRoute.ts`) or a server loader. In a route, let failures throw: `defineRoute` maps them, bans and blocks included. Catch only a case the route answers differently (`users/me` turns a 404 into `needsProfile`), with `isNotFound`, `isConflict` and the others in `src/lib/api/errors.ts`.
 4. If the UI names the type, add an alias to `src/lib/api/types.ts`.
-5. If the browser calls a new route, add its input schema to `src/lib/app-api/schemas/<domain>.ts`, its types to `types/<domain>.ts` and a function to the domain's client (`src/lib/app-api/<domain>.ts`), then a query or mutation hook in the feature's `hooks/` (from 0.5).
+5. If the browser calls a new route, add its input schema to `src/lib/app-api/schemas/<domain>.ts`, its types to `types/<domain>.ts` and a function to the domain's client (`src/lib/app-api/<domain>.ts`), then its query options in `src/lib/query/<domain>.ts` (key from `keys.ts`, `unwrap()` turns a refusal into a thrown `AppApiError`) and the hook that reads it in the feature's `hooks/`.
 
 ### Refreshing the spec
 
@@ -152,18 +177,19 @@ Every call to the Togeda backend goes through a typed client built from the back
 The details and the header values are in ARCHITECTURE §4, §6 and §7. The checklist for routes and client flows is in `.claude/skills/port-from-ios/references/web-rules.md`.
 
 **Tokens and secrets**
-- **(from 0.2)** Tokens live only in httpOnly, Secure, SameSite=Lax cookies.
+- Tokens live only in httpOnly, SameSite=Lax cookies (Secure, with the `__Host-` prefix, in production), owned by `lib/auth/cookies.ts`. Browser code reads who is signed in from `useSession()` and never sees a token.
 - Never put a token, password, personal data or secret in localStorage, a URL, a log line or a client bundle.
 - Only `NEXT_PUBLIC_*` values reach the browser, and only public keys go there.
 - Env is read through `src/env.js`.
 
 **Every route handler**
-- **(from 0.3)** Built with `defineRoute`. Before that, follow the skeleton in `web-rules.md`.
-- It runs, in this order: a rate limit (mandatory for writes and costly reads), the session, zod validation of every input, the call, `routeError`.
-- It answers a typed, minimal body (`Pick<>`), with `Cache-Control: private, no-store` when the data is per-user.
+- Built with `defineRoute` (`src/lib/http/defineRoute.ts`; the skeleton is in `web-rules.md`). `src/test/architecture.test.ts` fails on a handler that isn't.
+- It runs, in this order: the session read (a local JWT check), the rate limit (required on every route; per person when signed in, else per IP; sign-in routes always per IP), 401, zod validation of the path, query and body, the call, the error mapping (`routeError`: bans, blocks, 409, 5xx).
+- `forwardMessage` is stated on every route: the backend's message goes to the person only when it is written for them. A ban's message always does, as on iOS.
+- It answers a typed, minimal body (`Pick<>`). Every answer carries `Cache-Control: private, no-store`.
 
 **Requests**
-- GET never changes anything. Writes use POST, PUT, PATCH or DELETE, which the middleware checks for a same-origin `Origin` **(from 0.2)**.
+- GET never changes anything. Writes use POST, PUT, PATCH or DELETE, which the middleware checks for a same-origin `Origin` (`lib/http/csrf.ts`).
 
 **Never trust the browser** for amounts, identity or permissions:
 - The backend prices.
@@ -196,6 +222,12 @@ The details and the header values are in ARCHITECTURE §4, §6 and §7. The chec
 - Wrap every access in try/catch and validate what you read back with zod.
 - Clear it on sign-out.
 
+**Query cache**
+- On the server, only `requestQueryClient()` (one per request); never a module-level client, which would carry one person's data to the next.
+- In the browser, one client per tab: `QueryProvider` empties it the moment the session changes (sign-in, sign-out, a 401), then reads again what is still on screen and enabled, and per-user data shows only while signed in. Never swap the client: every `useQuery` keeps the one it started with.
+- A prefetch ends up in the page's HTML: prefetch only what that viewer's own `/api` route would return them.
+- Nothing from the cache is persisted, and no devtools ship.
+
 **CSP (from 0.4)**
 - No inline script without the nonce.
 - A new third-party origin goes into the CSP on purpose, in the same change that needs it.
@@ -208,7 +240,8 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 
 **Look**
 - **Dark-only, Geist** (the user's choice, 2026-12-03). No light theme and no `dark:` variants.
-- **(from 0.6)** New code uses the semantic tokens (`bg-canvas`, `bg-surface`, `bg-fill`, `border-hairline`, `text-fg-muted`, …), never raw `stone-*`.
+- **Colours come from the role tokens** in `src/styles/globals.css` (ARCHITECTURE §8): `bg-canvas`, `bg-surface`, `bg-glass`, `bg-fill`, `border-hairline`, `text-fg-muted`, `bg-primary`, `ring-focus`, …, never raw `stone-*`, `white` or `black`. A one-off alpha uses `fg/<n>` (`border-fg/20`); a role that repeats gets a name. A test enforces it.
+- **Icons** come from `Icon` (Heroicons by name; add the ones you need) or `BrandIcon` (logos), never an inline `<svg>`.
 - **No shadows,** the same rule as iOS. Get depth from glass (`bg-glass backdrop-blur`), hairline borders and tints.
 - **Monochrome with semantic tints:** emerald for success or price, amber for pending or warning, red for destructive or ended, blue for info.
 - **Shapes:** `rounded-xl` for buttons and inputs, `rounded-2xl` for cards, `rounded-full` for pills and avatars.
@@ -216,13 +249,14 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 
 **Layout by width**
 - **Phone (< 768 px), the iOS shell:**
-  - bottom tab bar: Home, Map, +, Messages, Profile
+  - bottom tab bar: Home, Map, +, Chats (iOS's name; the URL is `/messages`), Profile
   - a top bar per page
   - bottom sheets
   - 44 px touch targets
   - `dvh` units and safe-area insets
   - the tab bar hides in chat rooms and on `(focus)` routes
-- **Tablet (768–1023 px):** icon rail.
+- **Tablet (768–1023 px):** icon rail (the sidebar's narrow form: one `SideNav`).
+- **Signed out:** no navigation: a slim bar with the logo and Log in, and the welcome page at `/` (decided 2026-12-04).
 - **Desktop (≥ 1024 px):** labeled sidebar and a right rail ≥ 1280 px. Desktop is designed on purpose:
   - grids
   - two panes for messages
@@ -255,7 +289,10 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 - **TypeScript stays strict.** No `any`, and no `!` or `as` on backend data. Prefer `unknown`, then narrow.
 - **Server components by default;** `"use client"` only on interactive leaves. Load heavy, rarely opened UI (Stripe, Maps, the cropper, STOMP) with `next/dynamic` or on demand.
 - **State:**
-  - server state lives in TanStack Query **(from 0.5)**, with keys from `lib/query/keys.ts`
+  - server state lives in TanStack Query, with keys from `lib/query/keys.ts` and read options in `lib/query/<domain>.ts`
+  - a sheet's flow state (its pages, its copy of the viewer, busy flags) stays in the sheet: it decides once when it opens, and a background refresh never moves its page
+  - a read the flow makes itself (after an action, in a poll) uses `readFresh()`: fresh, one try, into the cache
+  - a paged list uses `usePagedList`; refresh it after a change with `refreshPagedList()`, not `invalidateQueries`
   - UI state stays local
   - a React context only for a flow-scoped state (a join sheet)
   - no global stores
@@ -296,4 +333,4 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 3. It waits for a go.
 4. It builds, tests and checks the result in Chrome.
 
-Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.1, including the re-checked known-issues table in `web-rules.md`.
+Its references (`.claude/skills/port-from-ios/references/`) describe the code as of ticket 0.3, including the re-checked known-issues table in `web-rules.md`.

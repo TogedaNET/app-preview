@@ -1,6 +1,6 @@
 // The tier checkout (iOS TierCheckoutView): what it says, what its button says, and what it did.
 import type { SubscriptionTiming } from "~/lib/api/types";
-import { formatLongDate, parseDateTime } from "~/lib/format/dates";
+import { formatLongDate, parseDate } from "~/lib/format/dates";
 import type { TierLike } from "./subscription";
 
 export type CheckoutMode = { kind: "initialJoin" } | { kind: "switching"; current: TierLike };
@@ -17,7 +17,7 @@ export type CheckoutNotice = {
 
 /** "1 Dec 2026", or "the end of your period" when the date is unknown. */
 export function periodEndText(currentPeriodEnd: string | null | undefined): string {
-  const date = parseDateTime(currentPeriodEnd);
+  const date = parseDate(currentPeriodEnd);
   return date ? formatLongDate(date) : "the end of your period";
 }
 

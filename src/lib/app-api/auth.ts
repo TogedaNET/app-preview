@@ -1,24 +1,22 @@
 // Signing in and out, and the signed-in person's profile. One function per route; safe for client components.
-import { call, get, postJson } from "./core";
-import type { LoginRequest, LoginResponse, MeNotFoundResponse, MeResponse, ProfileRequest, RefreshRequest, RegisterRequest, ResendRequest, TokenResponse, VerifyRequest, VerifyResponse } from "./types/auth";
+// The sign-in routes set the session cookies themselves and answer only who signed in.
+import { call, postJson } from "./core";
+import type { LoginRequest, MeNotFoundResponse, MeResponse, ProfileRequest, RegisterRequest, ResendRequest, SignInResponse, VerifyRequest, VerifyResponse } from "./types/auth";
 import type { ErrorResponse, SuccessResponse } from "./types/common";
 
 export const authApi = {
   /** 404 with `needsProfile` when the person has no profile yet. */
-  getMe: (token: string) =>
-    call<MeResponse, MeNotFoundResponse | ErrorResponse>(
-      "/api/auth/me",
-      get(token),
-    ),
+  getMe: (signal?: AbortSignal) => call<MeResponse, MeNotFoundResponse | ErrorResponse>("/api/users/me", { signal }),
 
-  saveProfile: (token: string, body: ProfileRequest) =>
-    call<SuccessResponse>("/api/auth/profile", postJson(body, token)),
+  /** A profile that already exists counts as saved. */
+  saveProfile: (body: ProfileRequest) =>
+    call<SuccessResponse>("/api/users/me/profile", postJson(body)),
 
   googleSignIn: (code: string) =>
-    call<TokenResponse>("/api/auth/google", postJson({ code })),
+    call<SignInResponse>("/api/auth/google", postJson({ code })),
 
   login: (body: LoginRequest) =>
-    call<LoginResponse>("/api/auth/login", postJson(body)),
+    call<SignInResponse>("/api/auth/login", postJson(body)),
 
   register: (body: RegisterRequest) =>
     call<SuccessResponse>("/api/auth/register", postJson(body)),
@@ -29,9 +27,6 @@ export const authApi = {
   resendCode: (body: ResendRequest) =>
     call<SuccessResponse>("/api/auth/resend", postJson(body)),
 
-  /** Uses the httpOnly refresh cookie. */
-  refresh: (body: RefreshRequest) =>
-    call<TokenResponse>("/api/auth/refresh", postJson(body)),
-
-  logout: () => call<SuccessResponse>("/api/auth/logout", { method: "POST" }),
+  /** Revokes the refresh token and deletes the session cookies. keepalive: it still goes out if the page is leaving. */
+  logout: () => call<SuccessResponse>("/api/auth/logout", { method: "POST", keepalive: true }),
 };

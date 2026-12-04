@@ -1,11 +1,14 @@
 "use client";
 
+import type { QueryClient } from "@tanstack/react-query";
 import type { EventTicket } from "~/lib/api/types";
-import { clubsApi } from "~/lib/app-api/clubs";
-import { eventsApi } from "~/lib/app-api/events";
 import type { ClubMembershipResponse } from "~/lib/app-api/types/clubs";
 import type { EventViewer } from "~/lib/app-api/types/events";
-import { isAccountBlocked } from "~/lib/app-api/errors";
+import { AppApiError, isAccountBlocked } from "~/lib/app-api/errors";
+import { readFresh } from "~/lib/query/client";
+import { clubMembershipQuery } from "~/lib/query/clubs";
+import { eventStatusQuery, eventTicketsQuery } from "~/lib/query/events";
+import { eventKeys } from "~/lib/query/keys";
 import { gateClubFromMembership, needsTier } from "~/features/club-membership/logic/gate";
 import {
   activeTickets,
@@ -14,9 +17,11 @@ import {
   isTicketedEvent,
   sheetEntry,
 } from "../logic/rules";
+import { ticketsErrorMessage } from "../logic/tickets-error";
 
 // What the event sheet loads before it opens (iOS EventJoinModel.prepare): the fresh event, its
-// club for a members-only event, and its tickets as this viewer is priced.
+// club for a members-only event, and its tickets as this viewer is priced. Every read goes through
+// the query cache, so the page behind shows the same copy.
 
 export type Prepared = {
   event: EventViewer;
@@ -34,20 +39,18 @@ export type Prepared = {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The event as this viewer sees it, silently: null when it couldn't be loaded. */
-export async function fetchEvent(token: string, postId: string): Promise<EventViewer | "blocked" | null> {
+export async function fetchEvent(client: QueryClient, postId: string): Promise<EventViewer | "blocked" | null> {
   try {
-    const res = await eventsApi.getEventStatus(token, postId);
-    if (res.ok) return res.data.event;
-    return isAccountBlocked(res) ? "blocked" : null;
-  } catch {
-    return null;
+    return (await readFresh(client, eventStatusQuery(postId))).event;
+  } catch (err) {
+    return err instanceof AppApiError && isAccountBlocked(err) ? "blocked" : null;
   }
 }
 
 /** Paid participants are added by Stripe's webhook: wait briefly while the event still says NOT_PARTICIPATING (R42). */
-export async function refreshAfterPayment(token: string, postId: string, fallback: EventViewer): Promise<EventViewer> {
+export async function refreshAfterPayment(client: QueryClient, postId: string, fallback: EventViewer): Promise<EventViewer> {
   const read = async () => {
-    const fresh = await fetchEvent(token, postId);
+    const fresh = await fetchEvent(client, postId);
     return fresh === "blocked" ? null : fresh;
   };
   let latest = await read();
@@ -59,22 +62,17 @@ export async function refreshAfterPayment(token: string, postId: string, fallbac
 }
 
 /** The ticket list (R13, R44): 400/403/404 explain themselves, anything else is the connection. */
-export async function loadTickets(token: string, postId: string): Promise<{ tickets: EventTicket[] | null; error: string | null }> {
-  const connection = "Check your connection and try again.";
+export async function loadTickets(client: QueryClient, postId: string): Promise<{ tickets: EventTicket[] | null; error: string | null }> {
   try {
-    const res = await eventsApi.getEventTickets(token, postId);
-    if (res.ok) return { tickets: activeTickets(res.data), error: null };
-    if (res.status === 400 || res.status === 403 || res.status === 404) return { tickets: null, error: res.data.error ?? connection };
-    return { tickets: null, error: connection };
-  } catch {
-    return { tickets: null, error: connection };
+    return { tickets: activeTickets(await readFresh(client, eventTicketsQuery(postId))), error: null };
+  } catch (err) {
+    return { tickets: null, error: ticketsErrorMessage(err) };
   }
 }
 
-async function loadMembership(token: string, clubId: string): Promise<ClubMembershipResponse | null> {
+async function loadMembership(client: QueryClient, clubId: string): Promise<ClubMembershipResponse | null> {
   try {
-    const res = await clubsApi.getClubMembership(token, clubId);
-    return res.ok ? res.data : null;
+    return await readFresh(client, clubMembershipQuery(clubId));
   } catch {
     return null;
   }
@@ -85,12 +83,14 @@ async function loadMembership(token: string, clubId: string): Promise<ClubMember
  * `waitForTier`: back from a tier payment, so give the webhook up to 4 tries a second apart.
  */
 export async function prepareJoin(
-  token: string,
+  client: QueryClient,
   postId: string,
   known: EventViewer,
   opts: { waitForTier?: boolean } = {},
 ): Promise<Prepared> {
-  const fresh = await fetchEvent(token, postId);
+  // Every sheet prices its own cart: a quote from an earlier sheet may be for other prices.
+  client.removeQueries({ queryKey: eventKeys.cartQuotes(postId) });
+  const fresh = await fetchEvent(client, postId);
   if (fresh === "blocked") return { event: known, membership: null, tickets: null, ticketsError: null, blocked: true };
   const event = fresh ?? known;
   const now = new Date();
@@ -101,11 +101,11 @@ export async function prepareJoin(
   let membership: ClubMembershipResponse | null = null;
   if (hasTierGate(event) && event.clubId) {
     const clubId = event.clubId;
-    membership = await loadMembership(token, clubId);
+    membership = await loadMembership(client, clubId);
     if (opts.waitForTier) {
       for (let attempt = 1; attempt < 4 && membership && needsTier(event.requiredTierIds, gateClubFromMembership(membership)); attempt++) {
         await sleep(1000);
-        membership = (await loadMembership(token, clubId)) ?? membership;
+        membership = (await loadMembership(client, clubId)) ?? membership;
       }
     }
   }
@@ -113,7 +113,7 @@ export async function prepareJoin(
   let tickets: EventTicket[] | null = null;
   let ticketsError: string | null = null;
   if (isTicketedEvent(event) && !blockedReason(event, now)) {
-    ({ tickets, error: ticketsError } = await loadTickets(token, postId));
+    ({ tickets, error: ticketsError } = await loadTickets(client, postId));
   }
   const stillActivating =
     opts.waitForTier === true && membership !== null && needsTier(event.requiredTierIds, gateClubFromMembership(membership));

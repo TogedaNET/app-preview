@@ -4,23 +4,25 @@ The goal: the feature **behaves** exactly like iOS, **looks** like the Togeda we
 
 ## The web's design language (match it)
 
-The site is **dark-only**. There are no `dark:` variants and no light theme; don't add either without asking. The body has no background, so every page paints its own: `min-h-dvh bg-stone-950 text-white`. On the event and club pages, a blurred hero image sits underneath.
+The site is **dark-only**. There are no `dark:` variants and no light theme; don't add either without asking. The body has no background, so every page paints its own: `min-h-dvh bg-canvas text-fg`. On the event and club pages, a blurred hero image sits underneath.
+
+Colours are the role tokens of ARCHITECTURE §8 (`src/styles/globals.css`), never raw `stone-*`, `white` or `black`; `src/test/design-system.test.ts` fails on those.
 
 | Token | Web value | Where it's established |
 |---|---|---|
 | Font | Geist via `next/font` (`--font-sans`) | `src/app/layout.tsx`, `src/styles/globals.css` |
-| Page background | `bg-stone-950`; modal surface `bg-stone-900`; inputs and dropdowns `bg-stone-800` | pages, `ModalSheet` |
-| Text | primary `text-white`; body `text-stone-200`; secondary `text-stone-400`; tertiary `text-stone-500`, only for large or non-essential text (contrast) | |
-| Glass card | `rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm` | `src/app/event/page.tsx` detail cards |
-| Section eyebrow | `mb-3 text-xs font-semibold uppercase tracking-widest text-stone-400` | event page sections, modal cards |
-| Primary button | `bg-white text-stone-900 font-bold`; hover `bg-stone-100`; press `active:scale-[0.98]`; `disabled:opacity-50` | `src/components/ui/Button.tsx` |
-| Secondary button | `border border-white/15 text-stone-300 hover:bg-white/5` | `src/components/ui/Button.tsx` |
-| Tinted state | `bg-{c}-500/20 border border-{c}-500/30 text-{c}-300` (buttons); `bg-{c}-500/15 text-{c}-300` (banners) | `src/components/ui/Button.tsx`, `Banner.tsx` |
-| Pill or chip | `rounded-full bg-white/8 px-3 py-1 text-xs font-medium text-stone-300` | interest chips |
-| Input | `rounded-xl bg-white/8 border border-white/10 px-4 py-3 text-sm text-white placeholder-stone-500 focus:border-white/30` | `AuthModal.tsx` `inputCls` |
+| Page background | `bg-canvas`; sheet surface `bg-surface`; dropdowns `bg-elevated` | pages, `Sheet` |
+| Text | primary `text-fg`; body `text-fg-body`; chips and dialog text `text-fg-soft`; secondary `text-fg-muted`; tertiary `text-fg-faint`, only for large or non-essential text (contrast) | |
+| Glass card | `Card` (`rounded-2xl border-hairline bg-glass`, `padding`, `blur` over a photo) | `src/components/ui/Card.tsx` |
+| Section eyebrow | `Section` (`text-xs font-semibold uppercase tracking-widest text-fg-muted`, a real heading) | `src/components/ui/Section.tsx` |
+| Primary button | `bg-primary text-on-primary font-bold`; hover `bg-primary-hover`; press `active:scale-[0.98]`; `disabled:opacity-50` | `src/components/ui/Button.tsx` |
+| Secondary button | `border border-hairline-strong text-fg-body hover:bg-glass` | `src/components/ui/Button.tsx` |
+| Tinted state | `bg-{c}-500/20 border border-{c}-500/30 text-{c}-300` (buttons); `bg-{c}-500/15 text-{c}-300` (banners, icon discs: `tint.ts`) | `src/components/ui/Button.tsx`, `Banner.tsx`, `tint.ts` |
+| Chip | `Tag` (`rounded-full bg-fill px-3 py-1 text-xs font-medium text-fg-soft`) | interest chips |
+| Input | `rounded-xl bg-fill border border-hairline px-4 py-3 text-sm text-fg placeholder-fg-faint focus:border-fg/30` | `AuthModal.tsx` `inputCls` (until `Field`, 1.1) |
 | Radii | pills and avatars `rounded-full`; inputs, buttons and banners `rounded-xl`; cards and large CTAs `rounded-2xl`; sheets `rounded-t-3xl sm:rounded-3xl` | |
-| Overlay | backdrop `bg-black/70 backdrop-blur-sm`; sheet `bg-stone-900 border border-white/10` | `ModalSheet` |
-| Icons | Heroicons v2 outline, 24 viewBox, stroke 1.5, `h-5 w-5` | inline SVGs across components |
+| Overlay | backdrop `bg-scrim/70 backdrop-blur-sm`; sheet `bg-surface border border-hairline` | `Sheet` |
+| Icons | Heroicons v2 outline, 24 viewBox, stroke 1.5, `h-5 w-5`, through `Icon`; logos through `BrandIcon` | `src/components/ui/Icon.tsx`, `BrandIcon.tsx` |
 
 **Semantic tints:**
 
@@ -38,28 +40,28 @@ The site is **dark-only**. There are no `dark:` variants and no light theme; don
 
 | iOS | Web |
 |---|---|
-| `blackAndWhite` fill + `testColor` text (primary CTA) | primary button `bg-white text-stone-900` |
+| `blackAndWhite` fill + `testColor` text (primary CTA) | primary button `bg-primary text-on-primary` |
 | `.bar` / `.ultraThinMaterial` card, hairline stroke | glass card |
-| `main-secondary-color` rows, tags, square buttons | `bg-white/8` (hover `bg-white/12`), `border-white/10` |
-| `SelectedFilter` / selected tag | `bg-white text-stone-900` |
+| `main-secondary-color` rows, tags, square buttons | `bg-fill` (hover `bg-fill-hover`), `border-hairline`; round icon buttons `bg-fill-strong` (hover `bg-fill-strong-hover`) |
+| `SelectedFilter` / selected tag | `bg-primary text-on-primary` |
 | radius 10 (CTA, tag rectangle) | `rounded-xl` |
 | radius 14–16 (cards) | `rounded-2xl` |
 | `Capsule()` | `rounded-full` |
 | `.title` bold (page title) | `text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl` (`h1`) |
 | `.title2` semibold or bold (sheet title) | `text-xl font-bold` (`h2`) |
 | `.title3` bold (section header) | section eyebrow in cards; `text-lg font-semibold` for headings in running content |
-| `.subheadline` semibold (row title, the workhorse) | `text-sm font-semibold text-white` |
-| `.subheadline` secondary | `text-sm text-stone-400` |
-| `.footnote` (metadata) / `.footnote` bold (tags) | `text-xs text-stone-400` / `text-xs font-semibold` |
+| `.subheadline` semibold (row title, the workhorse) | `text-sm font-semibold text-fg` |
+| `.subheadline` secondary | `text-sm text-fg-muted` |
+| `.footnote` (metadata) / `.footnote` bold (tags) | `text-xs text-fg-muted` / `text-xs font-semibold` |
 | `.title3` bold numbers (totals) | `text-lg font-bold tabular-nums` |
 | SF Symbol | the Heroicon with the same meaning |
 | `TintedIcon` (symbol on a 12% tint disc) | `flex h-10 w-10 items-center justify-center rounded-full bg-{c}-500/15 text-{c}-300` |
-| `PageHeader` (52pt tinted icon, title2, subheadline) | a centered tinted icon, `h2 text-xl font-bold`, `text-sm text-stone-400` |
+| `PageHeader` (52pt tinted icon, title2, subheadline) | a centered tinted icon, `h2 text-xl font-bold`, `text-sm text-fg-muted` |
 | iOS orange / green / red / blue | amber / emerald / red / blue |
 
 ## UI primitives (`src/components/ui/`)
 
-Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); ticket 0.6 adds the rest. Some older code still has small copies of its own (`NoticeList`/`NoticeBlock`, the auth modal's icons): use the primitive, and note the copy as a follow-up.
+Most of the primitives below exist in `src/components/ui/` (tickets 0.1 and 0.6; its README lists them). `Avatar` and `Menu` came with 0.7; `Field`, `Switch` and `Tabs` come with 1.1, and the skeleton shapes with the list tickets. Use the primitive; if old code still has a copy of its own, note it as a follow-up.
 
 - **Look first.** Check `src/components/ui/` for what earlier ports created. Use it, and extend it (a new variant or prop) rather than fork it.
 - **Create on first need.** If the feature needs one of the primitives below and it doesn't exist, create it there with the established classes above, then use it.
@@ -76,11 +78,15 @@ Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); tic
 | `Field` | Label, input, hint and error, wired with `useId`: `htmlFor`, `aria-invalid`, `aria-describedby`. Proper `type`, `autoComplete` and `inputMode`. Errors show under the field and clear as the user fixes them. |
 | `Banner` | Tones `error` (`role="alert"`), `warning`, `info`, `success` (`role="status"`). Optional action or dismiss. |
 | `Toast` | Provider plus `useToast()`, the web form of iOS `BannerService`: success, error and warning, top-center, 3 s, pauses on hover or focus, in an `aria-live="polite"` region. Mount the provider in `layout.tsx` the first time it is needed. |
-| `Card`, `Section` | The glass card, and a section with an eyebrow title rendered as a real heading. |
+| `Card`, `Section` | The glass card (`padding` sm/md/lg/xl, `blur` over a photo, `as`), and a card titled by an eyebrow heading (a real `h2`, or `h3` in a sheet) with an optional `aside` such as a count. |
+| `Tag`, `Divider` | A chip (iOS TagStyle capsule); a 1-px `hairline` rule. |
+| `NoticeList` | iOS `NoticeList`: a titled list ("Good to know") of tinted icon, title, message and an optional link. |
+| `SuccessCheck` | The CSS check that pops in for a finished step (stands in for iOS's Lottie). |
+| `BrandIcon` | Logos in their own colours: `google`, `apple`, `google-play`. |
 | `Pill` | Tones for status, price, discount and chips. |
 | `Stepper` | `QuantityStepper` (`src/components/ui/QuantityStepper.tsx`): −/+ with aria-labels, `tabular-nums` value, `aria-live`, min/max. |
 | `Avatar` | `img` with an initial fallback. Sizes follow iOS `ImageSize` (28/32/40/50/60/80). |
-| `Skeleton` | `motion-safe:animate-pulse rounded-* bg-white/10` blocks shaped like the real content (iOS has a skeleton for every list). |
+| `Skeleton` | `motion-safe:animate-pulse rounded-* bg-fill-strong` blocks shaped like the real content (iOS has a skeleton for every list). |
 | `EmptyState` | Icon, title, one line of explanation and an optional action. The copy comes from iOS. |
 | `Menu` | Button plus popover for iOS `contextMenu` / ⋯ menus: `aria-haspopup`, `role="menu"` / `menuitem`, arrow keys, Escape, click outside. |
 
@@ -88,7 +94,7 @@ Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); tic
 
 | iOS | Web | Notes |
 |---|---|---|
-| `NavigationStack` push (`SelectionPath` case) | **A route** (`src/app/<kind>/page.tsx`, id in the query like `/event?id=`) | Back, reload and sharing must work. A shareable page also gets an `/in-app/<kind>` re-export so iOS universal links land on it. |
+| `NavigationStack` push (`SelectionPath` case) | **A route** with the id in the path (`src/app/(main)/<kind>/[id]/page.tsx`, like `/event/[eventId]`), its `TopBar` with Back | Back, reload and sharing must work. A shareable page also gets an `/in-app/<kind>` entry in `next.config.js` `rewrites()` so iOS universal links render it in place, and `generateMetadata`. |
 | View model shared across pushed screens | Lift the state to the common parent, or a small React context scoped to the flow | Not a global store. Refetch on the second page if it can open on its own (deep link). |
 | `.sheet` with detents | `Sheet` | |
 | Multi-page sheet (`JoinSheetShell`, paging) | One `Sheet` with internal steps, a back button and a thin progress bar (hidden on one-page flows) | Matches the join-sheet decisions in the iOS memories. Don't split a flow into several sheets. |
@@ -97,7 +103,7 @@ Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); tic
 | `contextMenu`, ⋯ `Menu` | `Menu` | |
 | `swipeActions` | Row actions shown on hover and focus on desktop, plus a ⋯ `Menu` that is always visible on touch | Nothing must be reachable only by gesture. |
 | Pull to refresh | Refetch on window focus or visibility; `router.refresh()` after mutations | No pull gesture. |
-| Infinite `List` (`PagedListViewModel`) | A "Load more" button that an `IntersectionObserver` also triggers | Same dedupe, keep-rows-until-page-0 and drop-stale rules. A failed page shows "Load more" as a retry. |
+| Infinite `List` (`PagedListViewModel`) | `usePagedList` (`src/hooks/`) behind a "Load more" button that an `IntersectionObserver` also triggers | Same dedupe, keep-rows-until-page-0 and drop-stale rules. A failed page (`pageLoadFailed`) stops the observer and shows "Load more" as a retry. |
 | `BannerService` banner | `Toast` | |
 | Inline error card (`JoinErrorBanner`) | `Banner` | |
 | `LoadingButton` | `Button loading` | |
@@ -108,11 +114,11 @@ Thirteen of the primitives below exist in `src/components/ui/` (ticket 0.1); tic
 | Lottie success checkmark | A short CSS/SVG check animation (`motion-safe:`) | No lottie-web without asking. |
 | Haptics | Nothing, or a pressed state | |
 | `TextField` with a keyboard toolbar | A `<form>` (Enter submits) of `Field`s with labels | |
-| PhotosUI and crop | File input plus `react-easy-crop` (see `AuthModal.tsx` cropper), then `/api/upload/presign` | Validate type and size before upload. |
+| PhotosUI and crop | File input plus `react-easy-crop` (see `AuthModal.tsx` cropper), then `/api/uploads/presign` | Validate type and size before upload. |
 | Add to calendar (EventKit) | A "Google Calendar" link plus an `.ics` download | |
 | `ShareLink` | `navigator.share` when available, else copy the link with a "Link copied" toast | |
 | Stripe PaymentSheet | `StripeCheckout` inside the `Sheet` | |
-| Tab bar | The app shell from ticket 0.7 (`src/components/layout/`): bottom tabs on phones, a sidebar on desktop (ARCHITECTURE §8). | |
+| Tab bar | The app shell (`src/components/layout/`, ticket 0.7): bottom tabs on phones, a rail then a sidebar from 768 px (ARCHITECTURE §8). A page renders `TopBar` (`back`, `close`, `actions`) inside `PageContainer`. | A destination not built yet shows `AppOnlyState`. A fixed bottom bar sits at `bottom-(--tab-bar-height)`. |
 
 **Route or sheet?**
 - **A route** for content that can be linked to, shared, bookmarked or reloaded, and for anything long: lists with paging, profiles, settings, edit forms with more than a screen of fields.
@@ -163,11 +169,11 @@ Before writing UI, list these for each screen in the spec. Each one must be desi
   - Every input has a label wired with `htmlFor`.
   - Images have alt text: the content's name, or `alt=""` when decorative.
 - **Errors and live updates:** `aria-invalid` plus `aria-describedby` on fields. Async results announce through `aria-live` (`Banner`, `Toast`).
-- **Focus:** `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60` on every interactive element. Never remove the outline without replacing it.
+- **Focus:** `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus` on every interactive element. Never remove the outline without replacing it.
 - **Dialogs:** they follow the `Sheet` contract. The whole flow works with the keyboard alone: Tab, Shift-Tab, Enter, Space, Escape.
 - **Contrast:**
-  - Small text stays at `text-stone-400` or lighter on `stone-900`/`950`.
-  - `stone-500` is only for large or non-essential text; `stone-600` is never used for text.
+  - Small text stays at `text-fg-muted` or lighter on `surface`/`canvas`.
+  - `fg-faint` is only for large or non-essential text; `fg-ghost` is never used for text.
 - **Motion:** animations use `motion-safe:`, and nothing loops forever without it.
 
 ## Copy, formats and performance

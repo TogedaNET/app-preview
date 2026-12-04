@@ -9,7 +9,9 @@ import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
 import { SheetFooter } from "~/components/ui/PageHeader";
 import { Spinner } from "~/components/ui/Spinner";
-import { Card, Divider, EventSummaryCard, NoticeList, PriceRow } from "../parts";
+import { Card } from "~/components/ui/Card";
+import { Divider } from "~/components/ui/Divider";
+import { EventSummaryCard, JoinNoticeList, PriceRow } from "../parts";
 import { MemberNote } from "./MemberNote";
 
 /** Checkout for an event with one flat price (iOS EventFlatCheckoutPage). */
@@ -83,10 +85,10 @@ export function FlatCheckoutPage({
       {fees ? (
         fullDiscount ? (
           <div className="flex flex-col gap-3">
-            <Card className="flex flex-col gap-3">
+            <Card padding="md" className="flex flex-col gap-3">
               <PriceRow label="Original price" value={checkoutAmount(fees.originalPrice ?? event.payment, symbol)} strikesValue />
               <div className="flex items-baseline justify-between">
-                <span className="text-sm text-stone-200">Tier discount</span>
+                <span className="text-sm text-fg-body">Tier discount</span>
                 <span className="text-sm font-semibold text-emerald-300">100%</span>
               </div>
               <Divider />
@@ -95,14 +97,14 @@ export function FlatCheckoutPage({
             <MemberNote text="You have a **100% discount** on this event. Join for free." />
           </div>
         ) : (
-          <Card className="flex flex-col gap-3">
+          <Card padding="md" className="flex flex-col gap-3">
             {fees.discountedAmount !== undefined && fees.discountedAmount > 0 && (
               <PriceRow label="Tier discount" value={checkoutAmount(fees.discountedAmount, symbol)} />
             )}
             <PriceRow label="Subtotal" value={checkoutAmount(fees.postPrice, symbol)} />
             <div className="flex flex-col gap-1">
               <PriceRow label="Estimated tax" value={checkoutAmount(estimatedTax(fees, event.ownerPaysStripeFee), symbol)} style="muted" />
-              {event.ownerPaysStripeFee === true && <p className="text-xs text-stone-500">The tax is covered by the Host</p>}
+              {event.ownerPaysStripeFee === true && <p className="text-xs text-fg-faint">The tax is covered by the Host</p>}
             </div>
             <Divider />
             <PriceRow label="Total" value={checkoutAmount(total ?? 0, symbol)} style="emphasized" />
@@ -116,7 +118,7 @@ export function FlatCheckoutPage({
         )
       )}
       {error && <Banner tone="error">{error}</Banner>}
-      {fees && <NoticeList notices={joinNotices(event, !fullDiscount, now)} disabled={busy} onLink={onLink} />}
+      {fees && <JoinNoticeList notices={joinNotices(event, !fullDiscount, now)} disabled={busy} onLink={onLink} />}
       <SheetFooter>{cta}</SheetFooter>
     </div>
   );

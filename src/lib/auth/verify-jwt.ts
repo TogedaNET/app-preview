@@ -1,68 +1,66 @@
 import "server-only";
-import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type NextRequest, NextResponse } from "next/server";
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { env } from "~/env.js";
-
-const region = env.COGNITO_USER_POOL_ID.split("_")[0]!;
-const issuer = `https://cognito-idp.${region}.amazonaws.com/${env.COGNITO_USER_POOL_ID}`;
-const jwksUrl = new URL(`${issuer}/.well-known/jwks.json`);
-const JWKS = createRemoteJWKSet(jwksUrl);
+import { cognitoRegion } from "./cognito";
 
 export interface VerifiedUser {
   sub: string;
-  email?: string;
   /** The Cognito "username" claim: the id the backend keys users on (club.owner.id, MiniUser.id). */
   username: string;
 }
 
-/**
- * Extract Bearer token from Authorization header.
- * Returns null if the header is missing or malformed.
- */
-function extractBearerToken(req: NextRequest): string | null {
-  const header = req.headers.get("Authorization");
-  if (!header) return null;
-  const match = /^Bearer\s+([A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+)$/.exec(header);
-  return match?.[1] ?? null;
+export interface VerifiedAccessToken {
+  user: VerifiedUser;
+  /** The token's `exp`, in seconds since the epoch. */
+  expiresAt: number;
 }
 
 /**
- * Verify a Cognito JWT and return decoded claims.
+ * A checker for Cognito access tokens: the signature (RS256 only), the issuer and `exp`, and then
+ * that it is an access token (`token_use`) issued to one of our app clients (`client_id`).
+ * Cognito ID tokens and tokens of other app clients in the same pool are refused.
  */
-export async function verifyToken(token: string): Promise<VerifiedUser | null> {
+export function createAccessTokenVerifier(options: {
+  keys: JWTVerifyGetKey;
+  issuer: string;
+  clientIds: readonly string[];
+}) {
+  return async function verify(token: string): Promise<VerifiedAccessToken | null> {
+    try {
+      const { payload } = await jwtVerify(token, options.keys, {
+        issuer: options.issuer,
+        algorithms: ["RS256"],
+      });
+      if (payload.token_use !== "access") return null;
+      if (typeof payload.client_id !== "string" || !options.clientIds.includes(payload.client_id)) return null;
+      if (typeof payload.sub !== "string" || !payload.sub) return null;
+      if (typeof payload.username !== "string" || !payload.username) return null;
+      if (typeof payload.exp !== "number") return null;
+      return { user: { sub: payload.sub, username: payload.username }, expiresAt: payload.exp };
+    } catch {
+      return null;
+    }
+  };
+}
+
+const issuer = `https://cognito-idp.${cognitoRegion()}.amazonaws.com/${env.COGNITO_USER_POOL_ID}`;
+
+/** The pool's keys are fetched once and cached by jose. */
+export const verifyAccessToken = createAccessTokenVerifier({
+  keys: createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`)),
+  issuer,
+  clientIds: [env.COGNITO_CLIENT_ID],
+});
+
+/**
+ * Who a refused token claims to be from, for the server log: its issuer, client and use. These are
+ * not secrets; the token itself never goes in a log.
+ */
+export function refusedTokenClaims(token: string): { iss: unknown; client_id: unknown; token_use: unknown } | null {
   try {
-    const { payload } = await jwtVerify(token, JWKS, {
-      issuer,
-    });
-    const sub = payload.sub;
-    if (!sub) return null;
-    const email = (payload.email ?? payload.username) as string | undefined;
-    const username = typeof payload.username === "string" ? payload.username : sub;
-    return { sub, email, username };
+    const { iss, client_id, token_use } = decodeJwt(token);
+    return { iss, client_id, token_use };
   } catch {
     return null;
   }
-}
-
-/**
- * Verify the Authorization header on a request.
- * Returns { user, token, authorization } on success, or a 401 NextResponse on failure.
- */
-export async function verifyAuth(
-  req: NextRequest,
-): Promise<
-  | { user: VerifiedUser; token: string; authorization: string; error?: never }
-  | { error: NextResponse; user?: never; token?: never; authorization?: never }
-> {
-  const token = extractBearerToken(req);
-  if (!token) {
-    return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  }
-
-  const user = await verifyToken(token);
-  if (!user) {
-    return { error: NextResponse.json({ error: "Invalid token" }, { status: 401 }) };
-  }
-
-  return { user, token, authorization: `Bearer ${token}` };
 }

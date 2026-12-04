@@ -4,9 +4,10 @@ import type { EventViewer } from "~/lib/app-api/types/events";
 import { type JoinOutcome, blockedNotice, blockedReason, blockedTitle, detailsCopy, joinNotices } from "../../logic/rules";
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
+import { Card } from "~/components/ui/Card";
 import { Icon } from "~/components/ui/Icon";
 import { PageHeader, SheetFooter } from "~/components/ui/PageHeader";
-import { EventSummaryCard, NoticeList, noticeIcon } from "../parts";
+import { EventSummaryCard, JoinNoticeList, noticeIcon } from "../parts";
 import type { ActionProps } from "./action-props";
 
 // The free join of the event sheet, its result and How it works (iOS EventJoinDetailsPage,
@@ -42,7 +43,7 @@ export function DetailsPage({
     <div className="flex flex-col gap-5">
       <PageHeader title={copy.title} subtitle={copy.subtitle} />
       <EventSummaryCard event={event} />
-      <NoticeList notices={joinNotices(event, false, now)} disabled={busy} onLink={onLink} />
+      <JoinNoticeList notices={joinNotices(event, false, now)} disabled={busy} onLink={onLink} />
       {error && <Banner tone="error">{error}</Banner>}
       <SheetFooter>
         <Button size="lg" fullWidth loading={busy} loadingLabel={copy.processing} onClick={onJoin} data-autofocus>
@@ -109,8 +110,8 @@ export function HowItWorksPage({ onDone }: { onDone: () => void }) {
           <Icon name="clock" className="h-7 w-7" strokeWidth={1.75} />
         </span>
         <div>
-          <h3 className="text-xl font-bold text-white">How requests work</h3>
-          <p className="mt-1 text-sm text-stone-400">The organizer approves everyone who joins this event.</p>
+          <h3 className="text-xl font-bold text-fg">How requests work</h3>
+          <p className="mt-1 text-sm text-fg-muted">The organizer approves everyone who joins this event.</p>
         </div>
       </div>
 
@@ -119,17 +120,17 @@ export function HowItWorksPage({ onDone }: { onDone: () => void }) {
           const isLast = index === STEPS.length - 1;
           return (
             <li key={step.title} className="relative flex items-start gap-3.5 pb-6 last:pb-0">
-              {!isLast && <span aria-hidden className="absolute top-10 bottom-1.5 left-4 w-0.5 bg-white/15" />}
+              {!isLast && <span aria-hidden className="absolute top-10 bottom-1.5 left-4 w-0.5 bg-hairline-strong" />}
               <span
                 className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  step.tone === "emerald" ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white"
+                  step.tone === "emerald" ? "bg-emerald-500/15 text-emerald-300" : "bg-fill-strong text-fg"
                 }`}
               >
                 <Icon name={step.icon} className="h-4 w-4" strokeWidth={2} />
               </span>
               <div className="pt-1">
-                <p className="text-sm font-semibold text-white">{step.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-stone-400">{step.text}</p>
+                <p className="text-sm font-semibold text-fg">{step.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">{step.text}</p>
               </div>
             </li>
           );
@@ -137,11 +138,11 @@ export function HowItWorksPage({ onDone }: { onDone: () => void }) {
       </ol>
 
       <section className="flex flex-col gap-3">
-        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-white">
+        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-fg">
           <Icon name="shield-check" className="h-4.5 w-4.5 text-emerald-300" strokeWidth={2} />
           Your money is protected
         </h4>
-        <div className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+        <Card padding="md" className="flex flex-col gap-4">
           {[
             {
               icon: "arrow-uturn-left" as const,
@@ -155,16 +156,16 @@ export function HowItWorksPage({ onDone }: { onDone: () => void }) {
             },
           ].map((row) => (
             <div key={row.title} className="flex items-start gap-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-fill-strong text-fg">
                 <Icon name={row.icon} className="h-3.5 w-3.5" strokeWidth={2} />
               </span>
               <div>
-                <p className="text-sm font-semibold text-white">{row.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-stone-400">{row.text}</p>
+                <p className="text-sm font-semibold text-fg">{row.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">{row.text}</p>
               </div>
             </div>
           ))}
-        </div>
+        </Card>
       </section>
 
       <SheetFooter>

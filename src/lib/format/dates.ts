@@ -9,26 +9,14 @@ export function parseDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** "12 Nov" in the viewer's time zone (iOS "d MMM"). */
-export function dayMonth(date: Date): string {
-  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
-}
-
 /** "1 Dec 2026" in the viewer's time zone (iOS "d MMM yyyy"). English months, so never "Sept". */
 export function formatLongDate(date: Date): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-/** "1 Dec" (iOS "d MMM", the tier row badges). */
+/** "1 Dec" in the viewer's time zone (iOS "d MMM"). */
 export function formatShortDate(date: Date): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
-}
-
-/** A backend date-time, or null when it's missing or unreadable. */
-export function parseDateTime(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /**
