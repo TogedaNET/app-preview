@@ -21,7 +21,7 @@ import sys
 import tempfile
 from datetime import datetime
 
-IOS_ROOT = "/Users/borislavl/Documents/SwiftUI/TogedaTest3"
+IOS_ROOT = os.environ.get("TOGEDA_IOS_ROOT", "/Users/borislavl/Documents/SwiftUI/TogedaTest3")
 IOS_SRC = os.path.join(IOS_ROOT, "TogedaTest3")
 WRAPPER_FILES = {
     "APIClient": os.path.join(IOS_SRC, "Services/APIClient.swift"),

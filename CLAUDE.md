@@ -5,6 +5,7 @@ The Togeda web app on Next.js 15 (App Router). Today it has the public event and
 On branch `feature/web-app` it is becoming the whole iOS app for phone browsers and desktops. The plan lives in `docs/web-app/`:
 - `ARCHITECTURE.md`: the decisions, folders, data flow, security, design system and shared building blocks.
 - `ROADMAP.md`: every iOS feature as staged tickets.
+- `START-HERE.md`: for a developer new to the project: setup, what to ask the owner for, the Stage 1 order, and the traps.
 
 **Status (2026-12-04): Stage 0, the foundation, is done and merged into `feature/web-app`.** Stage 1 is next. What each ticket left:
 - **0.1**: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
