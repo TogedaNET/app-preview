@@ -66,7 +66,7 @@ export function useTicketCheckout(postId: string, initialCart: CartLine[] = []) 
   const restart = useCallback(
     (lines: CartLine[]) => {
       generation.current += 1;
-      // Removing a query cancels its request too; at once, so the new checkout's first quote is safe.
+      // Removing a query ends its read at once and drops its answer, so the new checkout's first quote is safe.
       queryClient.removeQueries({ queryKey: eventKeys.cartQuotes(postId) });
       setCart(lines);
       setItems(toItems(lines));

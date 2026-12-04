@@ -14,11 +14,17 @@ export const clubStatusQuery = (clubId: string) =>
     ...FLOW_READ,
   });
 
-/** Everything the membership sheet shows, as the viewer. The sheet decides when to read it. */
+/**
+ * Everything the membership sheet shows, as the viewer. The sheet decides when to read it.
+ *
+ * No abort signal: the sheet watches this entry with a disabled reader, and a read that takes the
+ * signal is cancelled whenever its last reader leaves. React's development mode mounts a new sheet
+ * twice, so the opening read was cancelled and the sheet waited for an answer forever.
+ */
 export const clubMembershipQuery = (clubId: string) =>
   queryOptions({
     queryKey: clubKeys.membership(clubId),
-    queryFn: async ({ signal }) => unwrap(await clubsApi.getClubMembership(clubId, signal)),
+    queryFn: async () => unwrap(await clubsApi.getClubMembership(clubId)),
     ...FLOW_READ,
   });
 

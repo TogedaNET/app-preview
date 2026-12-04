@@ -34,12 +34,15 @@ export const postFeesQuery = (eventId: string) =>
 /**
  * The backend's quote for one cart and code. Asked for by the checkout only (never in the background),
  * and kept for the checkout's life: a new checkout clears them.
+ *
+ * No abort signal, as `clubMembershipQuery`: the checkout watches the first quote with a disabled
+ * reader, and a development-mode double mount must not cancel the read it starts.
  */
 export const cartQuoteQuery = (eventId: string, items: readonly TicketCartItem[], promoCode: string | null) =>
   queryOptions({
     queryKey: eventKeys.cartQuote(eventId, items, promoCode),
-    queryFn: async ({ signal }) =>
-      unwrap(await eventsApi.getTicketCartFees({ postId: eventId, items: [...items], promoCode: promoCode ?? undefined }, signal)),
+    queryFn: async () =>
+      unwrap(await eventsApi.getTicketCartFees({ postId: eventId, items: [...items], promoCode: promoCode ?? undefined })),
     staleTime: Infinity,
     retry: false,
     ...FLOW_READ,

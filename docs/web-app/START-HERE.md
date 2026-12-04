@@ -124,6 +124,7 @@ The full list is in `CLAUDE.md`. These are the ones that matter most:
 - **After switching branches,** `npm run check` can fail in `tsc` on routes that no longer exist. With the dev server stopped, delete `.next`.
 - **Redirects in `src/middleware.ts` need an absolute URL:** `NextResponse.redirect(new URL(path, req.nextUrl), status)`. A relative `Location` answers 500. Next still sends a same-origin one to the browser as a relative path.
 - **`redirects()` in `next.config.js` always carries the query string along.** That's why the old `/event?id=` and `/club?id=` redirects live in the middleware.
+- **React's development mode mounts every new component twice; a production build doesn't.** The club tiers sheet passed QA on a build and hung on its loading state in `npm run dev`: a read that takes the abort signal is cancelled when its last `useQuery` reader leaves, and the sheet's disabled reader left during that second mount. Flow reads a disabled reader watches don't take the signal (`readFresh` in `src/lib/query/client.ts`). QA sheets in `npm run dev` as well as on a build.
 - **QA on real data stops before Join, Pay, Leave or Delete.** Payments only with Stripe test keys.
 - **The pre-commit hook runs `next lint --fix`.** The `<img>` warnings and a few unused names (`mapSrc`, `ReactNode`) predate Stage 1.
 

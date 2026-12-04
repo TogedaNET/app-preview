@@ -26,6 +26,9 @@ export const FLOW_READ = { refetchOnWindowFocus: false, refetchOnReconnect: fals
  *
  * A read of the same key already on its way (a refresh when the tab came back) may have started before
  * the change this read follows, and the cache would hand that answer back: let it land, then ask again.
+ *
+ * A key a flow reads here while a disabled `useQuery` watches it must not take the abort signal: the
+ * read would be cancelled when that reader leaves, as React's development mode does on every mount.
  */
 export async function readFresh<T, K extends QueryKey>(client: QueryClient, options: FetchQueryOptions<T, Error, T, K>): Promise<T> {
   if (client.isFetching({ queryKey: options.queryKey, exact: true }) > 0) {
