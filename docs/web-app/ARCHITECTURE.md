@@ -468,5 +468,6 @@ These are the "bigger classes": generic pieces each feature configures instead o
   3. the build
   4. check, build and QA
   5. a PR into `feature/web-app`
+- **At the end of each stage**, every ticket branch of that stage is merged into `feature/web-app`, and the result is checked, built and smoke-tested. Then the ticket branches are deleted, so each stage starts from one base.
 - Merge `develop` into `feature/web-app` whenever `develop` changes (live preview fixes) and fix conflicts there, never on `develop`.
 - Launch: a PR from `feature/web-app` into `develop`, then `master`.

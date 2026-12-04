@@ -6,39 +6,39 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ARCHITECTURE.md`: the decisions, folders, data flow, security, design system and shared building blocks.
 - `ROADMAP.md`: every iOS feature as staged tickets.
 
-**Status (2026-12-04):**
-- **Ticket 0.1 is done** on `web/0.1-restructure`: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
-- **Ticket 0.2 is done** on `web/0.2-session-cookies`:
+**Status (2026-12-04): Stage 0, the foundation, is done and merged into `feature/web-app`.** Stage 1 is next. What each ticket left:
+- **0.1**: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
+- **0.2**:
   - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
   - the browser knows only who is signed in (`useSession()`), and `<domain>Api` calls take no token.
-- **Ticket 0.3 is done** on `web/0.3-route-kit`:
+- **0.3**:
   - every `/api` route is built with `defineRoute` (`src/lib/http/defineRoute.ts`), and a test enforces it;
   - the routes are grouped by domain (`/api/events/[eventId]/join`, `/api/clubs/[clubId]/subscription`, `/api/users/me`);
   - every route has a rate limit, counted per person when signed in.
-- **Ticket 0.4 is done** on `web/0.4-security-headers`:
+- **0.4**:
   - every page and `/api` answer carries a nonce CSP (`src/lib/http/csp.ts`, set by the middleware) and the fixed security headers (`next.config.js`);
   - the CORS headers are gone: `/api` is same-origin only.
-- **Ticket 0.6 is done** on `web/0.6-design-tokens`:
+- **0.6**:
   - colours come from role tokens in `src/styles/globals.css` (`bg-canvas`, `bg-fill`, `border-hairline`, `text-fg-muted`, `bg-primary`, …), and pages look exactly as before;
   - `src/test/design-system.test.ts` fails on a raw `stone-*`, `white` or `black` class and on an `<svg>` outside `Icon`, `BrandIcon` and `Spinner`;
   - `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon` and `states/NotFound` replace the copies.
-- **Ticket 0.5 is done** on `web/0.5-query-layer`:
+- **0.5**:
   - TanStack Query: `src/lib/query/` (the client and its defaults, keys, read options, the server prefetch); one cache per tab, emptied whenever the signed-in person changes;
   - the event and club pages read a signed-in visitor's status on the server, so the Join button is right at first paint;
   - `usePagedList` (iOS `PagedListViewModel`, its tests ported) and `usePageStack` (both join sheets) are in `src/hooks/`;
   - the two join sheets are split into a shared flow hook, action hooks and a page switch.
-- **Ticket 0.7 is done** on `web/0.7-app-shell`:
+- **0.7**:
   - the route groups `(main)` (the app shell), `(focus)` (full-screen tasks) and `(auth)` (no pages until 1.1);
   - `src/components/layout/`: the phone tab bar, the rail that widens into the sidebar at 1024 px, `TopBar`, `PageContainer`, the Get-the-app banner (closed for 30 days by a cookie); signed-out visitors get a slim bar instead of the navigation, and the iOS welcome page at `/`;
   - `Avatar` and `Menu` (the Create menu) in `components/ui`; the manifest and icons;
   - the destinations later tickets build are "coming to the web" pages; Log out is on `/settings`, as on iOS.
-- **Ticket 0.8 is done** on `web/0.8-routes-and-links`:
+- **0.8**:
   - the event and club pages are at path URLs, `/event/[eventId]` and `/club/[clubId]`, inside the shell; the legacy `/event?id=` and `/club?id=` redirect there for good (`next.config.js` `redirects()`);
   - share links `/in-app/event?id=`, `/in-app/club?id=` and the two tier links render the same page at that address (`next.config.js` `rewrites()`), and only there does `AppRedirect` try the installed app;
   - `shareUrl(kind, id)` in `src/lib/links/urls.ts` gives every share link, and `eventPath`/`clubPath` every internal link and payment return;
   - event and club pages have link previews and a canonical path URL (private ones are noindex); `robots.ts`, `sitemap.ts` (the home page only);
   - `error.tsx` per group ("We hit a snag", retrying by itself), the offline cover, and 404s inside the shell.
-- **Ticket 0.9 is done** on `web/0.9-app-config`: `getAppConfig()` (`src/lib/config/`, server-only) gives the off-platform link list and the device-blocking switch from `/app/config`, cached 5 minutes, with iOS's bundled list as the fallback.
+- **0.9**: `getAppConfig()` (`src/lib/config/`, server-only) gives the off-platform link list and the device-blocking switch from `/app/config`, cached 5 minutes, with iOS's bundled list as the fallback.
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
 
@@ -72,7 +72,13 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   4. build
   5. `npm run check` and `npm run build`
   6. Chrome QA
-  7. a PR into `feature/web-app`
+  7. a PR into `feature/web-app`, or into the ticket branch it builds on while that one is unmerged
+- **Close every stage on one base.** When all of a stage's tickets are done:
+  1. Merge every ticket branch into `feature/web-app`, fixing conflicts there.
+  2. Run `npm run check`, `npm run build` and a browser smoke test on the result, then push it.
+  3. Delete the stage's ticket branches, locally and on GitHub, and their worktrees. Copy each `ios-port/<slug>/` spec into the main checkout first.
+
+  The next stage branches off `feature/web-app` only. `develop` and `master` stay untouched until launch.
 - **Launch is one event at full parity.** Merge `develop` into `feature/web-app` whenever `develop` changes.
 - **Not on the web:**
   - Togeda staff admin tools: hide every ADMINISTRATOR section.
