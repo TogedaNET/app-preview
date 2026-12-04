@@ -69,9 +69,8 @@ export async function middleware(req: NextRequest) {
   const signedIn = outcome?.kind === "refreshed" || (outcome?.kind !== "refused" && access !== null);
 
   if (!signedIn && isSignedInPath(pathname)) {
-    // A relative Location: behind the proxy, req.nextUrl carries the server's bind address.
-    const res = new NextResponse(null, { status: 307, headers: { Location: loginPath(pathname + search) } });
-    return withCsp(res, csp);
+    // Absolute for the same reason as the legacy redirect above: a relative Location throws.
+    return withCsp(NextResponse.redirect(new URL(loginPath(pathname + search), req.nextUrl), 307), csp);
   }
 
   // Next.js takes the nonce from the request's CSP and puts it on every script it renders.
