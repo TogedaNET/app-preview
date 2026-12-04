@@ -4,6 +4,11 @@ You're picking up the port of the Togeda iOS app to the web, in this repo, on br
 - **Stage 0, the foundation, is done** (merged on 2026-12-04).
 - **You continue with Stage 1** (accounts and profiles), then Stages 2 to 8, until the web matches the app. Launch happens once, at the end.
 
+> **Stay in the test environment while you test.** You may test on production too, but the test environment is the recommended place.
+> - Point `BACKEND_URL` at the test backend the owner gives you (the docs call it "dev"). Check it in your `.env` before you run anything.
+> - Use test accounts and Stripe test keys (`pk_test_…`).
+> - When you do test on production (`https://api.togeda.net`), remember it's real people's data. Stop before anything that changes it: joining, paying, leaving or deleting.
+
 Read this page once, then these three, in order:
 1. `CLAUDE.md` (repo root): the rules, plus what each Stage 0 ticket left.
 2. `docs/web-app/ARCHITECTURE.md`: the decisions and why.
@@ -14,8 +19,8 @@ Read this page once, then these three, in order:
 - **Access:**
   - write access to `TogedaNET/app-preview`;
   - read access to `TogedaNET/TogedaTest3`, the iOS app and the reference for every behaviour.
-- **The `.env` values.** `.env.example` lists the names. Never commit `.env` or paste its values anywhere.
-- **A backend to test against, and test accounts there.** Ask for two: the QA events and clubs are hosted by the owner's account, so testing as a buyer needs another one.
+- **The test environment's `.env` values.** `.env.example` lists the names. Never commit `.env` or paste its values anywhere.
+- **The test backend's address, and test accounts there.** Ask for two: the QA events and clubs are hosted by the owner's account, so testing as a buyer needs another one.
 - **Your localhost port on Google's side.** Google sign-in works only on ports registered on the OAuth client. Maps (from ticket 1.4) works only on ports in the Maps key's allowed referrers, and that list doesn't include `localhost:3001` today.
 - **Stripe test keys** (`pk_test_…`). Never use live keys.
 - **The state of the backend tickets B1, B4 and B7** (ROADMAP, "Backend tickets"). Stage 1 waits on them (section 4). Their full write-ups are in the owner's `backend-tickets/` folder, which is not in git.
@@ -30,7 +35,7 @@ npm install
 cp .env.example .env
 ```
 
-Fill in `.env` with the owner's values, then:
+Fill in `.env` with the owner's test-environment values, and check that `BACKEND_URL` is the test backend. Then:
 
 ```bash
 npm run check

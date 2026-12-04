@@ -331,7 +331,7 @@ The full version is in ARCHITECTURE §8. The iOS → web mapping and every primi
 
 ## Commands
 
-- `npm run dev`: dev server. `.env` sets `BACKEND_URL`; override it in the shell, for example `BACKEND_URL=https://api.togeda.net npm run dev`.
+- `npm run dev`: dev server. `.env` sets `BACKEND_URL`; override it in the shell, for example `BACKEND_URL=<the test backend> npm run dev`. Develop and QA against the test backend by default. Production is allowed for testing, but stop before anything that changes real data.
 - `npm run check`: spec and types in sync, then lint, then `tsc`, then the Vitest tests.
 - `npm run test`: the Vitest tests only (`src/**/*.test.ts`). `server-only` is stubbed, so server modules can be tested.
 - `npm run build`: production build.
