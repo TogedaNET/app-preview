@@ -5,8 +5,14 @@ import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useEffect, useI
 import { Icon, type IconName } from "./Icon";
 import { nextMenuIndex } from "./menu-keys";
 
-/** A row: a link, or an action. */
-export type MenuItem = { label: string; icon?: IconName } & ({ href: string } | { onSelect: () => void });
+/**
+ * A row: a link, or an action. A disabled action keeps its place in the list and stays reachable by
+ * keyboard — it just does nothing — so the rows never move between one menu and the next.
+ */
+export type MenuItem = { label: string; icon?: IconName } & (
+  | { href: string }
+  | { onSelect: () => void; disabled?: boolean }
+);
 
 /** What the trigger button must spread on itself. */
 export type MenuTriggerProps = {
@@ -160,8 +166,10 @@ export function Menu({
                     type="button"
                     role="menuitem"
                     tabIndex={-1}
-                    className={ITEM}
+                    aria-disabled={item.disabled ?? undefined}
+                    className={`${ITEM} ${item.disabled ? "text-fg-ghost hover:bg-transparent" : ""}`}
                     onClick={() => {
+                      if (item.disabled) return;
                       setOpen(false);
                       item.onSelect();
                     }}

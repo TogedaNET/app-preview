@@ -3,12 +3,14 @@
 import { useGoogleLogin } from "@react-oauth/google";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Cropper from "react-easy-crop";
 import { useSession } from "~/lib/session/SessionProvider";
 import { authApi } from "~/lib/app-api/auth";
 import type { ProfileRequest, SessionUser } from "~/lib/app-api/types/auth";
 import { useCityAutocomplete } from "../hooks/useCityAutocomplete";
-import { usePhotoCrop } from "../hooks/usePhotoCrop";
+import { PhotoPicker, type PhotoPickerChange } from "~/features/media/components/PhotoPicker";
+import { useUpload } from "~/features/media/hooks/useUpload";
+import { type UploadItem, uploadedUrls } from "~/features/media/logic/upload-state";
+import { PHOTO_BUCKETS } from "~/lib/media/photos";
 import { BrandIcon } from "~/components/ui/BrandIcon";
 import { Spinner } from "~/components/ui/Spinner";
 import { Icon } from "~/components/ui/Icon";
@@ -129,19 +131,40 @@ export default function AuthModal({
 
   const { cityInput, citySuggestions, cityDropdownOpen, setCityDropdownOpen, regLocation, cityInputRef, handleCityInput, handleCitySelect } =
     useCityAutocomplete(screen);
-  const {
-    photoInputRef,
-    cropSrc,
-    setCropSrc,
-    crop,
-    setCrop,
-    zoom,
-    setZoom,
-    setCroppedAreaPixels,
-    uploadingPhoto,
-    handlePhotoChange,
-    confirmCrop,
-  } = usePhotoCrop({ onUploaded: (url) => setRegForm((f) => ({ ...f, photoUrl: url })), onError: setError });
+  // The profile photo goes up as soon as it is cropped, so registering only sends its URL
+  // (ticket 1.3: the picker, cropper and upload are now the shared media blocks).
+  const photoUpload = useUpload(PHOTO_BUCKETS.profile);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const uploadedPhotoId = useRef<string | null>(null);
+
+  /** One upload round, whether it is the first attempt or the retry (Rule 26). */
+  async function runPhotoUpload(round: () => Promise<UploadItem[]>) {
+    setUploadingPhoto(true);
+    try {
+      const url = uploadedUrls(await round())[0];
+      if (url === undefined) {
+        setError("Couldn't upload your photo.");
+        return;
+      }
+      setError("");
+      setRegForm((f) => ({ ...f, photoUrl: url }));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function handlePhotoChange({ slots }: PhotoPickerChange) {
+    const picked = slots[0]?.picked ?? null;
+    if (!picked) {
+      uploadedPhotoId.current = null;
+      photoUpload.reset();
+      setRegForm((f) => ({ ...f, photoUrl: "" }));
+      return;
+    }
+    if (picked.id === uploadedPhotoId.current) return;
+    uploadedPhotoId.current = picked.id;
+    await runPhotoUpload(() => photoUpload.start([{ id: picked.id, blob: picked.blob }]));
+  }
 
 
   // Close on Escape (disabled when required or on profile setup screens)
@@ -823,52 +846,31 @@ export default function AuthModal({
         </div>
 
         <div className="flex flex-col gap-4">
-          {/* Profile photo picker */}
+          {/* Profile photo: the shared picker at one slot, which owns its own cropper. */}
           <div className="flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={() => !uploadingPhoto && photoInputRef.current?.click()}
-              disabled={uploadingPhoto}
-              className="group relative w-24 overflow-hidden rounded-xl ring-2 ring-hairline transition-opacity hover:opacity-80 disabled:opacity-50"
-              style={{ aspectRatio: "9/12" }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={regForm.photoUrl || "/default-profile-image.png"}
-                alt="Profile photo"
-                className="h-full w-full object-cover"
-              />
-              {uploadingPhoto ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-scrim/50">
-                  <Spinner className="h-5 w-5 text-fg" />
-                </div>
-              ) : (
-                <div className="absolute inset-0 flex items-end justify-end p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary shadow-md">
-                    <Icon name="camera" className="h-3.5 w-3.5 text-on-primary" strokeWidth={2} />
-                  </div>
-                </div>
-              )}
-            </button>
+            <PhotoPicker slots={1} disabled={uploadingPhoto} onChange={(change) => void handlePhotoChange(change)} />
             <p className="text-xs text-fg-faint">
-              Profile photo <span className="text-fg-ghost">(optional)</span>
+              {uploadingPhoto ? (
+                <span className="flex items-center gap-1.5">
+                  <Spinner className="h-3 w-3" />
+                  Uploading photo…
+                </span>
+              ) : (
+                <>
+                  Profile photo <span className="text-fg-ghost">(optional)</span>
+                </>
+              )}
             </p>
-            {regForm.photoUrl && (
+            {/* A failed upload is retried on its own, without cropping the photo again (Rule 31). */}
+            {!uploadingPhoto && photoUpload.status === "failed" && (
               <button
                 type="button"
-                onClick={() => setRegForm((f) => ({ ...f, photoUrl: "" }))}
-                className="text-xs text-fg-ghost hover:text-fg-muted transition-colors"
+                onClick={() => void runPhotoUpload(() => photoUpload.retry())}
+                className="rounded-xl px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                Remove photo
+                Try again
               </button>
             )}
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handlePhotoChange}
-            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1108,58 +1110,6 @@ export default function AuthModal({
           </p>
         </div>
       </div>
-    );
-  }
-
-
-  if (cropSrc) {
-    return createPortal(
-      <div className="fixed inset-0 z-[10000] flex flex-col bg-canvas">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <button
-            onClick={() => setCropSrc(null)}
-            className="text-sm text-fg-muted transition-colors hover:text-fg"
-          >
-            Cancel
-          </button>
-          <p className="text-sm font-semibold text-fg">Crop Photo</p>
-          <button
-            onClick={() => void confirmCrop()}
-            className="text-sm font-semibold text-fg transition-colors hover:text-fg-soft"
-          >
-            Done
-          </button>
-        </div>
-
-        {/* Cropper */}
-        <div className="relative flex-1">
-          <Cropper
-            image={cropSrc}
-            crop={crop}
-            zoom={zoom}
-            aspect={600 / 1000}
-            onCropChange={setCrop}
-            onZoomChange={setZoom}
-            onCropComplete={(_, pixels) => setCroppedAreaPixels(pixels)}
-          />
-        </div>
-
-        {/* Zoom slider */}
-        <div className="border-t border-hairline px-6 py-4">
-          <p className="mb-2 text-center text-xs text-fg-faint">Pinch or drag to adjust</p>
-          <input
-            type="range"
-            min={1}
-            max={3}
-            step={0.01}
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-            className="w-full accent-primary"
-          />
-        </div>
-      </div>,
-      document.body
     );
   }
 

@@ -1,14 +1,11 @@
 // What the photo upload route accepts: the form fields, checked before anything reaches S3.
+// The buckets, file types and size limit live in `~/lib/media/photos`, which the browser shares.
 import { z } from "zod";
-
-/** The buckets the browser may upload to. */
-export const UPLOAD_BUCKETS = ["togeda-profile-photos"] as const;
+import { PHOTO_BUCKET_NAMES } from "~/lib/media/photos";
 
 export const uploadFormSchema = z.object({
   file: z.instanceof(Blob, { message: "Missing file" }),
-  bucketName: z.enum(UPLOAD_BUCKETS, { message: "Invalid bucket" }),
-  keyName: z
-    .string({ message: "Missing key name" })
-    .regex(/^[a-zA-Z0-9\-_/.]+$/, "Invalid key name")
-    .refine((key) => !key.includes(".."), "Invalid key name"),
+  bucketName: z.enum(PHOTO_BUCKET_NAMES, { message: "Invalid bucket" }),
+  // No `keyName`: the route makes the key itself (ticket 1.3), so a caller cannot pick where in
+  // the bucket an object lands or overwrite one whose name it guessed.
 });

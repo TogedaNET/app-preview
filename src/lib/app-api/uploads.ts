@@ -3,10 +3,11 @@ import { call } from "./core";
 import type { UploadResponse } from "./types/uploads";
 
 export const uploadsApi = {
-  /** `form` holds file, bucketName and keyName. */
-  uploadPhoto: (form: FormData) =>
+  /** `form` holds `file` and `bucketName`; the route makes the object key itself. */
+  uploadPhoto: (form: FormData, signal?: AbortSignal) =>
     call<UploadResponse>("/api/uploads/presign", {
       method: "POST",
       body: form,
+      signal,
     }),
 };

@@ -6,10 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authApi } from "~/lib/app-api/auth";
 import { clubsApi } from "~/lib/app-api/clubs";
 import { eventsApi } from "~/lib/app-api/events";
+import { mediaApi } from "~/lib/app-api/media";
 import { participationApi } from "~/lib/app-api/participation";
 import { uploadsApi } from "~/lib/app-api/uploads";
 
 const API = resolve(__dirname, "../app/api");
+
+/** An allow-listed photo URL, the only kind the media route accepts. */
+const PHOTO_URL = "https://togeda-post-photos.s3.eu-central-1.amazonaws.com/WEB_x.jpeg";
 
 const cart = { items: [{ ticketId: "t1", quantity: 2 }] };
 const profile = {
@@ -66,6 +70,7 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["clubsApi.resolvePriceChange", () => clubsApi.resolvePriceChange({ clubId: "CL1", tierId: "TI1", decision: "accept" }), "clubs/[clubId]/tiers/[tierId]/price-change", "POST", { decision: "accept" }],
 
   ["uploadsApi.uploadPhoto", () => uploadsApi.uploadPhoto(new FormData()), "uploads/presign", "POST"],
+  ["mediaApi.photo", () => mediaApi.photo(PHOTO_URL), "media/photo", "GET"],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */
