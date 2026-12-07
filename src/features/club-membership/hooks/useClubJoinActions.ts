@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useHasProfile } from "~/features/auth/hooks/useHasProfile";
 import { banMessage } from "~/lib/app-api/errors";
 import { participationApi } from "~/lib/app-api/participation";
 import { assumeJoined, assumeRequestCancelled, clubSheetEntry } from "../logic/entry";
@@ -28,15 +29,19 @@ export function useClubJoinActions(flow: MembershipFlow) {
   // ── Sign-in, then resume ────────────────────────────────────────────────────
 
   const { showAuth, pending, setPending } = flow;
+  // A brand-new account finishes its profile first, so the sheet never resumes underneath the
+  // About-you step (Rule 33).
+  const hasProfile = useHasProfile();
   useEffect(() => {
     if (showAuth || !pending) return;
+    if (signedIn && hasProfile !== "yes") return;
     const action = pending;
     setPending(null);
     if (!signedIn) return;
     void resume(action);
-    // Runs once the sign-in window closes.
+    // Runs once the sign-in panel closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showAuth, pending, signedIn]);
+  }, [showAuth, pending, signedIn, hasProfile]);
 
   async function resume(action: PendingAction) {
     flow.setBusy(true);

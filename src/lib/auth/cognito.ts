@@ -147,3 +147,40 @@ export async function cognitoResendCode(email: string) {
     Username: email,
   });
 }
+
+/**
+ * Emails a password-reset code. iOS asks the backend's `forgotPassword` instead; the web goes
+ * straight to Cognito so that `cognitoConfirmForgotPassword` below can too — see its comment.
+ * The caller has already checked that the account exists and is not a Google or Apple one.
+ */
+export async function cognitoForgotPassword(email: string) {
+  return cognitoRequest("ForgotPassword", {
+    ClientId: env.COGNITO_CLIENT_ID,
+    SecretHash: computeSecretHash(email),
+    Username: email,
+  });
+}
+
+/**
+ * Sets a new password from a reset code.
+ *
+ * **Why this does not go through the backend** (decided 2026-12-07): the spec declares
+ * `POST /cognito/confirmForgotPassword`'s parameters as `in: query`, `newPassword` among them, so
+ * routing this through the backend would put a freshly chosen password in a URL — and URLs land in
+ * access logs. That is exactly the objection backend ticket B7 raises about `/cognito/login`, and
+ * B7 does not cover this endpoint. Cognito's own action takes a JSON body, so nothing of the
+ * password is ever in a URL. It also answers a real error code (`CodeMismatchException`,
+ * `ExpiredCodeException`, `InvalidPasswordException`) where the backend would flatten it into one
+ * sentence, which is what `passwordResetRefusal` branches on.
+ *
+ * The two prechecks stay on the backend: only it knows whether an account is a social one.
+ */
+export async function cognitoConfirmForgotPassword(email: string, password: string, code: string) {
+  return cognitoRequest("ConfirmForgotPassword", {
+    ClientId: env.COGNITO_CLIENT_ID,
+    SecretHash: computeSecretHash(email),
+    Username: email,
+    Password: password,
+    ConfirmationCode: code,
+  });
+}

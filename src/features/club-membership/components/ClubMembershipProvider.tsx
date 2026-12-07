@@ -8,7 +8,8 @@ import { STRIPE_RETURN_PARAMS, withoutParams } from "~/lib/links/urls";
 import { clubStatusQuery } from "~/lib/query/clubs";
 import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
 import { banMessage } from "~/lib/app-api/errors";
-import AuthModal from "~/features/auth/components/AuthModal";
+import { AuthDialog } from "~/features/auth/components/AuthDialog";
+import { useHasProfile } from "~/features/auth/hooks/useHasProfile";
 import { useSession } from "~/lib/session/SessionProvider";
 import { MembershipSheet, type MembershipSheetContext } from "./MembershipSheet";
 import type { PublicClub } from "./parts";
@@ -71,6 +72,7 @@ export function ClubMembershipProvider({
   const [joinError, setJoinError] = useState<string | null>(null);
   const [bannedByAction, setBannedByAction] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const hasProfile = useHasProfile();
   /** What a signed-out visitor pressed; it runs once they've signed in. */
   const [pending, setPending] = useState<
     { kind: "join" } | { kind: "open"; preselectTierId: string | null } | { kind: "priceChange"; tierId: string } | null
@@ -144,13 +146,14 @@ export function ClubMembershipProvider({
       setPending(null);
       return;
     }
-    if (!statusReady) return;
+    // A brand-new account finishes its profile first (Rule 33).
+    if (!statusReady || hasProfile !== "yes") return;
     const action = pending;
     setPending(null);
     if (action.kind === "join") void join();
     else if (action.kind === "open") openNow(action.preselectTierId);
     else setSheet({ kind: "club", open: "priceChange", priceChangeTierId: action.tierId });
-  }, [showAuth, pending, isAuthenticated, statusReady, join, openNow]);
+  }, [showAuth, pending, isAuthenticated, statusReady, hasProfile, join, openNow]);
 
   // URL triggers run once: at once when signed out, after the status is known when signed in.
   const handledTrigger = useRef(false);
@@ -200,7 +203,9 @@ export function ClubMembershipProvider({
           onChanged={onChanged}
         />
       )}
-      {showAuth && <AuthModal type="club" id={club.id} onClose={() => setShowAuth(false)} />}
+      {showAuth && (
+        <AuthDialog onClose={() => setShowAuth(false)} onSignedIn={() => setShowAuth(false)} />
+      )}
     </ClubMembershipContext.Provider>
   );
 }

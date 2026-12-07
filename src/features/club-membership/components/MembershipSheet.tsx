@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clubs";
-import AuthModal from "~/features/auth/components/AuthModal";
+import { AuthDialog } from "~/features/auth/components/AuthDialog";
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { Sheet, SheetBody, SheetHeader } from "~/components/ui/Sheet";
 import { type ClubSheetPage, progress } from "../logic/entry";
@@ -133,7 +133,9 @@ export function MembershipSheet({
           onCancel={() => flow.setConfirmLeave(false)}
         />
       )}
-      {showAuth && <AuthModal type="club" id={clubId} onClose={() => flow.setShowAuth(false)} />}
+      {showAuth && (
+        <AuthDialog onClose={() => flow.setShowAuth(false)} onSignedIn={() => flow.setShowAuth(false)} />
+      )}
     </>
   );
 }

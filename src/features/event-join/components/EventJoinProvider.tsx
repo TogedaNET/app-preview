@@ -11,7 +11,8 @@ import { eventStatusQuery } from "~/lib/query/events";
 import { arrivalMessage } from "../logic/arrival";
 import { type EventPageButton, type JoinPage, eventPageButton, outcomeAfter, removedMessage } from "../logic/rules";
 import { withViewer } from "../logic/viewer";
-import AuthModal from "~/features/auth/components/AuthModal";
+import { AuthDialog } from "~/features/auth/components/AuthDialog";
+import { useHasProfile } from "~/features/auth/hooks/useHasProfile";
 import { useSession } from "~/lib/session/SessionProvider";
 import { ContactOrganizerModal, StoreModal, useOpenInApp } from "~/components/app-store/StoreModal";
 import { Toast } from "~/components/ui/Toast";
@@ -86,6 +87,7 @@ export function EventJoinProvider({
   const [welcome, setWelcome] = useState<EventViewer | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" | "warning" } | null>(null);
   const [showAuth, setShowAuth] = useState(false);
+  const hasProfile = useHasProfile();
   const [pending, setPending] = useState<{ kind: "open" } | null>(null);
   const [contact, setContact] = useState(false);
   const { openInApp, showStore, closeStore } = useOpenInApp("event", postId);
@@ -148,17 +150,19 @@ export function EventJoinProvider({
     void openNow();
   }, [preparing, signedIn, openNow]);
 
-  // Signed in: once the sign-in window closes and this viewer is known, open the sheet they asked for.
+  // Signed in: once the sign-in panel closes and this viewer is known, open the sheet they asked
+  // for. A brand-new account finishes its profile first (`AccountChecks`), so the sheet never opens
+  // underneath the About-you step (Rule 33).
   useEffect(() => {
     if (showAuth || !pending) return;
     if (!signedIn) {
       setPending(null);
       return;
     }
-    if (!viewerReady) return;
+    if (!viewerReady || hasProfile !== "yes") return;
     setPending(null);
     void openNow();
-  }, [showAuth, pending, signedIn, viewerReady, openNow]);
+  }, [showAuth, pending, signedIn, viewerReady, hasProfile, openNow]);
 
   /** Back from a Stripe redirect: wait for the webhook, then the welcome or the result. */
   const finishReturn = useCallback(async () => {
@@ -257,7 +261,9 @@ export function EventJoinProvider({
           onToast={(message) => setToast({ message, tone: "success" })}
         />
       )}
-      {showAuth && <AuthModal type="event" id={postId} onClose={() => setShowAuth(false)} />}
+      {showAuth && (
+        <AuthDialog onClose={() => setShowAuth(false)} onSignedIn={() => setShowAuth(false)} />
+      )}
       {contact && (
         <ContactOrganizerModal type="event" ownerName={ownerName} onOpenApp={openInApp} onClose={() => setContact(false)} />
       )}

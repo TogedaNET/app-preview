@@ -21,7 +21,6 @@ const profile = {
   occupation: "",
   phoneNumber: "",
   profilePhotos: [],
-  subToEmail: false,
   location: { name: "", address: "", city: "", state: "", country: "", latitude: 0, longitude: 0 },
   interests: [],
 };
@@ -35,6 +34,8 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["authApi.register", () => authApi.register({ email: "a@b.co", password: "password" }), "auth/register", "POST"],
   ["authApi.verify", () => authApi.verify({ email: "a@b.co", code: "123456" }), "auth/verify", "POST"],
   ["authApi.resendCode", () => authApi.resendCode({ email: "a@b.co" }), "auth/resend", "POST"],
+  ["authApi.checkPassword", () => authApi.checkPassword({ email: "a@b.co" }), "auth/password/check", "POST"],
+  ["authApi.resetPassword", () => authApi.resetPassword({ email: "a@b.co", password: "Passw0rd!", code: "123456" }), "auth/password/reset", "POST"],
   ["authApi.logout", () => authApi.logout(), "auth/logout", "POST"],
 
   ["eventsApi.getEventStatus", () => eventsApi.getEventStatus("EV1"), "events/[eventId]/status", "GET"],

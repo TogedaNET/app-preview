@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { meQuery } from "~/lib/query/users";
 import { useSession } from "~/lib/session/SessionProvider";
 import { isDeletedAccount, needsProfile } from "../logic/account";
-import AuthModal from "./AuthModal";
+import ProfileSetupModal from "./ProfileSetupModal";
 
 /**
  * The checks every page runs for a signed-in person (they used to live in UserBadge): a deleted
@@ -32,5 +32,5 @@ export function AccountChecks() {
   }, [owed, key, askedFor]);
 
   if (!open) return null;
-  return <AuthModal initialScreen="registerDetails" required onClose={() => setOpen(false)} />;
+  return <ProfileSetupModal onClose={() => setOpen(false)} />;
 }

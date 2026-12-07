@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasAge18, isValidEmail, isValidName, isValidPassword, passwordChecks, validAge, validDate } from "./validation";
+import { hasAge18, isValidEmail, isValidName, validAge, validDate } from "./validation";
 
 describe("isValidEmail", () => {
   it("wants something@domain.tld with no spaces", () => {
@@ -10,18 +10,8 @@ describe("isValidEmail", () => {
   });
 });
 
-describe("passwords", () => {
-  it("needs 8+ characters with upper, lower, a digit and a special character, and no spaces", () => {
-    expect(passwordChecks("Abcdef1!")).toEqual({ length: true, upper: true, lower: true, number: true, special: true, noSpace: true });
-    expect(isValidPassword("Abcdef1!")).toBe(true);
-    expect(isValidPassword("abcdef1!")).toBe(false);
-    expect(isValidPassword("ABCDEF1!")).toBe(false);
-    expect(isValidPassword("Abcdefg!")).toBe(false);
-    expect(isValidPassword("Abcdef12")).toBe(false);
-    expect(isValidPassword("Abc def1!")).toBe(false);
-    expect(isValidPassword("Ab1!")).toBe(false);
-  });
-});
+// The password rules moved to `src/lib/validation/password.test.ts` with ticket 1.1, where the
+// character class is iOS's exactly and every one of its 30 characters is covered.
 
 describe("isValidName", () => {
   it("wants 3+ letters after trimming, any alphabet, spaces allowed", () => {

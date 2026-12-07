@@ -47,7 +47,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 0.8 | `routes-and-links` | M | 0.7 | ✓ | `/event/[id]` and `/club/[id]`, legacy redirects, `/in-app` rendered in place, metadata, sitemap |
 | 0.9 | `app-config` | S | 0.3 | ✓ | `/app/config` loader: off-platform link list and the device-blocking flag |
 | **1** | **Accounts and profiles** | | | | |
-| 1.1 | `auth-pages` | L | 0.8, B7 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
+| 1.1 | `auth-pages` | L | 0.8 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
 | 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |
 | 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
 | 1.4 | `places` | M | 0.4 | | Google Maps/Places loader, city search, reverse geocode |
@@ -291,7 +291,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - **Done** on `web/0.6-design-tokens` (spec: `ios-port/design-tokens/SPEC.md`).
   - **Decided 2026-12-03:**
     - 23 role tokens (ARCHITECTURE §8), so nothing on screen moved; a one-off alpha uses `fg/<n>`;
-    - only the primitives with users now: `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon`, `states/NotFound`. The rest is built by the ticket that first uses it: `Avatar` and `Menu` in 0.7, the error states in 0.8, `Field`/`TextArea`, `Switch` and `Tabs` in 1.1, skeleton shapes in 2.1, 3.1 and 3.3;
+    - only the primitives with users now: `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon`, `states/NotFound`. The rest is built by the ticket that first uses it: `Avatar` and `Menu` in 0.7, the error states in 0.8, `Field` and `Tabs` in 1.1, `Switch` in 1.5, `TextArea` in 1.6, skeleton shapes in 2.1, 3.1 and 3.3;
     - two merges changed a few pixels: the sign-in modal's spinners are the shared `Spinner`, and the ticket list's empty and failed states are `EmptyState`.
   - **What changed on the way:**
     - `NoticeBlock` stays in club-membership: it ports TierCheckoutView's private `infoBlock`, not iOS `NoticeList`;
@@ -365,7 +365,9 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 
 Routes `/login`, `/register`, `/verify`, `/forgot-password`, plus an in-context `AuthDialog` that wraps the same forms and resumes the action after sign-in.
 
-New primitives, moved here from 0.6: `Field`/`TextArea`, `Switch` and `Tabs` (segmented control). The forms are built on them, and `AuthModal` (with its own inputs, toggles, spinner colours and `green-*` tints) goes away.
+New primitives, moved here from 0.6: `Field` and `Tabs` (segmented control). `TextArea` moves to **1.6** (the ≤4,000-character appeal) and `Switch` to **1.5** (`visibleGender`): neither has a caller in the sign-in pages, where every input is single-line and the email-updates control is a checkbox, as on iOS. The forms are built on `Field`, and `AuthModal`'s four auth screens go away — the About-you step stays behind as `ProfileSetupModal` until **1.5** turns it into `/onboarding`, because without it a brand-new account could not finish a profile.
+
+**Not blocked on B7.** The owner decided (2026-12-07) to build on today's Cognito-direct sign-in. Two of B7's three asks are already met by it — no password or refresh token ever enters a URL, and Cognito's `__type` gives a real error code — so what is actually lost is the backend's own ban check at sign-in: a banned account signs in here and is refused by the first backend call that enforces it. **1.6** shows that state. The one consequence inside 1.1 is that a *disabled* Cognito account is told apart from a wrong password by matching the message text, because Cognito answers `NotAuthorizedException` for both; it is commented, and if AWS rewords the string the person simply sees "Incorrect email or password".
 
 **Login:**
 - Email must be valid and the password ≥6 characters.
@@ -373,19 +375,19 @@ New primitives, moved here from 0.6: `Field`/`TextArea`, `Switch` and `Tabs` (se
 - Google sign-in.
 
 **Register:**
-- Password rules: ≥8 characters, upper case, lower case, a digit, a special character from `[!@#$&*]`, no spaces. They are duplicated three times in iOS; make one `logic/password.ts` with tests.
-- The email-updates box starts unticked. The choice is kept until onboarding sends it as `subToEmail` (iOS `86c803e`, `EmailSubscriptionChoiceTests`). On the web it lives in a short-lived httpOnly cookie, not localStorage.
+- Password rules: ≥8 characters, upper case, lower case, a digit, a special character, no spaces. The character class is iOS's wide one, verbatim from `RegistrationView.swift:297` — `^ $ * . { } ( ) ? [ ] - ! @ # % & / , > < ' : ; | _ ~ ` + =`. (The narrow `[!@#$&*]` this line used to name exists in exactly one iOS file, `ChangePasswordView.swift:250` — ticket **1.10**'s — and is stale from 2024, left behind when `5c519e9` widened the set in January 2025. The inconsistency between the two screens is 1.10's to settle.) The rules are duplicated three times in iOS; one copy lives in `src/lib/validation/password.ts`, with tests covering all 30 characters, because the routes' zod schemas share it and `lib/` may not import `features/`.
+- The email-updates box starts unticked. The choice is kept until onboarding sends it as `subToEmail` (iOS `86c803e`, `EmailSubscriptionChoiceTests`). On the web it lives in an httpOnly cookie, **24 hours**, not localStorage: the server writes it once the sign-in succeeds, keyed to the account that signed in, and `/api/users/me/profile` reads it back only for that account and then deletes it. A forgotten choice means unsubscribed — the safe direction.
 - An email that's already taken → login.
 
 **Verify:** a 6-digit code, with resend after 30 s.
 
-**Forgot password:** `userExistsWithEmail` → `isUserRegisteredFromThirdParty` (Google and Apple accounts are told to use that button) → `forgotPassword` → `confirmForgotPassword`.
+**Forgot password:** `userExistsWithEmail` → `isUserRegisteredFromThirdParty` (Google and Apple accounts are told to use that button) → `forgotPassword` → `confirmForgotPassword`. The first two stay on the backend, which is the only side that knows about social accounts; the last two go **straight to Cognito**, because the backend's `confirmForgotPassword` takes `newPassword` in the query string and URLs land in access logs — B7's own objection, which B7 does not cover for that endpoint. All four sit behind one route pair (`/api/auth/password/check`, `/api/auth/password/reset`) so the prechecks cannot be skipped, with 3/min per IP on the check: it is the only guard on both account enumeration and emailing a stranger.
 
 **iOS sources:** `Authentication/View/IntroView.swift`, `Login/*`, `Registartion/RegistrationView.swift`, `RegistrationCodeView.swift`, `Services/AuthService.swift`.
 
 **Endpoints:** Cognito (plain fetch), `login`, `signUp`, `confirmSignUp`, `resendEmailConfirmationCode`, `forgotPassword`, `confirmForgotPassword`, `userExistsWithEmail`, `isUserRegisteredFromThirdParty`, `googleSignIn`.
 
-**Web:** the existing `AuthModal` steps become these pages. Its six screens are still inner functions of the modal; after 0.1 the validation rules, city search and photo crop are already separate (`features/auth/logic`, `hooks/`). `returnTo` must be safe.
+**Web:** the existing `AuthModal` steps become these pages. Four of its six screens go; the About-you step and the Google-profile check stay as `ProfileSetupModal` for 1.5. After 0.1 the validation rules, city search and photo crop are already separate (`features/auth/logic`, `hooks/`). `returnTo` must be safe, and nothing else goes in a URL: `/verify` and forgot-password step 2 carry the email and password in memory, in a provider that lives in the `(auth)` layout, and show a designed cold-open state when opened directly.
 
 ### 1.2 · Apple sign-in · `apple-sign-in`
 
@@ -425,23 +427,26 @@ The `/onboarding` steps, in iOS order. Each step is a page of one flow with a pr
 |---|---|---|
 | 1 | name | first and last ≥3 characters, letters only; Apple pre-fills |
 | 2 | birth date | DD/MM/YYYY, ≥18, ≤120; sent as noon UTC (`DateHelpers`) |
-| 3 | gender | plus a "visible" toggle |
+| 3 | gender | plus a "visible" toggle — **`Switch`'s first caller**, so 1.5 builds it (moved here from 1.1) |
 | 4 | city | city plus country (`places`) |
 | 5 | occupation | ≤50 characters, with autocomplete from iOS `occupations` |
 | 6 | photos | ≥1 of 6 |
 | 7 | interests | 5–20 |
 | 8 | referral code | optional |
 
-- **Submit:** `addBasicInfo` with `subToEmail` from 1.1. The device type waits on B4.
-- **The gate:** `(main)/layout.tsx` sends signed-in users without basic info here (`hasBasicInfo`).
+- **Submit:** `addBasicInfo` with `subToEmail` from 1.1 — the route already reads that choice from its own cookie and clears it, so the step sends no `subToEmail` field of its own. The device type waits on B4.
+- **The gate:** `(main)/layout.tsx` sends signed-in users without basic info here (`hasBasicInfo`), and `SIGNED_IN_PATHS` in `src/middleware.ts` gets its first entries (1.1 needed none).
+- **It replaces `ProfileSetupModal`** (`features/auth/components/`), which is what 1.1 left of `AuthModal`: the same fields, still on the old `inputCls` strings rather than `Field`, with 1.3's photo picker and 1.4's city field inside it. Delete it here.
+- **One thing to carry across:** today a signed-out visitor who presses Join signs in over the event page and the join sheet opens by itself, because the pending action sits in React state next to the page (`useHasProfile` holds it back until the profile exists). Once the profile step becomes a route, that state is lost on the navigation — either carry the pending action across `/onboarding`, or accept that a brand-new account lands back on the event and presses Join once more.
 - **iOS:** `Authentication/Registartion/Registration*View.swift`, `RegistrationViewModel.swift`, `Helpers/Checkers.swift`.
 
 ### 1.6 · Account block · `account-block`
 
 - **Trigger:** a 403 with a `caseId` (not an event or club ban) from any route → `{ code, caseId }` → the client signs out and goes to `/blocked`.
+- **Sign-in itself does not carry the trigger.** 1.1 signs in straight to Cognito, so the backend's ban check does not run there: a banned account signs in and is refused by its first backend call. That first refusal is this ticket's entry point, and a Togeda ban has no visible state at the login form until backend ticket B7 moves sign-in onto `/cognito/login`. Google sign-in is the exception — it goes through the backend and is checked at once.
 - **`/blocked`:**
   - case number and an expandable reason (`fetchBlockCase`)
-  - appeal: ≤4000 characters; name and email from the case; a note when the email differs; resend cooldown
+  - appeal: ≤4000 characters; name and email from the case; a note when the email differs; resend cooldown — **`TextArea`'s first caller**, so 1.6 builds it (moved here from 1.1)
   - refresh status with a countdown
   - it leaves only when the case is active again
 - The case is kept in an httpOnly cookie, so it survives sign-out, as iOS keeps it in the keychain.

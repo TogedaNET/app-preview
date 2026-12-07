@@ -28,6 +28,21 @@ const SIZES: Record<Size, string> = {
   sm: "min-h-9 rounded-full px-3.5 py-1.5 text-xs",
 };
 
+/**
+ * A button's look, for the few places where the thing is really a link — "Log in" in the shell,
+ * for instance. A link must stay an `<a>`: it has to be openable in a new tab and followable
+ * without JavaScript.
+ */
+export function buttonClasses({
+  variant = "primary",
+  tone = "stone",
+  size = "md",
+  fullWidth = false,
+}: { variant?: Variant; tone?: Tone; size?: Size; fullWidth?: boolean } = {}): string {
+  const look = variant === "tinted" ? `${TONES[tone]} font-semibold` : VARIANTS[variant];
+  return `inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${SIZES[size]} ${look} ${fullWidth ? "w-full" : ""}`;
+}
+
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   tone?: Tone;
@@ -36,6 +51,13 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
   loadingLabel?: string;
   fullWidth?: boolean;
+  /**
+   * Looks disabled and is announced as disabled, but still takes a click — so a form can answer
+   * "why can't I submit?" instead of dead-ending. This is what iOS's `disableWithOpacity` plus an
+   * `onTapGesture` that reveals the warnings amounts to (`LoginView.swift:191-196`). Use `disabled`
+   * when there is genuinely nothing to say.
+   */
+  softDisabled?: boolean;
   ref?: Ref<HTMLButtonElement>;
 };
 
@@ -46,6 +68,7 @@ export function Button({
   loading = false,
   loadingLabel,
   fullWidth = false,
+  softDisabled = false,
   disabled,
   className = "",
   children,
@@ -60,7 +83,8 @@ export function Button({
       type={type}
       disabled={Boolean(disabled) || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${SIZES[size]} ${look} ${fullWidth ? "w-full" : ""} ${className}`}
+      aria-disabled={softDisabled || undefined}
+      className={`inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${SIZES[size]} ${look} ${fullWidth ? "w-full" : ""} ${softDisabled && !loading ? "opacity-50" : ""} ${className}`}
       {...rest}
     >
       {loading ? (

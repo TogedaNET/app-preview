@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { CognitoError, cognitoResendCode } from "~/lib/auth/cognito";
+import { resendRefusal } from "~/features/auth/logic/cognito-errors";
+import { refusedOrThrow } from "~/features/auth/server/refusal";
+import { cognitoResendCode } from "~/lib/auth/cognito";
 import { defineRoute } from "~/lib/http/defineRoute";
 import { resendSchema } from "~/lib/app-api/schemas/auth";
-import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types/common";
+import type { SuccessResponse } from "~/lib/app-api/types/common";
 
+/** Emails the confirmation code again. Tight limit: it sends mail to an address a caller supplied. */
 export const POST = defineRoute({
   rateLimit: { key: "auth:resend", perMinute: 3 },
   auth: "none",
@@ -12,9 +15,7 @@ export const POST = defineRoute({
     try {
       await cognitoResendCode(body.email);
     } catch (err) {
-      if (!(err instanceof CognitoError)) throw err;
-      // Cognito's own words, until ticket 1.1 maps its codes to iOS's copy.
-      return NextResponse.json<ErrorResponse>({ error: err.message, code: err.code }, { status: 400 });
+      return refusedOrThrow(err, resendRefusal, "Couldn't send the code");
     }
     return NextResponse.json<SuccessResponse>({ success: true });
   },

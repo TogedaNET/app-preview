@@ -7,7 +7,7 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ROADMAP.md`: every iOS feature as staged tickets.
 - `START-HERE.md`: for a developer new to the project: setup, what to ask the owner for, the Stage 1 order, and the traps.
 
-**Status (2026-12-04): Stage 0, the foundation, is done and merged into `feature/web-app`.** Stage 1 is next. What each ticket left:
+**Status (2026-12-07): Stage 0 is done and merged into `feature/web-app`; Stage 1 is under way.** What each ticket left:
 - **0.1**: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
 - **0.2**:
   - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
@@ -42,6 +42,19 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - **0.9**: `getAppConfig()` (`src/lib/config/`, server-only) gives the off-platform link list and the device-blocking switch from `/app/config`, cached 5 minutes, with iOS's bundled list as the fallback.
 
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
+
+**Stage 1 so far:**
+- **1.1** (`web/1.1-auth-pages`):
+  - sign-in is four real pages — `/login`, `/register`, `/verify`, `/forgot-password` — in the `(auth)` group, all `noindex`, each sending a signed-in visitor to `safeReturnTo(returnTo)`;
+  - nothing but `returnTo` goes in a URL: the email and password travel in memory, in `AuthFlowProvider` mounted in the `(auth)` **layout**, and a cold-opened `/verify` says so instead of showing a form that cannot work;
+  - `AuthDialog` signs people in **over** the page for the three join call sites, so the pending action still resumes; a brand-new account finishes its profile first (`useHasProfile`);
+  - `AuthModal`'s four auth screens are gone; what is left is `ProfileSetupModal`, the About-you step, which **1.5 deletes** when `/onboarding` arrives;
+  - every auth route answers Togeda's own copy chosen by Cognito's error **code** (`features/auth/logic/cognito-errors.ts`); Cognito's own message text never reaches a person. The single exception is a *disabled* account, where only the message tells it from a wrong password — commented, and it degrades to "Incorrect email or password";
+  - 1.1 is **not** blocked on B7: the web stays on Cognito-direct sign-in, so the backend's ban check does not run there (ARCHITECTURE §4; 1.6 shows the blocked state);
+  - the password rules are one copy in `src/lib/validation/password.ts`, with iOS's exact 30-character class, shared by the forms and the routes' zod schemas;
+  - the email-updates choice lives in an httpOnly cookie for 24 hours, written by `/api/auth/verify` after the sign-in succeeds and read back by `/api/users/me/profile` only for that account, which then deletes it. Never localStorage, never a body field;
+  - forgot password is one route pair: the two prechecks on the backend, `ForgotPassword`/`ConfirmForgotPassword` straight to Cognito (the backend's version puts the new password in a query string), 3/min per IP on the check;
+  - new primitives: `Field` and `Tabs`, plus `buttonClasses()` and `Button`'s `softDisabled`. `Switch` moved to 1.5 and `TextArea` to 1.6.
 
 ## Working rules (shared with iOS)
 

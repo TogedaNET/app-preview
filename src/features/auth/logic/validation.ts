@@ -1,22 +1,12 @@
-// The sign-up and profile form checks the auth modal runs before it submits. Pure: safe in tests.
+// The email, name and date checks the sign-in pages and the About-you step run before they submit.
+// Pure: safe in tests.
+//
+// The password rules used to live here too, with a character class that was not iOS's. Ticket 1.1
+// moved them down to `src/lib/validation/password.ts`, where the routes' zod schemas can share one
+// copy, and corrected the class (SPEC rule 16).
 
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-export function passwordChecks(pw: string) {
-  return {
-    length: pw.length >= 8,
-    upper: /[A-Z]/.test(pw),
-    lower: /[a-z]/.test(pw),
-    number: /[0-9]/.test(pw),
-    special: /[\^$*.[\]{}()?\-"!@#%&/\\,><':;|_~+=]/.test(pw),
-    noSpace: !/\s/.test(pw),
-  };
-}
-
-export function isValidPassword(pw: string): boolean {
-  return Object.values(passwordChecks(pw)).every(Boolean);
 }
 
 export function containsOnlyLetters(s: string): boolean {

@@ -1,25 +1,21 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StoreButtons } from "~/components/app-store/StoreButtons";
 import { detectPlatform, StoreModal } from "~/components/app-store/StoreModal";
 import { storeUrlFor } from "~/components/app-store/store-links";
-import { BrandIcon } from "~/components/ui/BrandIcon";
-import { Button } from "~/components/ui/Button";
+import { Banner } from "~/components/ui/Banner";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { PRIVACY_POLICY, TERMS_OF_USE } from "~/lib/links/legal";
+import { useGoogleSignIn } from "../hooks/useGoogleSignIn";
 import collage from "../assets/welcome-collage.jpg";
-import AuthModal from "./AuthModal";
-
-// TogedaLinks (GeneralData.swift:26-28).
-const TERMS_OF_USE =
-  "https://docs.google.com/document/d/16SNvY5euyNNG-T2rWSSz2TpNaMl47Cth0OAvQ5pTpb4/edit?usp=sharing";
-const PRIVACY_POLICY =
-  "https://docs.google.com/document/d/1oRpJoIQubBcoijDzwCbFjZ7miOjf9su_85TAnATsK2I/edit?usp=sharing";
+import { GoogleButton } from "./GoogleButton";
 
 const LEGAL_LINK =
   "font-medium text-fg-soft underline underline-offset-2 hover:text-fg";
-
-type Entry = "welcome" | "login" | "register";
 
 /**
  * `/` for a signed-out visitor (iOS IntroView): the activity collage behind a glass card with the
@@ -28,8 +24,10 @@ type Entry = "welcome" | "login" | "register";
  * refreshes the page into Home.
  */
 export function WelcomePage() {
-  const [entry, setEntry] = useState<Entry | null>(null);
+  const router = useRouter();
   const [showStores, setShowStores] = useState(false);
+  // Signing in with Google here has no page to come back to: `/` becomes Home for them.
+  const google = useGoogleSignIn(() => router.replace("/"));
 
   function getTheApp() {
     const url = storeUrlFor(detectPlatform());
@@ -74,40 +72,31 @@ export function WelcomePage() {
             </h1>
 
             <div className="mt-8 flex flex-col gap-4">
-              {/* The transparent border matches Register's, so both are the same height (iOS: 60 pt each). */}
-              <Button
-                size="lg"
-                fullWidth
-                onClick={() => setEntry("login")}
-                className="border border-transparent"
+              {/* Links, not buttons: both are real pages now. The transparent border matches
+                  Register's, so the two are the same height (iOS: 60 pt each). */}
+              <Link
+                href="/login"
+                className={`${buttonClasses({ size: "lg", fullWidth: true })} border border-transparent`}
               >
                 Login
-              </Button>
-              <Button
-                size="lg"
-                variant="tinted"
-                tone="stone"
-                fullWidth
-                onClick={() => setEntry("register")}
+              </Link>
+              <Link
+                href="/register"
+                className={buttonClasses({ size: "lg", variant: "tinted", fullWidth: true })}
               >
                 Register
-              </Button>
+              </Link>
             </div>
 
-            <p className="text-fg-muted mt-6 text-center text-xs font-semibold">
-              Continue with
-            </p>
-            <div className="mt-3 flex justify-center">
-              {/* Apple comes with 1.2. Google opens the sign-in window's first step until 1.1's pages. */}
-              <button
-                type="button"
-                aria-label="Continue with Google"
-                onClick={() => setEntry("welcome")}
-                className="bg-primary hover:bg-primary-hover focus-visible:ring-focus flex h-14 w-14 items-center justify-center rounded-xl transition-all focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98]"
-              >
-                <BrandIcon name="google" className="h-6 w-6" />
-              </button>
+            {/* Apple comes with 1.2. */}
+            <div className="mt-6">
+              <GoogleButton onClick={google.start} busy={google.busy} />
             </div>
+            {google.error && (
+              <div className="mt-3">
+                <Banner tone="error">{google.error}</Banner>
+              </div>
+            )}
 
             <div className="mt-8">
               <div className="lg:hidden">
@@ -154,9 +143,6 @@ export function WelcomePage() {
         </div>
       </main>
 
-      {entry && (
-        <AuthModal initialScreen={entry} onClose={() => setEntry(null)} />
-      )}
       {showStores && (
         <StoreModal
           type="event"
