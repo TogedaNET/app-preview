@@ -50,6 +50,9 @@ export function ProfileStrip({
         {hasRows && (
           <Link
             href={viewAllHref}
+            // Both strips show iOS's "View All", so the heading goes in the name a screen reader
+            // reads out of context. It keeps the visible words, which is what voice control hears.
+            aria-label={`View All ${title}`}
             className="ml-auto rounded-md text-sm font-semibold text-fg transition-colors hover:text-fg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             View All

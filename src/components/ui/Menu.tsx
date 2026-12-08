@@ -48,7 +48,7 @@ const ITEM =
  * A button that opens a list of choices (iOS `Menu` and `contextMenu`; WAI-ARIA menu button).
  * Opens on click or ArrowDown/ArrowUp with focus on the first or last row; arrows, Home and End move,
  * Enter and Space choose, Escape closes and returns focus to the button, Tab and a click outside
- * close. Placed in CSS against its wrapper, so no parent may clip it.
+ * close. Choosing an action returns focus to the button too, so a dialog it opens comes back to it. Placed in CSS against its wrapper, so no parent may clip it.
  */
 export function Menu({
   items,
@@ -171,6 +171,9 @@ export function Menu({
                     onClick={() => {
                       if (item.disabled) return;
                       setOpen(false);
+                      // The row is about to unmount, so a dialog the action opens would have nothing
+                      // to give focus back to. Hand it to the button first.
+                      triggerRef.current?.focus();
                       item.onSelect();
                     }}
                   >
