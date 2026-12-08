@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateAge,
+  dateAndTime,
   formatDeadline,
   formatFullDate,
   formatLongDate,
@@ -58,5 +60,35 @@ describe("isToday", () => {
     expect(isToday(now.toISOString())).toBe(true);
     expect(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).toISOString())).toBe(false);
     expect(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12).toISOString())).toBe(false);
+  });
+});
+
+describe("calculateAge (iOS DateHelpers.calculateAge)", () => {
+  const on = (iso: string) => new Date(`${iso}T12:00:00`);
+
+  it("counts whole years", () => {
+    expect(calculateAge("1990-06-15", on("2026-12-08"))).toBe(36);
+    expect(calculateAge("1990-06-15", on("2026-06-15"))).toBe(36);
+  });
+
+  it("hasn't counted this year's birthday until it arrives", () => {
+    expect(calculateAge("1990-06-15", on("2026-06-14"))).toBe(35);
+    expect(calculateAge("1990-12-31", on("2026-01-01"))).toBe(35);
+  });
+
+  it("has no age for a date it can't read", () => {
+    expect(calculateAge("")).toBeNull();
+    expect(calculateAge("15/06/1990")).toBeNull();
+    expect(calculateAge("1990-13-01")).toBeNull();
+  });
+});
+
+describe("dateAndTime (iOS DateHelpers.separateDateAndTime)", () => {
+  const now = new Date(2026, 10, 30, 12, 0);
+  it("says Today, Tomorrow, dd.MM or dd.MM.yyyy", () => {
+    expect(dateAndTime(new Date(2026, 10, 30, 18, 30), now)).toEqual({ date: "Today", time: "18:30" });
+    expect(dateAndTime(new Date(2026, 11, 1, 9, 5), now)).toEqual({ date: "Tomorrow", time: "09:05" });
+    expect(dateAndTime(new Date(2026, 11, 5, 18, 0), now).date).toBe("05.12");
+    expect(dateAndTime(new Date(2027, 0, 2, 18, 0), now).date).toBe("02.01.2027");
   });
 });

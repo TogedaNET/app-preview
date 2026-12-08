@@ -25,6 +25,11 @@ export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
 export type ClubPermissions = Club["permissions"];
 export type UserRole = MiniUser["userRole"];
 
+// Badges (profile).
+export type Badge = Schemas["Badge"];
+export type BadgeTask = Schemas["BadgeTask"];
+export type BadgeSupply = Schemas["BadgeSupplyDto"];
+
 // Club membership tiers (member side).
 export type ClubTier = Schemas["ClubTierDto"];
 export type ClubTierBenefit = Schemas["ClubTierBenefitDto"];

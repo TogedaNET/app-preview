@@ -55,6 +55,13 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - the email-updates choice lives in an httpOnly cookie for 24 hours, written by `/api/auth/verify` after the sign-in succeeds and read back by `/api/users/me/profile` only for that account, which then deletes it. Never localStorage, never a body field;
   - forgot password is one route pair: the two prechecks on the backend, `ForgotPassword`/`ConfirmForgotPassword` straight to Cognito (the backend's version puts the new password in a query string), 3/min per IP on the check;
   - new primitives: `Field` and `Tabs`, plus `buttonClasses()` and `Button`'s `softDisabled`. `Switch` moved to 1.5 and `TextArea` to 1.6.
+- **1.7** (`claude/1-7-my-profile-b811f9`), your own profile at `/profile`:
+  - the screen is `features/profile/components/MyProfile.tsx`: five reads that each draw as they land, the way iOS fills the page. A read that fails leaves its section out, as iOS leaves it at its initial value; only `me` failing shows an error state;
+  - its data comes from four grouped routes, `/api/users/me/{stats,badges,events,clubs}`. **No route takes a user id** — every one reads `user.sub` — so none can be pointed at someone else, and the event and club rows are cut down to `EventCardData` / `ClubCardData` on the server, leaving other people's details, descriptions and exact coordinates behind;
+  - ported rules live in `features/profile/logic/`: `badge-task` (iOS's six `BadgeTaskSelectionTests` cases, verbatim), `about`, `socials`, `cards`;
+  - new shared blocks: `EventCard` and `ClubCard` (`features/feed/components/`, the compact photo card both the profile and the feed use), `ShareSheet` (`features/sharing/`), `ExpandableText` (`components/entity/`), `tagClasses()` on `Tag`, and `ImageGallery`'s `aspect` prop. `dateAndTime` moved down to `lib/format/dates.ts`, where both the join sheets and the cards reach it;
+  - six destinations now exist as "coming to the web" stubs: `/profile/edit`, `/settings/wallet`, `/user/[userId]/{events,clubs,friends,reviews}`;
+  - nothing on the page writes: every control is a link, a photo viewer, a sheet or a clipboard copy.
 
 ## Working rules (shared with iOS)
 

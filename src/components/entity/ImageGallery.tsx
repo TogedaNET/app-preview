@@ -3,9 +3,19 @@
 import { useState } from "react";
 import { ImageViewer } from "~/components/ui/ImageViewer";
 
+// An event photo is landscape-ish in a wide column; a profile photo keeps iOS's 2:3 portrait
+// (`ProfileView.swift:42`, a frame 1.5 screen-widths tall), shortened from `md` so it doesn't
+// swallow the whole reading column.
+const HERO_ASPECT = {
+  event: "aspect-4/5 md:aspect-9/13",
+  profile: "aspect-2/3 md:aspect-4/5",
+} as const;
+
 interface Props {
   images: string[];
   alt: string;
+  /** The hero's shape. Default "event". */
+  aspect?: keyof typeof HERO_ASPECT;
 }
 
 /**
@@ -15,7 +25,7 @@ interface Props {
  * purpose: paging stops at the ends instead of wrapping, as on iOS, and the dots give way to the
  * viewer's counter and download button.
  */
-export default function ImageGallery({ images, alt }: Props) {
+export default function ImageGallery({ images, alt, aspect = "event" }: Props) {
   const [openAt, setOpenAt] = useState<string | null>(null);
 
   if (images.length === 0) return null;
@@ -35,7 +45,7 @@ export default function ImageGallery({ images, alt }: Props) {
         <img
           src={heroImage}
           alt={alt}
-          className="aspect-4/5 w-full object-cover object-center transition-transform hover:scale-[1.02] md:aspect-9/13"
+          className={`w-full object-cover object-center transition-transform hover:scale-[1.02] ${HERO_ASPECT[aspect]}`}
         />
       </button>
 

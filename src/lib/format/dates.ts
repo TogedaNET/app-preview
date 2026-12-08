@@ -2,6 +2,27 @@
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/**
+ * "Today", "Tomorrow", "05.12" this year or "05.12.2027", and "18:30" (iOS
+ * `DateHelpers.separateDateAndTime`). The join sheets and the compact event card both write dates
+ * this way.
+ */
+export function dateAndTime(date: Date, now: Date): { date: string; time: string } {
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  let day: string;
+  if (sameDay(date, now)) day = "Today";
+  else if (sameDay(date, tomorrow)) day = "Tomorrow";
+  else if (date.getFullYear() === now.getFullYear()) day = `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}`;
+  else day = `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()}`;
+  return { date: day, time: `${pad2(date.getHours())}:${pad2(date.getMinutes())}` };
+}
+
 /** A backend date-time, or null when it's missing or unreadable. */
 export function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
@@ -29,6 +50,20 @@ export function parseCalendarDate(value: string): Date | null {
   const [, y, m, d] = match;
   const date = new Date(Number(y), Number(m) - 1, Number(d));
   return date.getMonth() === Number(m) - 1 ? date : null;
+}
+
+/**
+ * Whole years from a backend birth date ("1990-06-15") in the viewer's time zone, or null when it
+ * can't be read (iOS `calculateAge`, `Helpers/DateHelpers.swift:124-141`, which builds the date
+ * from year, month and day alone so the answer never shifts with daylight saving).
+ */
+export function calculateAge(value: string, now: Date = new Date()): number | null {
+  const birth = parseCalendarDate(value);
+  if (birth === null) return null;
+  const beforeBirthday =
+    now.getMonth() < birth.getMonth() ||
+    (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate());
+  return now.getFullYear() - birth.getFullYear() - (beforeBirthday ? 1 : 0);
 }
 
 /** The price-change deadline as "15 Dec 2026", or the raw value when it can't be read (iOS). */

@@ -1,22 +1,5 @@
-// Event date text as iOS writes it (DateHelpers.separateDateAndTime), in the viewer's time zone.
-import { parseDate } from "~/lib/format/dates";
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-function sameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-/** "Today", "Tomorrow", "05.12" this year or "05.12.2027", and "18:30". */
-export function dateAndTime(date: Date, now: Date): { date: string; time: string } {
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  let day: string;
-  if (sameDay(date, now)) day = "Today";
-  else if (sameDay(date, tomorrow)) day = "Tomorrow";
-  else if (date.getFullYear() === now.getFullYear()) day = `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}`;
-  else day = `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()}`;
-  return { date: day, time: `${pad2(date.getHours())}:${pad2(date.getMinutes())}` };
-}
+// The join sheets' date lines. `dateAndTime` itself is shared: `lib/format/dates.ts`.
+import { dateAndTime, parseDate } from "~/lib/format/dates";
 
 /** The summary card's calendar line: "Today · 18:30", or "Any day" without a date. */
 export function summaryDateText(fromDate: string | null | undefined, now: Date): string {

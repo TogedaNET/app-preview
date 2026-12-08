@@ -29,4 +29,10 @@ export const userKeys = {
   all: ["users"] as const,
   /** The signed-in person's own profile (`/api/users/me`). */
   me: () => [...userKeys.all, "me"] as const,
+  /** Friends, likes and no-shows for the profile's stats row. */
+  meStats: () => [...userKeys.me(), "stats"] as const,
+  /** The earned badges, the badge task on show, and the badge supply. */
+  meBadges: () => [...userKeys.me(), "badges"] as const,
+  meEvents: () => [...userKeys.me(), "events"] as const,
+  meClubs: () => [...userKeys.me(), "clubs"] as const,
 };

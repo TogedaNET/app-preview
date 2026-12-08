@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalUrl, clubPath, eventPath, legacyRedirect, shareUrl, withoutParams } from "./urls";
+import { canonicalUrl, clubPath, eventPath, legacyRedirect, shareUrl, userPath, withoutParams } from "./urls";
 
 describe("urls", () => {
   it("builds the share link iOS builds, with the id encoded", () => {
@@ -8,10 +8,17 @@ describe("urls", () => {
     expect(shareUrl("event", "e 1&x=2")).toBe("https://app.togeda.net/in-app/event?id=e%201%26x%3D2");
   });
 
+  it("shares a profile on iOS's own host, which the backend answers", () => {
+    expect(shareUrl("user", "6b5cfa11")).toBe("https://api.togeda.net/in-app/user?id=6b5cfa11");
+    expect(shareUrl("user", "u 1&x=2")).toBe("https://api.togeda.net/in-app/user?id=u%201%26x%3D2");
+  });
+
   it("builds page paths with the id as one encoded segment", () => {
     expect(eventPath("07ba42af")).toBe("/event/07ba42af");
     expect(clubPath("f933f666")).toBe("/club/f933f666");
+    expect(userPath("6b5cfa11")).toBe("/user/6b5cfa11");
     expect(eventPath("a/b?c")).toBe("/event/a%2Fb%3Fc");
+    expect(userPath("a/b?c")).toBe("/user/a%2Fb%3Fc");
   });
 
   it("points the canonical at the path URL on app.togeda.net", () => {

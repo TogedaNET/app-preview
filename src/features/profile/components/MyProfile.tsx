@@ -1,0 +1,106 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Banner } from "~/components/ui/Banner";
+import { Button } from "~/components/ui/Button";
+import { CREATE_CLUB_PATH, CREATE_EVENT_PATH } from "~/components/layout/nav";
+import { ClubCard } from "~/features/feed/components/ClubCard";
+import { EventCard } from "~/features/feed/components/EventCard";
+import { meBadgesQuery, meClubsQuery, meEventsQuery, meQuery, meStatsQuery } from "~/lib/query/users";
+import { useSession } from "~/lib/session/SessionProvider";
+import { userPath } from "~/lib/links/urls";
+import { AboutCard } from "./AboutCard";
+import { BadgeTaskCard } from "./BadgeTaskCard";
+import { ProfileHeader } from "./ProfileHeader";
+import { ProfileSkeleton } from "./ProfileSkeleton";
+import { ProfileStrip } from "./ProfileStrip";
+
+/**
+ * Your profile (iOS `ProfileView`): the header, the About card, the badge task, then the Events and
+ * Clubs strips.
+ *
+ * Each part reads on its own and draws as soon as its answer lands, which is how iOS fills the
+ * screen (`ProfileViewModel.fetchAllData`). A part whose read fails is simply absent — iOS leaves
+ * it at its initial value — except the profile itself, without which there is no page.
+ */
+export function MyProfile() {
+  const enabled = useSession().status === "signedIn";
+  const me = useQuery({ ...meQuery(), enabled });
+  const stats = useQuery({ ...meStatsQuery(), enabled });
+  const badges = useQuery({ ...meBadgesQuery(), enabled });
+  const events = useQuery({ ...meEventsQuery(), enabled });
+  const clubs = useQuery({ ...meClubsQuery(), enabled });
+
+  if (me.isError) {
+    return (
+      <Banner
+        tone="error"
+        title="We couldn't load your profile."
+        action={
+          <Button variant="secondary" size="sm" onClick={() => void me.refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        Check your connection and try again.
+      </Banner>
+    );
+  }
+
+  // null is "signed in but no profile yet": `AccountChecks` already has the About-you step open
+  // over the page, so the skeleton is what belongs behind it.
+  const user = me.data;
+  if (!user) return <ProfileSkeleton />;
+
+  const task = badges.data?.task ?? null;
+
+  return (
+    <>
+      <ProfileHeader user={user} stats={stats.data ?? null} statsPending={stats.isPending} />
+
+      <AboutCard user={user} badges={badges.data?.badges ?? []} />
+
+      {task && badges.data && (
+        <BadgeTaskCard task={task} referralCode={user.details.referralCode} supply={badges.data.supply} />
+      )}
+
+      {!events.isError && (
+        <ProfileStrip
+          title="Events"
+          count={events.data?.listCount ?? 0}
+          viewAllHref={`${userPath(user.id)}/events`}
+          loading={events.isPending}
+          empty={{
+            icon: "calendar",
+            title: "No events",
+            actionLabel: "Create Event",
+            actionHref: CREATE_EVENT_PATH,
+          }}
+          items={(events.data?.items ?? []).map((event) => ({
+            key: event.id,
+            card: <EventCard event={event} viewerId={user.id} />,
+          }))}
+        />
+      )}
+
+      {!clubs.isError && (
+        <ProfileStrip
+          title="Clubs"
+          count={clubs.data?.listCount ?? 0}
+          viewAllHref={`${userPath(user.id)}/clubs`}
+          loading={clubs.isPending}
+          empty={{
+            icon: "user-group",
+            title: "No Clubs",
+            actionLabel: "Create Club",
+            actionHref: CREATE_CLUB_PATH,
+          }}
+          items={(clubs.data?.items ?? []).map((club) => ({
+            key: club.id,
+            card: <ClubCard club={club} />,
+          }))}
+        />
+      )}
+    </>
+  );
+}
