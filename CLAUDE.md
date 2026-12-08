@@ -62,7 +62,9 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - ported rules live in `features/profile/logic/`: `badge-task` (iOS's six `BadgeTaskSelectionTests` cases, verbatim), `about`, `socials`, `cards`;
   - new shared blocks: `EventCard` and `ClubCard` (`features/feed/components/`, the compact photo card both the profile and the feed use), `ShareSheet` (`features/sharing/`), `ExpandableText` (`components/entity/`), `tagClasses()` on `Tag`, and `ImageGallery`'s `aspect` prop. `dateAndTime` moved down to `lib/format/dates.ts`, where both the join sheets and the cards reach it;
   - six destinations now exist as "coming to the web" stubs: `/profile/edit`, `/settings/wallet`, `/user/[userId]/{events,clubs,friends,reviews}`;
-  - nothing on the page writes: every control is a link, a photo viewer, a sheet or a clipboard copy.
+  - nothing on the page writes: every control is a link, a photo viewer, a sheet or a clipboard copy;
+  - `Menu` hands focus back to its button before an action runs, so a dialog the action opens has
+    somewhere to return it (the gear's Share is the first such row).
 
 ## Working rules (shared with iOS)
 
