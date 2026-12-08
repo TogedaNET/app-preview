@@ -20,8 +20,9 @@ import { ProfileStrip } from "./ProfileStrip";
  * Clubs strips.
  *
  * Each part reads on its own and draws as soon as its answer lands, which is how iOS fills the
- * screen (`ProfileViewModel.fetchAllData`). A part whose read fails is simply absent — iOS leaves
- * it at its initial value — except the profile itself, without which there is no page.
+ * screen (`ProfileViewModel.fetchAllData`). A part whose read fails is absent — iOS leaves it at
+ * its initial value — except the profile itself, without which there is no page, and the two
+ * strips, which say they couldn't load and offer a retry rather than showing their empty state.
  */
 export function MyProfile() {
   const enabled = useSession().status === "signedIn";
@@ -64,43 +65,43 @@ export function MyProfile() {
         <BadgeTaskCard task={task} referralCode={user.details.referralCode} supply={badges.data.supply} />
       )}
 
-      {!events.isError && (
-        <ProfileStrip
-          title="Events"
-          count={events.data?.listCount ?? 0}
-          viewAllHref={`${userPath(user.id)}/events`}
-          loading={events.isPending}
-          empty={{
-            icon: "calendar",
-            title: "No events",
-            actionLabel: "Create Event",
-            actionHref: CREATE_EVENT_PATH,
-          }}
-          items={(events.data?.items ?? []).map((event) => ({
-            key: event.id,
-            card: <EventCard event={event} viewerId={user.id} />,
-          }))}
-        />
-      )}
+      <ProfileStrip
+        title="Events"
+        count={events.data?.listCount ?? 0}
+        viewAllHref={`${userPath(user.id)}/events`}
+        loading={events.isPending}
+        failed={events.isError}
+        onRetry={() => void events.refetch()}
+        empty={{
+          icon: "calendar",
+          title: "No events",
+          actionLabel: "Create Event",
+          actionHref: CREATE_EVENT_PATH,
+        }}
+        items={(events.data?.items ?? []).map((event) => ({
+          key: event.id,
+          card: <EventCard event={event} viewerId={user.id} />,
+        }))}
+      />
 
-      {!clubs.isError && (
-        <ProfileStrip
-          title="Clubs"
-          count={clubs.data?.listCount ?? 0}
-          viewAllHref={`${userPath(user.id)}/clubs`}
-          loading={clubs.isPending}
-          empty={{
-            icon: "user-group",
-            title: "No Clubs",
-            actionLabel: "Create Club",
-            actionHref: CREATE_CLUB_PATH,
-          }}
-          items={(clubs.data?.items ?? []).map((club) => ({
-            key: club.id,
-            card: <ClubCard club={club} />,
-          }))}
-        />
-      )}
+      <ProfileStrip
+        title="Clubs"
+        count={clubs.data?.listCount ?? 0}
+        viewAllHref={`${userPath(user.id)}/clubs`}
+        loading={clubs.isPending}
+        failed={clubs.isError}
+        onRetry={() => void clubs.refetch()}
+        empty={{
+          icon: "user-group",
+          title: "No Clubs",
+          actionLabel: "Create Club",
+          actionHref: CREATE_CLUB_PATH,
+        }}
+        items={(clubs.data?.items ?? []).map((club) => ({
+          key: club.id,
+          card: <ClubCard club={club} />,
+        }))}
+      />
     </>
   );
 }

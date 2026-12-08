@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { PageContainer } from "~/components/layout/PageContainer";
 import { TopBar } from "~/components/layout/TopBar";
 import { MyProfile } from "~/features/profile/components/MyProfile";
 import { ProfileMenu } from "~/features/profile/components/ProfileMenu";
-import { getSession } from "~/lib/auth/session";
-import { loginPath } from "~/lib/links/returnTo";
+import { requireSession } from "~/lib/auth/session";
 
 /** Your own profile is nobody else's business: never indexed, never followed. */
 export const metadata: Metadata = {
@@ -19,7 +17,7 @@ export const metadata: Metadata = {
  * top bar's "Profile" is not the h1.
  */
 export default async function Page() {
-  if ((await getSession()) === null) redirect(loginPath("/profile"));
+  await requireSession("/profile");
   return (
     <>
       <TopBar title="Profile" titleAs="p" actions={<ProfileMenu />} />
