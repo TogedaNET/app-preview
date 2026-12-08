@@ -34,6 +34,13 @@ export type PagedListState<T> = {
   isLoadingPage: boolean;
   /** A later page failed: load-on-appear stops and Load more becomes a manual retry. */
   pageLoadFailed: boolean;
+  /**
+   * The list has no rows because the load failed, not because there are none. iOS conflates the two
+   * — `BlockedUsersView`'s `catch` sets `.noResults`, so a failed load reads as "No blocked users
+   * yet!" — and the web does not: a screen's every state is designed, and a failure gets its own
+   * with a retry (CLAUDE.md § Design). Ticket 2.1's feeds need the same thing.
+   */
+  loadFailed: boolean;
 };
 
 export const PAGE_SIZE = 15;
@@ -86,5 +93,6 @@ export function pagedListState<T>(result: PagedResult<T>, id: (item: T) => strin
     lastPage: !result.hasNextPage,
     isLoadingPage: result.isFetchingNextPage,
     pageLoadFailed: result.isFetchNextPageError,
+    loadFailed: result.isError && items.length === 0,
   };
 }

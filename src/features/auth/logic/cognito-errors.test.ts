@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changePasswordRefusal,
   loginRefusal,
   passwordResetRefusal,
   registerRefusal,
@@ -156,6 +157,7 @@ describe("no Cognito wording escapes, for any route", () => {
     ["verify", () => verifyRefusal("WhollyNewException")],
     ["resend", () => resendRefusal("WhollyNewException")],
     ["reset", () => passwordResetRefusal("WhollyNewException")],
+    ["change password", () => changePasswordRefusal("WhollyNewException")],
   ] as const;
 
   it.each(routes)("%s returns null so the route uses its own fallback", (_name, run) => {
@@ -174,5 +176,49 @@ describe("no Cognito wording escapes, for any route", () => {
       expect(refusal?.message).not.toContain("Service:");
       expect(refusal?.message).not.toContain("validation error");
     }
+  });
+});
+
+// Ticket 1.10: the change-password route calls Cognito's own ChangePassword, so it sees codes none
+// of the other five produce.
+describe("changePasswordRefusal", () => {
+  it("tells the person their current password is wrong", () => {
+    expect(changePasswordRefusal("NotAuthorizedException")).toEqual({
+      code: "NotAuthorizedException",
+      message: "Your current password isn't right.",
+    });
+  });
+
+  it("shows the ported password rules when Cognito refuses the new one", () => {
+    expect(changePasswordRefusal("InvalidPasswordException")?.message).toBe(PASSWORD_RULES_MESSAGE);
+  });
+
+  it("explains a reused password", () => {
+    expect(changePasswordRefusal("PasswordHistoryPolicyViolationException")?.message).toBe(
+      "You've used that password before. Please choose a different one.",
+    );
+  });
+
+  it("reuses login's own reset-required copy, with iOS's button name", () => {
+    expect(changePasswordRefusal("PasswordResetRequiredException")?.message).toBe(
+      "This password needs resetting. Use Forget Password? to set a new one.",
+    );
+  });
+
+  it("uses the shared rate-limit copy for Cognito's own throttling", () => {
+    expect(changePasswordRefusal("LimitExceededException")?.code).toBe("RateLimited");
+    expect(changePasswordRefusal("TooManyRequestsException")?.code).toBe("RateLimited");
+  });
+
+  it.each([
+    "ForbiddenException",
+    "InternalErrorException",
+    "InvalidParameterException",
+    "OperationNotEnabledException",
+    "ResourceNotFoundException",
+    "UserNotConfirmedException",
+    "UserNotFoundException",
+  ])("leaves %s to the route's own fallback", (code) => {
+    expect(changePasswordRefusal(code)).toBeNull();
   });
 });

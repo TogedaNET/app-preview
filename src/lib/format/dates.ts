@@ -20,6 +20,24 @@ export function formatShortDate(date: Date): string {
 }
 
 /**
+ * The date an event card shows, iOS `separateDateAndTime(from:).date`
+ * (`Helpers/DateHelpers.swift:10-33`): "Today", "Tomorrow", the day and month inside this year, and
+ * the year as well outside it.
+ *
+ * iOS prints the last two numerically, `dd.MM` and `dd.MM.yyyy`. The web writes dates as `d MMM`
+ * everywhere else (`formatShortDate`, `formatLongDate`), which is this repo's en-GB convention
+ * (CLAUDE.md § Design), so the **rule** is ported and the format stays the web's.
+ */
+export function formatCardDate(date: Date, now: Date = new Date()): string {
+  const sameDay = (a: Date, b: Date) =>
+    a.getDate() === b.getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  if (sameDay(date, now)) return "Today";
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (sameDay(date, tomorrow)) return "Tomorrow";
+  return date.getFullYear() === now.getFullYear() ? formatShortDate(date) : formatLongDate(date);
+}
+
+/**
  * A backend calendar date ("2026-12-15") as local midnight of that day, like iOS
  * birthDayFromStringToDate, so the day never shifts with the time zone. Null when it isn't one.
  */

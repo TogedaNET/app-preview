@@ -29,4 +29,8 @@ export const userKeys = {
   all: ["users"] as const,
   /** The signed-in person's own profile (`/api/users/me`). */
   me: () => [...userKeys.all, "me"] as const,
+  /** The people they have blocked, paged (`/api/users/me/blocked`). */
+  blocked: () => [...userKeys.all, "me", "blocked"] as const,
+  /** Their saved events, paged (`/api/users/me/saved`). */
+  saved: () => [...userKeys.all, "me", "saved"] as const,
 };

@@ -184,3 +184,36 @@ export async function cognitoConfirmForgotPassword(email: string, password: stri
     ConfirmationCode: code,
   });
 }
+
+/**
+ * Changes the signed-in person's password.
+ *
+ * **Why this does not go through the backend** (the second place the web routes around the same
+ * problem; the first is `cognitoConfirmForgotPassword` above). The spec declares
+ * `POST /users/changePassword`'s `prevPassword` **and** `newPassword` as `in: query`, and shipping
+ * iOS sends them that way (`APIClient.swift:446`), so every call writes both the old and the new
+ * password into the backend's access logs in plaintext. Recorded as QA finding §1.7, with a backend
+ * ask raised. Cognito's own action takes a JSON body, so neither password is ever in a URL.
+ *
+ * It also answers a real code — `NotAuthorizedException`, `InvalidPasswordException`,
+ * `PasswordHistoryPolicyViolationException` — where the backend flattens everything into one
+ * sentence, which is what `changePasswordRefusal` branches on.
+ *
+ * No `ClientId` and no `SecretHash`: this action is authorised by the access token alone, which must
+ * carry the `aws.cognito.signin.user.admin` scope. Tokens from `InitiateAuth` (how `/api/auth/login`
+ * signs people in) and the pool tokens the backend's `googleSignIn` returns both do.
+ *
+ * It does **not** revoke tokens, so the session survives and nobody is signed out. A password
+ * *reset* does revoke, which is why 1.1's reset flow ends at `/login`.
+ */
+export async function cognitoChangePassword(
+  accessToken: string,
+  previousPassword: string,
+  proposedPassword: string,
+): Promise<void> {
+  await cognitoRequest("ChangePassword", {
+    AccessToken: accessToken,
+    PreviousPassword: previousPassword,
+    ProposedPassword: proposedPassword,
+  });
+}

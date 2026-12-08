@@ -23,6 +23,12 @@ type Context<U, P, Q, B> = Input<P, Q, B> & {
   user: U;
 };
 
+/** `auth: "user"` also hands over the verified session's access token, for the few routes that need
+ * it themselves rather than through `api`: Cognito's own actions (`/api/users/me/password`) and,
+ * from 7.1, the realtime token. It is the same token `api` is built from, read once here so no
+ * handler has to reach back into `lib/auth/cookies` for it. */
+type UserContext<P, Q, B> = Context<VerifiedUser, P, Q, B> & { accessToken: string };
+
 type Common<P, Q, B> = {
   /** Hits per minute, counted per person when signed in (`auth: "user"`), otherwise per IP. */
   rateLimit: { key: string; perMinute: number };
@@ -47,7 +53,7 @@ export type RouteDefinition<P = undefined, Q = undefined, B = undefined> =
   | (Common<P, Q, B> & {
       /** The session cookie must verify, else 401. */
       auth: "user";
-      handler: (ctx: Context<VerifiedUser, P, Q, B>) => Promise<Response>;
+      handler: (ctx: UserContext<P, Q, B>) => Promise<Response>;
     })
   | (Common<P, Q, B> & {
       /** No session needed (signing in and out). Always rate-limited per IP. */
@@ -125,7 +131,9 @@ async function respond<P, Q, B>(def: RouteDefinition<P, Q, B>, req: NextRequest,
   if (input instanceof Response) return input;
   const handler = def.handler;
   const api = createTogedaApi({ kind: "user", token: session.accessToken });
-  return answer(def.rateLimit.key, def.errors, () => handler({ ...input, api, user: session.user }));
+  return answer(def.rateLimit.key, def.errors, () =>
+    handler({ ...input, api, user: session.user, accessToken: session.accessToken }),
+  );
 }
 
 /**

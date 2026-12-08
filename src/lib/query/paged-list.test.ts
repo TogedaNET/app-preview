@@ -216,7 +216,7 @@ describe("refresh", () => {
 });
 
 describe("failures", () => {
-  it("shows the empty state after a failed first load", async () => {
+  it("reports a failed first load as a failure, not as an empty list", async () => {
     mount();
     await server.waitForRequests(1);
     server.fail(0);
@@ -224,7 +224,27 @@ describe("failures", () => {
 
     expect(state().items).toEqual([]);
     expect(state().hasLoaded).toBe(true);
+    expect(state().loadFailed, "a failure is not 'there are none'").toBe(true);
     expect(server.requests.length, "no automatic retry").toBe(1);
+  });
+
+  it("does not call an empty answer a failure", async () => {
+    await loadFirstPage([]);
+
+    expect(state().items).toEqual([]);
+    expect(state().hasLoaded).toBe(true);
+    expect(state().loadFailed).toBe(false);
+  });
+
+  it("keeps loadFailed false while rows are on screen and a later page failed", async () => {
+    await loadFirstPage(["a", "b"]);
+    void next();
+    await server.waitForRequests(2);
+    server.fail(1);
+    await settle();
+
+    expect(state().pageLoadFailed).toBe(true);
+    expect(state().loadFailed, "the rows are still there").toBe(false);
   });
 
   it("keeps the rows after a failed refresh", async () => {
