@@ -7,7 +7,9 @@ import Cropper from "react-easy-crop";
 import { useSession } from "~/lib/session/SessionProvider";
 import { authApi } from "~/lib/app-api/auth";
 import type { ProfileRequest, SessionUser } from "~/lib/app-api/types/auth";
-import { useCityAutocomplete } from "../hooks/useCityAutocomplete";
+import { PlaceSearch } from "~/features/places/components/PlaceSearch";
+import { toBaseLocation } from "~/features/places/logic/place";
+import type { ResolvedPlace } from "~/lib/app-api/types/places";
 import { usePhotoCrop } from "../hooks/usePhotoCrop";
 import { BrandIcon } from "~/components/ui/BrandIcon";
 import { Spinner } from "~/components/ui/Spinner";
@@ -127,8 +129,8 @@ export default function AuthModal({
 
   const [verifyCode, setVerifyCode] = useState("");
 
-  const { cityInput, citySuggestions, cityDropdownOpen, setCityDropdownOpen, regLocation, cityInputRef, handleCityInput, handleCitySelect } =
-    useCityAutocomplete(screen);
+  /** The city picked for the new profile. Nothing is asked of the browser's position (ticket 1.4). */
+  const [pickedCity, setPickedCity] = useState<ResolvedPlace | null>(null);
   const {
     photoInputRef,
     cropSrc,
@@ -374,7 +376,7 @@ export default function AuthModal({
       errors.occupation = "Please enter your occupation.";
       valid = false;
     }
-    if (!regLocation) {
+    if (!pickedCity) {
       errors.city = "Please select your city.";
       valid = false;
     }
@@ -409,15 +411,9 @@ export default function AuthModal({
     if (gender === "") return;
     setLoading(true);
     try {
-      const loc: ProfileRequest["location"] = {
-        name: regLocation?.name ?? "",
-        address: regLocation?.address ?? "",
-        city: regLocation?.city ?? "",
-        state: regLocation?.state ?? "",
-        country: regLocation?.country ?? "",
-        latitude: regLocation?.latitude ?? 0,
-        longitude: regLocation?.longitude ?? 0,
-      };
+      // validateRegDetails requires a city, so this only satisfies TypeScript.
+      if (!pickedCity) return;
+      const loc: ProfileRequest["location"] = toBaseLocation(pickedCity);
 
       const d = parseInt(regForm.day, 10);
       const m = parseInt(regForm.month, 10);
@@ -973,39 +969,17 @@ export default function AuthModal({
           </div>
 
           <div>
-            <label className={labelCls}>City</label>
-            <div className="relative">
-              <input
-                ref={cityInputRef}
-                type="text"
-                value={cityInput}
-                onChange={(e) => handleCityInput(e.target.value)}
-                onBlur={() => setTimeout(() => setCityDropdownOpen(false), 150)}
-                onFocus={() => { if (citySuggestions.length > 0) setCityDropdownOpen(true); }}
-                placeholder="Search your city…"
-                autoComplete="new-password"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                className={inputCls + (regLocation ? " ring-1 ring-green-500/50" : "")}
-              />
-              {cityDropdownOpen && citySuggestions.length > 0 && (
-                <ul className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-hairline bg-elevated shadow-xl">
-                  {citySuggestions.map((p) => (
-                    <li key={p.place_id}>
-                      <button
-                        type="button"
-                        onMouseDown={() => handleCitySelect(p)}
-                        className="flex w-full flex-col px-4 py-2.5 text-left transition-colors hover:bg-fill"
-                      >
-                        <span className="text-sm text-fg">{p.structured_formatting.main_text}</span>
-                        <span className="text-xs text-fg-faint">{p.structured_formatting.secondary_text}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <label className={labelCls} htmlFor="register-city">
+              City
+            </label>
+            <PlaceSearch
+              mode="cities"
+              inputId="register-city"
+              placeholder="Search your city…"
+              inputClassName={inputCls}
+              onPick={setPickedCity}
+              onClear={() => setPickedCity(null)}
+            />
             {regErrors.city && <p className={errorCls}>{regErrors.city}</p>}
           </div>
 

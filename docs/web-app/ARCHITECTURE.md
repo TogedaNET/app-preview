@@ -24,7 +24,7 @@ Decided with the user on 2026-12-03, on branch `feature/web-app`. iOS was mapped
 | Rollout | **Launch at full parity** | Everything builds on `feature/web-app`, with `develop` merged in regularly, and goes live once at the end. |
 | Desktop navigation | **Left sidebar** | Labeled sidebar ≥1024 px, icon rail 768–1023 px, iOS bottom tab bar below 768 px. Right rail on wide screens. |
 | Native app promotion | **Gentle banner only** | A dismissible "Get the app" banner on phones, hidden for 30 days after it's closed. `StoreModal` stays only for what the web can't do. |
-| Maps | **Google Maps JS + Places** | The map tab, the location picker and city search. Clustering with `@googlemaps/markerclusterer`. |
+| Maps | **Google Maps JS for maps; our own routes for lookups** | The map tab and the location picker render with Google Maps JS in the browser, clustering with `@googlemaps/markerclusterer` (2.7, 5.2). City and place search and reverse geocoding go through `/api/places/*` with a server-side key, so no key reaches the browser and the billed requests sit behind our rate limits. Those limits only raise the cost of abuse — they count per IP for a signed-out visitor, from a header a client can forge, in a per-instance store — so the hard ceiling on the bill is still a daily quota cap in Google Cloud (decided 2026-12-07, ticket 1.4). |
 | Push | **Web Push in the launch stage** | It needs a service worker plus a backend ticket (subscriptions, VAPID). Until then, badges update while a tab is open. |
 | Additions now | **Installable PWA only** | Manifest, icons and theme colour. Sentry, a Redis rate-limit store and Playwright are decided at the launch-readiness stage (8). |
 | Staff admin tools | **App only** | The web hides every ADMINISTRATOR section. |
@@ -346,13 +346,13 @@ The rules live in `CLAUDE.md` § Security. Stage 0 builds:
 - `script-src 'self' 'nonce-…' 'strict-dynamic'`, plus `'unsafe-eval'` under `next dev` only (React's dev call stacks). The host names after `'strict-dynamic'` only matter to browsers too old to know it.
 - `style-src 'self' 'unsafe-inline'` plus Google sign-in's stylesheet: a nonce can't cover `style="…"` attributes, which many components render (decided 2026-12-03).
 - `img-src 'self' data: blob:` plus the three photo buckets (`togeda-profile-photos`, `togeda-post-photos`, `togeda-club-photos`) and Stripe Link.
-- `connect-src 'self'` plus Stripe (`api.stripe.com`, Link, and `fonts.googleapis.com` for the Geist CSS Stripe.js fetches for its card form), Google sign-in, Maps JS and, until 1.4, `nominatim.openstreetmap.org`.
+- `connect-src 'self'` plus Stripe (`api.stripe.com`, Link, and `fonts.googleapis.com` for the Geist CSS Stripe.js fetches for its card form) and Google sign-in. Maps JS and `nominatim.openstreetmap.org` were there until 1.4 removed both.
 - `frame-src`: Stripe (`js.stripe.com`, `hooks.stripe.com` for 3-D Secure, Link), Google sign-in and `www.google.com/maps/embed/`.
 - `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
 
-**How the nonce travels:** the middleware makes 128 random bits per request and puts the CSP on the request headers, where Next.js finds the nonce and stamps it on every script it renders, and on the response. Stripe, Google sign-in and Maps are added by our own code with `createElement`, which `'strict-dynamic'` trusts, so their loaders take no nonce. The app has no inline script or `<Script>`. The first one sets an `x-nonce` request header in the middleware and reads it with `headers()`.
+**How the nonce travels:** the middleware makes 128 random bits per request and puts the CSP on the request headers, where Next.js finds the nonce and stamps it on every script it renders, and on the response. Stripe and Google sign-in — and the Google map from 2.7 — are added by our own code with `createElement`, which `'strict-dynamic'` trusts, so their loaders take no nonce. The app has no inline script or `<Script>`. The first one sets an `x-nonce` request header in the middleware and reads it with `headers()`.
 
-**Added by the ticket that needs it,** not before: Apple sign-in (`appleid.cdn-apple.com`, 1.2), browser uploads to S3 (`connect-src`, 1.3, if the browser PUTs directly), the full Google map (`*.gstatic.com`, `worker-src blob:`, 1.4/2.7), the realtime socket (`wss://api.togeda.net`, 7.1). 1.4 also drops `nominatim`.
+**Added by the ticket that needs it,** not before: Apple sign-in (`appleid.cdn-apple.com`, 1.2), browser uploads to S3 (`connect-src`, 1.3, if the browser PUTs directly), the full Google map (`*.gstatic.com`, `worker-src blob:`, 2.7), the realtime socket (`wss://api.togeda.net`, 7.1). 1.4 instead **removes** `nominatim` and `maps.googleapis.com`: its lookups run on the server, so the browser calls no third party.
 
 **Rendering:** a nonce needs a per-request render. Every page already is one, because the root layout reads the session cookie, so 0.4 cost nothing here. Static or cached HTML would need the nonce dropped for that page.
 

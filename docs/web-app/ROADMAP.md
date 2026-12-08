@@ -50,7 +50,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 1.1 | `auth-pages` | L | 0.8, B7 | | Login, register, verify, forgot password, Google; a sign-in gate that resumes the action |
 | 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |
 | 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
-| 1.4 | `places` | M | 0.4 | | Google Maps/Places loader, city search, reverse geocode |
+| 1.4 | `places` | M | 0.4 | ✓ | City and place search and reverse geocoding, through our own `/api/places/*` routes |
 | 1.5 | `onboarding` | L | 1.1, 1.3, 1.4, B4 | | Profile completion steps → `addBasicInfo` |
 | 1.6 | `account-block` | M | 1.1, 0.9 | | Blocked cover, case status, appeal |
 | 1.7 | `my-profile` | M | 1.5 | | The Profile tab |
@@ -248,7 +248,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
     - photos only from the three S3 buckets, by name;
     - no nonce is passed to the Stripe, Google or Maps loaders: `'strict-dynamic'` trusts what our code adds, and the app has no `<Script>`.
   - **Found in QA:** Stripe.js fetches the Geist CSS for its card form from our page, so `fonts.googleapis.com` is in `connect-src`.
-  - Only origins in use today are listed. 1.2, 1.3, 1.4 and 7.1 add theirs (ARCHITECTURE §7).
+  - Only origins in use today are listed. 1.2, 1.3 and 7.1 add theirs; 1.4 took two away (ARCHITECTURE §7).
 
 ### 0.5 · Query layer · `query-layer`
 
@@ -406,16 +406,19 @@ Sign in with Apple JS (popup), then `appleSignIn`. It needs B1 and an Apple Serv
 
 ### 1.4 · Places · `places`
 
-- Load Google Maps JS on demand, with key restrictions. It needs no nonce: our code adds the script, and `'strict-dynamic'` trusts it (0.4).
-- Add what the map needs to `src/lib/http/csp.ts` (Google's Maps CSP guide: `*.gstatic.com` images and fonts, `worker-src blob:`), and drop `nominatim.openstreetmap.org` from `connect-src`.
-- The Maps key refuses `localhost:3001` (seen in 0.4 QA): add it to the key's allowed referrers, or QA Places elsewhere.
+- **City and place lookups run on our server** (decided 2026-12-07, reversing the 2026-12-03 decision to call Google from the browser): three `defineRoute` routes, `GET /api/places/suggest`, `/resolve` and `/reverse`, over Google Places (New) and Geocoding, with a server-side key (`GOOGLE_MAPS_SERVER_KEY`) and a rate limit each.
+  - **Why:** a `NEXT_PUBLIC_` key pays for billed Places requests behind nothing but a forgeable referrer check. Our own routes keep the key off the browser and need no referrer entry, so the dev port stops blocking QA. The rate limits raise the cost of abuse rather than capping the bill (per IP, from a forgeable header, in a per-instance store): the daily quota cap in Google Cloud is what bounds the spend.
+  - The browser's Google Maps JS loader and the CSP entries from Google's Maps CSP guide (`*.gstatic.com` images and fonts, `worker-src blob:`) move to **2.7**, the first ticket that renders a map.
+  - 1.4 makes the CSP narrower instead: `nominatim.openstreetmap.org` and `maps.googleapis.com` both leave it, because nothing in the browser calls out any more.
 - `PlaceSearch` in two modes:
-  - **cities** for the feed, onboarding and profile: city plus country, biased toward places within about 1,000 km of the user.
+  - **cities** for the feed, onboarding and profile: city plus country, biased toward places within about 1,000 km of the user (a bias rectangle: Google caps a bias circle at 50 km).
   - **places** for venues and map search.
-- Reverse geocoding.
-- Replaces the ad-hoc Maps script loading in `AuthModal` (now `features/auth/hooks/useCityAutocomplete.ts`).
-- That hook also asks for the browser's position as soon as the register screen opens, with no user action, and sends it from the browser to `nominatim.openstreetmap.org`. The replacement asks only on a user action and resolves places through `places`.
+- Reverse geocoding. Its first UI consumers are 2.2 and 5.2, so it ships unit-tested only.
+- Replaces the ad-hoc Maps script loading in `AuthModal` (now `features/auth/hooks/useCityAutocomplete.ts`), which is deleted.
+- That hook also asks for the browser's position as soon as the register screen opens, with no user action, and sends it from the browser to `nominatim.openstreetmap.org`. iOS asks for no position on its city step, so the replacement asks for none either; 2.2 adds the user-pressed "Current location".
+- Sends the profile's city as iOS does: `name` = "City, Country", no `address` (iOS `LocationPickerViewModel:186`, `RegistrationViewModel:35-42`).
 - Error copy from iOS `LocationSearchSheet`: "Choose a city or town.", "No cities match", "Couldn't search right now".
+- **Needs from the project owner:** Places API (New) and the Geocoding API enabled on the Google Cloud project, and a daily quota cap per API. Without them the field shows "Couldn't search right now"; nothing else breaks.
 
 ### 1.5 · Onboarding · `onboarding`
 

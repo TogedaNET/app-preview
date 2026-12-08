@@ -43,6 +43,17 @@ describe("contentSecurityPolicy", () => {
     }
   });
 
+  it("lets the browser reach no map or geocoding service", () => {
+    // Ticket 1.4: city and place lookups go through /api/places/*, so no Google Maps JS and no
+    // nominatim. The map iframe on event and club pages is frame-src only.
+    for (const [directive, sources] of Object.entries(policy)) {
+      if (directive === "frame-src") continue;
+      expect(sources).not.toContain("https://maps.googleapis.com");
+      expect(sources).not.toContain("https://nominatim.openstreetmap.org");
+    }
+    expect(policy["frame-src"]).toContain("https://www.google.com/maps/embed/");
+  });
+
   it("allows photos only from the three S3 buckets", () => {
     const s3 = (policy["img-src"] ?? []).filter((source) => source.includes("amazonaws.com"));
     expect(s3).toEqual([

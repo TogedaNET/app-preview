@@ -41,6 +41,14 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
   - `error.tsx` per group ("We hit a snag", retrying by itself), the offline cover, and 404s inside the shell.
 - **0.9**: `getAppConfig()` (`src/lib/config/`, server-only) gives the off-platform link list and the device-blocking switch from `/app/config`, cached 5 minutes, with iOS's bundled list as the fallback.
 
+Stage 1 is under way. What each ticket left:
+- **1.4**:
+  - city and place lookups run on our server, never in the browser: `GET /api/places/suggest`, `/resolve` and `/reverse` call Google Places (New) and Geocoding with `GOOGLE_MAPS_SERVER_KEY` (server-only, optional; without it the routes answer 503 `PLACES_UNAVAILABLE`). This reversed the 3 December decision that put the calls in the browser, where a `NEXT_PUBLIC_` key was ours to pay for and anyone's to use;
+  - `PlaceSearch` (`src/features/places/`) is the shared field: cities or places mode, a 300 ms debounce, newest-answer-wins, a 20-answer memory, one Google session token per pick, and a keyboard-driven listbox. The register screen's City field is its only consumer until 2.2;
+  - a picked city is sent as iOS sends it: `name` = "City, Country" and no `address` (`toBaseLocation`, `logic/place.ts`);
+  - the CSP lost `maps.googleapis.com` and `nominatim.openstreetmap.org`; the browser now calls only our own origin for places. 2.7 adds Google's hosts back for the map itself;
+  - the register screen no longer asks for the browser's position as it opens.
+
 Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket updates this file.
 
 ## Working rules (shared with iOS)

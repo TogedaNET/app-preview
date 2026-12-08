@@ -45,7 +45,9 @@ export const profileSchema = z.object({
     .transform((code) => (code === "" ? undefined : code)),
   location: z.object({
     name: z.string(),
-    address: z.string(),
+    // A city has no street address: iOS sends `address: returnedPlace.street`, which is nil for a
+    // city (RegistrationViewModel.swift:35-42). The spec marks the field optional too.
+    address: z.string().optional(),
     city: z.string(),
     state: z.string(),
     country: z.string(),
