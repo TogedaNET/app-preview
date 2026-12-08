@@ -29,6 +29,21 @@ export async function call<T, E = ErrorResponse>(path: string, init: RequestInit
   return { ok: false, status: res.status, data };
 }
 
+/**
+ * A route that answers bytes rather than JSON (the media photo route). Same contract as `call`,
+ * including the 401 handling, with a `Blob` in place of the parsed body.
+ */
+export async function callBlob<E = ErrorResponse>(
+  path: string,
+  init: RequestInit = {},
+): Promise<AppApiResult<Blob, E>> {
+  const res = await fetch(path, init);
+  if (res.ok) return { ok: true, status: res.status, data: await res.blob() };
+  if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+  const data = (await res.json().catch(() => ({}))) as E;
+  return { ok: false, status: res.status, data };
+}
+
 export const postJson = (body: unknown): RequestInit => ({
   method: "POST",
   headers: { "Content-Type": "application/json" },

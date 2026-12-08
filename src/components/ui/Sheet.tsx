@@ -48,7 +48,8 @@ export function SheetFrame({
   busy?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
-  size?: "sm" | "md";
+  /** "full" is an edge-to-edge surface with no chrome of its own (the image viewer). */
+  size?: "sm" | "md" | "full";
   /** Another dialog (sign-in) is open on top: this one can't be focused and ignores keys. */
   suspended?: boolean;
   /** "alertdialog" for confirmations that need an answer. */
@@ -153,7 +154,10 @@ export function SheetFrame({
   if (!mounted) return null;
 
   return createPortal(
-    <div inert={suspended || undefined} className="fixed inset-0 z-9999 flex items-end justify-center sm:items-center sm:p-4">
+    <div
+      inert={suspended || undefined}
+      className={`fixed inset-0 z-9999 flex items-end justify-center sm:items-center ${size === "full" ? "" : "sm:p-4"}`}
+    >
       <div
         aria-hidden
         className="absolute inset-0 bg-scrim/70 backdrop-blur-sm motion-safe:transition-opacity motion-safe:starting:opacity-0"
@@ -168,7 +172,11 @@ export function SheetFrame({
         aria-busy={busy || undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline bg-surface text-fg outline-none [color-scheme:dark] sm:max-h-[88dvh] sm:rounded-3xl motion-safe:transition-all motion-safe:duration-200 motion-safe:starting:translate-y-8 motion-safe:starting:opacity-0 sm:motion-safe:starting:translate-y-0 sm:motion-safe:starting:scale-95 ${size === "sm" ? "sm:max-w-sm" : "sm:max-w-md"}`}
+        className={
+          size === "full"
+            ? "relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-scrim/80 text-fg outline-none [color-scheme:dark] motion-safe:transition-opacity motion-safe:duration-200 motion-safe:starting:opacity-0"
+            : `relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline bg-surface text-fg outline-none [color-scheme:dark] sm:max-h-[88dvh] sm:rounded-3xl motion-safe:transition-all motion-safe:duration-200 motion-safe:starting:translate-y-8 motion-safe:starting:opacity-0 sm:motion-safe:starting:translate-y-0 sm:motion-safe:starting:scale-95 ${size === "sm" ? "sm:max-w-sm" : "sm:max-w-md"}`
+        }
       >
         {children}
       </div>
@@ -298,7 +306,8 @@ export function Sheet({
   footer?: ReactNode;
   initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
-  size?: "sm" | "md";
+  /** "full" is an edge-to-edge surface with no chrome of its own (the image viewer). */
+  size?: "sm" | "md" | "full";
   /** Another dialog (sign-in) is open on top: this one can't be focused and ignores keys. */
   suspended?: boolean;
   /** "alertdialog" for confirmations that need an answer. */
