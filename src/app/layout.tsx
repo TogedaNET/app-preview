@@ -7,6 +7,7 @@ import { SessionProvider } from "~/lib/session/SessionProvider";
 import { QueryProvider } from "~/lib/query/QueryProvider";
 import { NavigationTracker } from "~/components/layout/BackButton";
 import { OfflineGate } from "~/components/states/OfflineGate";
+import { BlockGate } from "~/features/account-block/components/BlockGate";
 import { AccountChecks } from "~/features/auth/components/AccountChecks";
 import GoogleProvider from "~/features/auth/components/GoogleProvider";
 
@@ -52,6 +53,7 @@ export default async function RootLayout({
             <QueryProvider>
               <NavigationTracker />
               <AccountChecks />
+              <BlockGate />
               <OfflineGate>{children}</OfflineGate>
             </QueryProvider>
           </SessionProvider>

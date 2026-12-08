@@ -30,3 +30,9 @@ export const userKeys = {
   /** The signed-in person's own profile (`/api/users/me`). */
   me: () => [...userKeys.all, "me"] as const,
 };
+
+export const blockKeys = {
+  all: ["block"] as const,
+  /** The blocked person's own case (`/api/blocked/case`). No id: it comes from their cookie. */
+  case: () => [...blockKeys.all, "case"] as const,
+};

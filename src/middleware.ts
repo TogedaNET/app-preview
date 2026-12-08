@@ -1,10 +1,11 @@
 // Runs before every page and /api request (see `config.matcher`): the legacy redirects, the CSRF
-// check on /api writes, the session refresh, the signed-in-only paths and the nonce CSP. The fixed security headers are
+// check on /api writes, the blocked-account bounce, the session refresh, the signed-in-only paths and the nonce CSP. The fixed security headers are
 // in next.config.js, so they reach the files this matcher skips too. On Node, not the edge: the
 // refresh needs node:crypto (SECRET_HASH) and the in-memory rate limiter.
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "~/env.js";
 import type { ErrorResponse } from "~/lib/app-api/types/common";
+import { readBlockCase } from "~/lib/auth/block-case";
 import { sessionCookies } from "~/lib/auth/cookies";
 import { looksLikeSession, needsRefresh, type RefreshOutcome, refreshSession } from "~/lib/auth/refresh";
 import { verifyAccessToken } from "~/lib/auth/verify-jwt";
@@ -16,6 +17,18 @@ import { legacyRedirect } from "~/lib/links/urls";
 
 /** Pages that need a signed-in person; a signed-out visit goes to /login and comes back. None yet. */
 const SIGNED_IN_PATHS: readonly string[] = [];
+
+/**
+ * The sign-in pages, which a blocked person is sent away from (ticket 1.6). Signing in would
+ * succeed — the web signs in at Cognito, which knows nothing of Togeda bans — and the first backend
+ * call would eject them again, so without this they can loop through sign-in and ejection without
+ * ever being told why.
+ *
+ * Public event and club pages stay reachable (the owner's decision, 2026-12-08): the web's block is
+ * on the account, not the device, so walling off the whole browser would keep a second person on a
+ * shared computer out of pages any stranger can see, and a private window undoes it anyway.
+ */
+const BLOCKED_AWAY_FROM: readonly string[] = ["/login", "/register", "/verify", "/forgot-password"];
 
 const REFRESH_WINDOW_SECONDS = env.SESSION_REFRESH_WINDOW_SECONDS ?? 120;
 /** Refresh attempts per IP per minute (the budget the old /api/auth/refresh route had). */
@@ -36,6 +49,12 @@ export async function middleware(req: NextRequest) {
 
   if (pathname.startsWith("/api/") && !isAllowedApiRequest(req.method, req.headers)) {
     return withCsp(NextResponse.json<ErrorResponse>({ error: "Forbidden" }, { status: 403 }), csp);
+  }
+
+  // A blocked person has nothing to gain from the sign-in pages (ticket 1.6). Absolute Location for
+  // the same reason as the legacy redirect above.
+  if (BLOCKED_AWAY_FROM.includes(pathname) && readBlockCase(req.cookies)?.caseId) {
+    return withCsp(NextResponse.redirect(new URL("/blocked", req.nextUrl), 307), csp);
   }
 
   const names = sessionCookies.names;

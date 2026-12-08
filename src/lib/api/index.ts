@@ -3,6 +3,7 @@ import { getSession } from "~/lib/auth/session";
 import type { VerifiedUser } from "~/lib/auth/verify-jwt";
 import type { ApiAuth } from "./auth";
 import { createApiClient } from "./client";
+import { blockCasesService } from "./services/block-cases";
 import { clubsService } from "./services/clubs";
 import { cognitoService } from "./services/cognito";
 import { mainService } from "./services/main";
@@ -20,6 +21,7 @@ export function createTogedaApi(auth: ApiAuth) {
     cognito: cognitoService(client),
     stripe: stripeService(client),
     main: mainService(client),
+    blockCases: blockCasesService(client),
   };
 }
 
