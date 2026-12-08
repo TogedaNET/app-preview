@@ -13,6 +13,9 @@ export const env = createEnv({
     COGNITO_SERVICE_USERNAME: z.string().min(1),
     COGNITO_SERVICE_PASSWORD: z.string().min(1),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    // The city and place lookups (/api/places/*). Optional, so a build without it still runs:
+    // the routes answer 503 instead. Server-side only, so the key never reaches a browser.
+    GOOGLE_MAPS_SERVER_KEY: z.string().min(1).optional(),
     // The middleware refreshes an access token that expires within this many seconds (default 120).
     // Only QA sets it: at least the pool's access-token lifetime (24 h on the dev pool, 2026-12-03)
     // makes every request refresh.
@@ -33,6 +36,7 @@ export const env = createEnv({
     COGNITO_SERVICE_USERNAME: process.env.COGNITO_SERVICE_USERNAME,
     COGNITO_SERVICE_PASSWORD: process.env.COGNITO_SERVICE_PASSWORD,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+    GOOGLE_MAPS_SERVER_KEY: process.env.GOOGLE_MAPS_SERVER_KEY,
     SESSION_REFRESH_WINDOW_SECONDS: process.env.SESSION_REFRESH_WINDOW_SECONDS,
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
     NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,

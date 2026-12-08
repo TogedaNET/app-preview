@@ -8,6 +8,7 @@ import { clubsApi } from "~/lib/app-api/clubs";
 import { eventsApi } from "~/lib/app-api/events";
 import { mediaApi } from "~/lib/app-api/media";
 import { participationApi } from "~/lib/app-api/participation";
+import { placesApi } from "~/lib/app-api/places";
 import { uploadsApi } from "~/lib/app-api/uploads";
 
 const API = resolve(__dirname, "../app/api");
@@ -70,6 +71,10 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["clubsApi.cancelPendingTierSwitch", () => clubsApi.cancelPendingTierSwitch({ clubId: "CL1" }), "clubs/[clubId]/subscription/pending-tier", "DELETE"],
   ["clubsApi.resolvePriceChange", () => clubsApi.resolvePriceChange({ clubId: "CL1", tierId: "TI1", decision: "accept" }), "clubs/[clubId]/tiers/[tierId]/price-change", "POST", { decision: "accept" }],
 
+  ["placesApi.suggest", () => placesApi.suggest({ query: "sof", mode: "cities" }), "places/suggest", "GET"],
+  ["placesApi.resolve", () => placesApi.resolve({ id: "ChIJ1", mode: "cities" }), "places/resolve", "GET"],
+  ["placesApi.reverse", () => placesApi.reverse({ latitude: 42.6977, longitude: 23.3219 }), "places/reverse", "GET"],
+
   ["uploadsApi.uploadPhoto", () => uploadsApi.uploadPhoto(new FormData()), "uploads/presign", "POST"],
   ["mediaApi.photo", () => mediaApi.photo(PHOTO_URL), "media/photo", "GET"],
 ];
@@ -115,6 +120,15 @@ describe("the /api routes and their browser clients", () => {
   it("puts the checkout in the hold's query, not the event", async () => {
     expect((await sent(() => eventsApi.releaseCheckoutHold("EV1", "pi_1"))).query).toBe("paymentIntentId=pi_1");
     expect((await sent(() => eventsApi.releaseCheckoutHold("EV1"))).query).toBeUndefined();
+  });
+
+  it("sends a place search's bias and session token in its query", async () => {
+    const token = "8a1f6f8e-5a4e-4a62-9f1a-6b0f0a2e3d4c";
+    const search = { query: "sof ia", mode: "cities" as const, bias: { latitude: 42.6977, longitude: 23.3219 }, sessionToken: token };
+    expect((await sent(() => placesApi.suggest(search))).query).toBe(
+      `q=sof%20ia&mode=cities&lat=42.6977&lon=23.3219&sessionToken=${token}`,
+    );
+    expect((await sent(() => placesApi.suggest({ query: "sof", mode: "places" }))).query).toBe("q=sof&mode=places");
   });
 
   it("encodes ids in the path", async () => {

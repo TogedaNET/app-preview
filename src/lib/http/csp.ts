@@ -11,12 +11,11 @@ const STRIPE_LINK = ["https://link.com", "https://*.link.com"];
 const STRIPE_FONT_CSS = "https://fonts.googleapis.com";
 /** Google sign-in: Google Identity Services, loaded by `@react-oauth/google` (Google's GIS guide). */
 const GOOGLE_SIGN_IN = "https://accounts.google.com/gsi/";
-/** The Places city search in the sign-in modal (`useCityAutocomplete`). */
-const GOOGLE_MAPS_JS = "https://maps.googleapis.com";
-/** The map on event and club pages (`LocationMap`). */
+/** The map on event and club pages (`LocationMap`), an iframe. */
 const GOOGLE_MAPS_EMBED = "https://www.google.com/maps/embed/";
-/** The register screen's reverse lookup of the browser's position; ticket 1.4 removes it. */
-const NOMINATIM = "https://nominatim.openstreetmap.org";
+// No Google Maps JS and no nominatim here (ticket 1.4): city and place lookups go through
+// /api/places/*, so the browser calls no map or geocoding service. Ticket 2.7 adds Maps JS back,
+// with the hosts from Google's Maps CSP guide, when the map tab first renders a map.
 /** Every user, event and club photo: the S3 buckets iOS uploads to. */
 const PHOTO_BUCKETS = ["togeda-profile-photos", "togeda-post-photos", "togeda-club-photos"].map(
   (bucket) => `https://${bucket}.s3.eu-central-1.amazonaws.com`,
@@ -29,7 +28,7 @@ export function newNonce(): string {
 
 /**
  * The Content-Security-Policy for one response (ARCHITECTURE §7). Scripts run only with the nonce,
- * and `'strict-dynamic'` trusts the scripts they add (Stripe, Google sign-in, Maps), so no loader
+ * and `'strict-dynamic'` trusts the scripts they add (Stripe, Google sign-in), so no loader
  * needs the nonce. Browsers that support `'strict-dynamic'` ignore the host names after it; they
  * are there for older ones. `dev` adds `'unsafe-eval'`, which React needs in development only.
  */
@@ -42,7 +41,6 @@ export function contentSecurityPolicy(nonce: string, { dev = false }: { dev?: bo
       "'strict-dynamic'",
       ...STRIPE_JS,
       `${GOOGLE_SIGN_IN}client`,
-      GOOGLE_MAPS_JS,
       ...(dev ? ["'unsafe-eval'"] : []),
     ],
     // A nonce can't cover style="…" attributes, which many components render (decided 2026-12-03).
@@ -55,8 +53,6 @@ export function contentSecurityPolicy(nonce: string, { dev = false }: { dev?: bo
       ...STRIPE_LINK,
       STRIPE_FONT_CSS,
       GOOGLE_SIGN_IN,
-      GOOGLE_MAPS_JS,
-      NOMINATIM,
     ],
     "frame-src": [...STRIPE_JS, "https://hooks.stripe.com", ...STRIPE_LINK, GOOGLE_SIGN_IN, GOOGLE_MAPS_EMBED],
     "frame-ancestors": ["'none'"],
