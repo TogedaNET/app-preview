@@ -36,3 +36,9 @@ export function safeReturnTo(value: string | null | undefined, fallback = "/"): 
 export function loginPath(returnTo: string): string {
   return `/login?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`;
 }
+
+/** Onboarding, coming back to `returnTo` once the profile is created (ticket 1.5). */
+export function onboardingPath(returnTo: string): string {
+  const safe = safeReturnTo(returnTo);
+  return safe === "/" ? "/onboarding" : `/onboarding?returnTo=${encodeURIComponent(safe)}`;
+}

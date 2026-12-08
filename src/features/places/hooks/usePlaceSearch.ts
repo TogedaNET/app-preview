@@ -12,6 +12,12 @@ const DEBOUNCE_MS = 300;
 
 type Args = {
   mode: PlaceSearchMode;
+  /**
+   * The text the field opens with: the name of a place the caller already has. It is treated as a
+   * settled answer, so opening the field does not spend a search on it (onboarding step 4, coming
+   * back to a city that was already picked).
+   */
+  initialQuery?: string;
   /** Where to rank results around, when the caller has a centre. Only ranks; nothing is excluded. */
   bias?: Point;
   onPick: (place: ResolvedPlace) => void;
@@ -38,8 +44,8 @@ function newSessionToken(): string | undefined {
   return typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : undefined;
 }
 
-export function usePlaceSearch({ mode, bias, onPick }: Args): PlaceSearch {
-  const [query, setQuery] = useState("");
+export function usePlaceSearch({ mode, bias, initialQuery, onPick }: Args): PlaceSearch {
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [phase, setPhase] = useState<SearchPhase>("idle");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -51,7 +57,7 @@ export function usePlaceSearch({ mode, bias, onPick }: Args): PlaceSearch {
   const answers = useRef(new Map<string, PlaceSuggestion[]>());
   const sessionToken = useRef<string | undefined>(undefined);
   /** The text we filled in ourselves after a pick: it is the answer, not a new question. */
-  const settled = useRef<string | null>(null);
+  const settled = useRef<string | null>(initialQuery ?? null);
 
   // The values the async calls read, so neither one re-runs the search.
   const biasKey = bias ? `${bias.latitude},${bias.longitude}` : "";

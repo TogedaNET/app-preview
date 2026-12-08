@@ -21,6 +21,8 @@ type Props = {
   placeholder: string;
   /** The id the caller's own `<label htmlFor>` points at. */
   inputId: string;
+  /** The place the caller already has, by name: the field opens showing it, already picked. */
+  initialQuery?: string;
   disabled?: boolean;
   /** The caller's input classes, so the field matches the form it sits in. */
   inputClassName?: string;
@@ -38,11 +40,12 @@ export function PlaceSearch({
   onClear,
   placeholder,
   inputId,
+  initialQuery,
   disabled = false,
   inputClassName = "",
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [picked, setPicked] = useState(false);
+  const [picked, setPicked] = useState(initialQuery !== undefined && initialQuery !== "");
   /** Escape closes the list and keeps the text; the next keystroke opens it again. */
   const [dismissed, setDismissed] = useState(false);
   const [highlightAt, setHighlight] = useState(-1);
@@ -51,6 +54,7 @@ export function PlaceSearch({
   const search = usePlaceSearch({
     mode,
     bias,
+    initialQuery,
     onPick: (place) => {
       setPicked(true);
       onPick(place);

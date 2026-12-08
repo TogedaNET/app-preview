@@ -14,8 +14,8 @@ import { clientIp, hit } from "~/lib/http/rate-limit";
 import { loginPath } from "~/lib/links/returnTo";
 import { legacyRedirect } from "~/lib/links/urls";
 
-/** Pages that need a signed-in person; a signed-out visit goes to /login and comes back. None yet. */
-const SIGNED_IN_PATHS: readonly string[] = [];
+/** Pages that need a signed-in person; a signed-out visit goes to /login and comes back. */
+const SIGNED_IN_PATHS: readonly string[] = ["/onboarding"];
 
 const REFRESH_WINDOW_SECONDS = env.SESSION_REFRESH_WINDOW_SECONDS ?? 120;
 /** Refresh attempts per IP per minute (the budget the old /api/auth/refresh route had). */
@@ -76,6 +76,9 @@ export async function middleware(req: NextRequest) {
   // Next.js takes the nonce from the request's CSP and puts it on every script it renders.
   const headers = new Headers(req.headers); // with the cookie changes above
   headers.set("content-security-policy", csp);
+  // A layout is not given the path it is rendering, and the onboarding gate in `(main)/layout.tsx`
+  // needs it to say where to come back to (ticket 1.5).
+  headers.set("x-pathname", pathname + search);
   const res = withCsp(NextResponse.next({ request: { headers } }), csp);
   if (outcome?.kind === "refreshed") {
     sessionCookies.set(res.cookies, {

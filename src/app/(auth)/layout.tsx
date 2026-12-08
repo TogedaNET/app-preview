@@ -2,8 +2,9 @@ import { Suspense } from "react";
 import { AuthPagesFlow } from "~/features/auth/components/AuthFlowProvider";
 
 /**
- * The sign-in pages (ticket 1.1: login, register, verify, forgot password; onboarding joins them in
- * 1.5): a centred column, no navigation.
+ * The sign-in pages (ticket 1.1: login, register, verify, forgot password): a centred column, no
+ * navigation. Onboarding is **not** one of them — it is a `(focus)` route (ticket 1.5), because it
+ * is a task a signed-in person has to finish, not a way in.
  *
  * The flow provider lives **here**, not on each page, so moving from `/register` to `/verify` keeps
  * the email and password in memory while the URL stays clean — a layout survives a client-side

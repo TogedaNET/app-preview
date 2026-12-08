@@ -11,6 +11,9 @@ export const usersService = (client: ApiClient) => ({
       client.GET("/users/{userId}", { params: { path: { userId } } }),
     ),
 
+  /** Has this account finished onboarding? The gate in `(main)/layout.tsx` asks (ticket 1.5). */
+  hasBasicInfo: () => unwrap("hasBasicInfo", client.GET("/users/hasBasicInfo", {})),
+
   addBasicInfo: (body: Schemas["UserDto"]) =>
     unwrap("addBasicInfo", client.POST("/users/addBasicInfo", { body })),
 

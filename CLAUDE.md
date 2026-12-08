@@ -7,7 +7,7 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ROADMAP.md`: every iOS feature as staged tickets.
 - `START-HERE.md`: for a developer new to the project: setup, what to ask the owner for, the Stage 1 order, and the traps.
 
-**Status (2026-12-07): Stage 0 is done and merged into `feature/web-app`; Stage 1 is under way.** What each ticket left:
+**Status (2026-12-08): Stage 0 is done and merged into `feature/web-app`; Stage 1 is under way.** What each ticket left:
 - **0.1**: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
 - **0.2**:
   - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
@@ -62,7 +62,15 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - the password rules are one copy in `src/lib/validation/password.ts`, with iOS's exact 30-character class, shared by the forms and the routes' zod schemas;
   - the email-updates choice lives in an httpOnly cookie for 24 hours, written by `/api/auth/verify` after the sign-in succeeds and read back by `/api/users/me/profile` only for that account, which then deletes it. Never localStorage, never a body field;
   - forgot password is one route pair: the two prechecks on the backend, `ForgotPassword`/`ConfirmForgotPassword` straight to Cognito (the backend's version puts the new password in a query string), 3/min per IP on the check;
-  - new primitives: `Field` and `Tabs`, plus `buttonClasses()` and `Button`'s `softDisabled`. `Switch` moved to 1.5 and `TextArea` to 1.6.
+  - new primitives: `Field` and `Tabs`, plus `buttonClasses()` and `Button`'s `softDisabled`. `TextArea` moved to 1.6; 1.5 built `Checkbox` where `Switch` was expected.
+- **1.5** (`web/1.5-onboarding`):
+  - `/onboarding` is the eight steps a new account answers before it can use the app: one `(focus)` route, eight step components, the step pushed to the address so Back walks them. The answers live only in memory, so a reload starts again at step 1, and each step opens on its own first control;
+  - the gate has two halves, both from `hasBasicInfo`: `(main)/layout.tsx` on the server (`features/onboarding/server/profile-status.ts`, which **fails open** — a backend that cannot answer must not lock anyone out) and `AccountChecks` in the browser. The middleware gained `SIGNED_IN_PATHS` and now sets `x-pathname`, because a layout is not told which page it is wrapping;
+  - the two catalogues live in `src/lib/catalog/` (129 interests, each with the `category` the backend stores; 152 occupations) and the shared field rules in `src/lib/validation/profile.ts` — both in `lib/`, because the route's zod schema shares them with the forms. The old name and birth-date rules in `features/auth/logic/validation.ts` are gone, two bugs with them;
+  - Apple's name reaches step 1 in an httpOnly cookie. `features/auth/logic/apple-name.ts` and `features/auth/server/apple-name.ts` are **ticket 1.2's files, written here** because 1.2 is blocked on B1: 1.2 writes the cookie on a first Apple sign-in, `/onboarding` reads it and `/api/users/me/profile` clears it. **1.2 must use these two files, not write a second copy**;
+  - a join that was interrupted by sign-up resumes: `src/hooks/usePendingJoin.ts` writes `?join=1` and `returnTo` brings it back, so the sheet re-opens. It carries only "open the sheet" — the person still confirms — and the club's one-tap free join is deliberately left out;
+  - `ProfileSetupModal` is gone, and with it the last of `AuthModal`;
+  - still unsent: `deviceType`, until **B4** adds `WEB` to the spec's enum.
 
 ## Working rules (shared with iOS)
 

@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
+import { Checkbox } from "~/components/ui/Checkbox";
 import { Field } from "~/components/ui/Field";
-import { Icon } from "~/components/ui/Icon";
 import { authApi } from "~/lib/app-api/auth";
 import { DIRECT_MARKETING_AGREEMENT } from "~/lib/links/legal";
 import { hasWhitespace, isValidPassword, passwordsMatch } from "~/lib/validation/password";
@@ -113,36 +113,19 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void
 
       <PasswordChecklist password={password} showErrors={submitted} />
 
-      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug text-fg-muted">
-        <input
-          type="checkbox"
-          checked={subToEmail}
-          onChange={(event) => setSubToEmail(event.target.checked)}
-          className="peer sr-only"
-        />
-        {/* The box is drawn, so the ring has to follow the hidden input's focus (`peer-*`). */}
-        <span
-          aria-hidden
-          className={`mt-px flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-focus ${
-            subToEmail ? "border-primary bg-primary text-on-primary" : "border-hairline-strong bg-fill"
-          }`}
+      <Checkbox checked={subToEmail} onChange={setSubToEmail}>
+        I agree to receive email updates from Togeda about events, products, apps, news, and other
+        information included in our{" "}
+        <a
+          href={DIRECT_MARKETING_AGREEMENT}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="font-medium text-fg-soft underline underline-offset-2 hover:text-fg"
         >
-          {subToEmail && <Icon name="check" className="h-3 w-3" strokeWidth={3} />}
-        </span>
-        <span>
-          I agree to receive email updates from Togeda about events, products, apps, news, and other
-          information included in our{" "}
-          <a
-            href={DIRECT_MARKETING_AGREEMENT}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="font-medium text-fg-soft underline underline-offset-2 hover:text-fg"
-          >
-            Direct Marketing Agreement
-          </a>
-          .
-        </span>
-      </label>
+          Direct Marketing Agreement
+        </a>
+        .
+      </Checkbox>
 
       {(error || google.error) && <Banner tone="error">{error || google.error}</Banner>}
 

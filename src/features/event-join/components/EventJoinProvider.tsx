@@ -13,6 +13,7 @@ import { type EventPageButton, type JoinPage, eventPageButton, outcomeAfter, rem
 import { withViewer } from "../logic/viewer";
 import { AuthDialog } from "~/features/auth/components/AuthDialog";
 import { useHasProfile } from "~/features/auth/hooks/useHasProfile";
+import { usePendingJoin } from "~/hooks/usePendingJoin";
 import { useSession } from "~/lib/session/SessionProvider";
 import { ContactOrganizerModal, StoreModal, useOpenInApp } from "~/components/app-store/StoreModal";
 import { Toast } from "~/components/ui/Toast";
@@ -89,6 +90,8 @@ export function EventJoinProvider({
   const [showAuth, setShowAuth] = useState(false);
   const hasProfile = useHasProfile();
   const [pending, setPending] = useState<{ kind: "open" } | null>(null);
+  /** The same request, written into the address so it survives onboarding (ticket 1.5). */
+  const pendingJoin = usePendingJoin();
   const [contact, setContact] = useState(false);
   const { openInApp, showStore, closeStore } = useOpenInApp("event", postId);
 
@@ -144,25 +147,37 @@ export function EventJoinProvider({
     if (preparing) return;
     if (!signedIn) {
       setPending({ kind: "open" });
+      // A brand-new account leaves this page for /onboarding, where memory does not reach.
+      pendingJoin.remember();
       setShowAuth(true);
       return;
     }
     void openNow();
-  }, [preparing, signedIn, openNow]);
+  }, [preparing, signedIn, openNow, pendingJoin]);
+
+  // Coming back from onboarding: the page is new, so the request is read from the address.
+  useEffect(() => {
+    if (pendingJoin.wanted) setPending({ kind: "open" });
+  }, [pendingJoin.wanted]);
 
   // Signed in: once the sign-in panel closes and this viewer is known, open the sheet they asked
-  // for. A brand-new account finishes its profile first (`AccountChecks`), so the sheet never opens
-  // underneath the About-you step (Rule 33).
+  // for. A brand-new account is sent to /onboarding first (`AccountChecks`), so the sheet never
+  // opens over a half-made account (1.5 Rule 34).
+  //
+  // It only *opens* the sheet: nothing here joins anything, whether the request came from memory or
+  // from the address.
   useEffect(() => {
     if (showAuth || !pending) return;
     if (!signedIn) {
       setPending(null);
+      pendingJoin.forget();
       return;
     }
     if (!viewerReady || hasProfile !== "yes") return;
     setPending(null);
+    pendingJoin.forget();
     void openNow();
-  }, [showAuth, pending, signedIn, viewerReady, hasProfile, openNow]);
+  }, [showAuth, pending, signedIn, viewerReady, hasProfile, openNow, pendingJoin]);
 
   /** Back from a Stripe redirect: wait for the webhook, then the welcome or the result. */
   const finishReturn = useCallback(async () => {

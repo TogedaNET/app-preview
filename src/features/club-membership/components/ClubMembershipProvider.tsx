@@ -10,6 +10,7 @@ import type { ClubStatusResponse, MembershipTier } from "~/lib/app-api/types/clu
 import { banMessage } from "~/lib/app-api/errors";
 import { AuthDialog } from "~/features/auth/components/AuthDialog";
 import { useHasProfile } from "~/features/auth/hooks/useHasProfile";
+import { usePendingJoin } from "~/hooks/usePendingJoin";
 import { useSession } from "~/lib/session/SessionProvider";
 import { MembershipSheet, type MembershipSheetContext } from "./MembershipSheet";
 import type { PublicClub } from "./parts";
@@ -77,6 +78,8 @@ export function ClubMembershipProvider({
   const [pending, setPending] = useState<
     { kind: "join" } | { kind: "open"; preselectTierId: string | null } | { kind: "priceChange"; tierId: string } | null
   >(null);
+  /** The same request, written into the address so it survives onboarding (ticket 1.5). */
+  const pendingJoin = usePendingJoin();
   const onChanged = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: clubStatusQuery(club.id).queryKey });
     router.refresh();
@@ -98,12 +101,14 @@ export function ClubMembershipProvider({
     (preselectTierId?: string | null) => {
       if (!isAuthenticated) {
         setPending({ kind: "open", preselectTierId: preselectTierId ?? null });
+        // A brand-new account leaves this page for /onboarding, where memory does not reach.
+        pendingJoin.remember();
         setShowAuth(true);
         return;
       }
       openNow(preselectTierId ?? null);
     },
-    [isAuthenticated, openNow],
+    [isAuthenticated, openNow, pendingJoin],
   );
 
   const join = useCallback(
@@ -138,22 +143,31 @@ export function ClubMembershipProvider({
     void join();
   }, [isAuthenticated, join]);
 
+  // Coming back from onboarding: the page is new, so the request is read from the address. Only
+  // "open the sheet" travels that way — never the one-tap free join, which would otherwise complete
+  // itself minutes later, on a page the person has not seen since (1.5).
+  useEffect(() => {
+    if (pendingJoin.wanted) setPending({ kind: "open", preselectTierId: null });
+  }, [pendingJoin.wanted]);
+
   // Signed in: once the sign-in window closes and this viewer's status is known, do what they pressed.
   // Closed without signing in: forget it.
   useEffect(() => {
     if (showAuth || !pending) return;
     if (!isAuthenticated) {
       setPending(null);
+      pendingJoin.forget();
       return;
     }
-    // A brand-new account finishes its profile first (Rule 33).
+    // A brand-new account is sent to /onboarding first (1.5 Rule 34).
     if (!statusReady || hasProfile !== "yes") return;
     const action = pending;
     setPending(null);
+    pendingJoin.forget();
     if (action.kind === "join") void join();
     else if (action.kind === "open") openNow(action.preselectTierId);
     else setSheet({ kind: "club", open: "priceChange", priceChangeTierId: action.tierId });
-  }, [showAuth, pending, isAuthenticated, statusReady, hasProfile, join, openNow]);
+  }, [showAuth, pending, isAuthenticated, statusReady, hasProfile, join, openNow, pendingJoin]);
 
   // URL triggers run once: at once when signed out, after the status is known when signed in.
   const handledTrigger = useRef(false);

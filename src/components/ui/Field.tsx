@@ -26,7 +26,11 @@ export type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "ari
   ref?: Ref<HTMLInputElement>;
 };
 
-const INPUT =
+/**
+ * The text-input look, for the few fields a primitive cannot own: `PlaceSearch` renders its own
+ * `<input>` because it is a combobox. One copy, so those fields match `Field`'s exactly.
+ */
+export const INPUT_CLASSES =
   "w-full rounded-xl border bg-fill px-4 py-3 text-sm text-fg placeholder-fg-faint outline-none transition-colors focus:bg-fill-strong focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Field({
@@ -58,7 +62,7 @@ export function Field({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`${INPUT} ${error ? "border-red-500/50 focus:border-red-500/70" : "border-hairline focus:border-fg/30"} ${trailing ? "pr-12" : ""}`}
+          className={`${INPUT_CLASSES} ${error ? "border-red-500/50 focus:border-red-500/70" : "border-hairline focus:border-fg/30"} ${trailing ? "pr-12" : ""}`}
           {...rest}
         />
         {trailing && (

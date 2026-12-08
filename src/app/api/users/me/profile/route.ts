@@ -5,6 +5,7 @@ import {
   EMAIL_CHOICE_COOKIE,
   readEmailChoiceCookie,
 } from "~/features/auth/server/email-choice";
+import { clearAppleNameCookie } from "~/features/auth/server/apple-name";
 import { defineRoute } from "~/lib/http/defineRoute";
 import { profileRequestSchema } from "~/lib/app-api/schemas/auth";
 import type { SuccessResponse } from "~/lib/app-api/types/common";
@@ -18,6 +19,10 @@ import type { SuccessResponse } from "~/lib/app-api/types/common";
  * (`RegistrationViewModel.swift:218-239`). A consent record the client could assert in a request
  * body would be worth nothing. No cookie, another account's cookie, or a tampered one all mean
  * unsubscribed (`logic/email-subscription.ts`, iOS's four test cases).
+ *
+ * The name Apple returned on a first sign-in travels the same way, and `/onboarding` has already
+ * read it to fill in step 1 (ticket 1.5). This route only clears it: a name, unlike consent, is the
+ * person's to state, and what they left in the field is what gets validated and saved.
  */
 export const POST = defineRoute({
   rateLimit: { key: "users:me:profile", perMinute: 10 },
@@ -29,6 +34,8 @@ export const POST = defineRoute({
     const res = NextResponse.json<SuccessResponse>({ success: true });
     // Used, so it goes, whatever it said: the choice belongs to this one profile creation.
     clearEmailChoiceCookie(res.cookies);
+    // Used or not, it belonged to this one profile creation.
+    clearAppleNameCookie(res.cookies);
     return res;
   },
   errors: { fallback: "Failed to create profile", forwardMessage: false, conflictIsSuccess: true },

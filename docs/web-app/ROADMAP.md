@@ -51,7 +51,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 1.2 | `apple-sign-in` | M | 1.1, B1 | | Sign in with Apple on the web |
 | 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
 | 1.4 | `places` | M | 0.4 | ✓ | City and place search and reverse geocoding, through our own `/api/places/*` routes |
-| 1.5 | `onboarding` | L | 1.1, 1.3, 1.4, B4 | | Profile completion steps → `addBasicInfo` |
+| 1.5 | `onboarding` | L | 1.1, 1.3, 1.4, B4 | ✓ | Profile completion steps → `addBasicInfo` |
 | 1.6 | `account-block` | M | 1.1, 0.9 | | Blocked cover, case status, appeal |
 | 1.7 | `my-profile` | M | 1.5 | | The Profile tab |
 | 1.8 | `edit-profile` | M | 1.7 | | Edit profile, birthday once, socials, email updates |
@@ -291,7 +291,7 @@ Tokens move out of JavaScript (ARCHITECTURE §4).
 - **Done** on `web/0.6-design-tokens` (spec: `ios-port/design-tokens/SPEC.md`).
   - **Decided 2026-12-03:**
     - 23 role tokens (ARCHITECTURE §8), so nothing on screen moved; a one-off alpha uses `fg/<n>`;
-    - only the primitives with users now: `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon`, `states/NotFound`. The rest is built by the ticket that first uses it: `Avatar` and `Menu` in 0.7, the error states in 0.8, `Field` and `Tabs` in 1.1, `Switch` in 1.5, `TextArea` in 1.6, skeleton shapes in 2.1, 3.1 and 3.3;
+    - only the primitives with users now: `Card`, `Section`, `Tag`, `Divider`, `NoticeList`, `SuccessCheck`, `BrandIcon`, `states/NotFound`. The rest is built by the ticket that first uses it: `Avatar` and `Menu` in 0.7, the error states in 0.8, `Field` and `Tabs` in 1.1, `Checkbox` in 1.5 (where `Switch` was expected; see 1.5), `TextArea` in 1.6, skeleton shapes in 2.1, 3.1 and 3.3;
     - two merges changed a few pixels: the sign-in modal's spinners are the shared `Spinner`, and the ticket list's empty and failed states are `EmptyState`.
   - **What changed on the way:**
     - `NoticeBlock` stays in club-membership: it ports TierCheckoutView's private `infoBlock`, not iOS `NoticeList`;
@@ -430,7 +430,7 @@ The `/onboarding` steps, in iOS order. Each step is a page of one flow with a pr
 |---|---|---|
 | 1 | name | first and last ≥3 characters, letters only; Apple pre-fills |
 | 2 | birth date | DD/MM/YYYY, ≥18, ≤120; sent as noon UTC (`DateHelpers`) |
-| 3 | gender | plus a "visible" toggle — **`Switch`'s first caller**, so 1.5 builds it (moved here from 1.1) |
+| 3 | gender | plus a "visible" tick box — **`Checkbox`'s first caller**, so 1.5 built it. Not `Switch`: iOS draws `checkmark.square.fill`, and a switch would say the setting applies at once when it is really part of the form |
 | 4 | city | city plus country (`places`) |
 | 5 | occupation | ≤50 characters, with autocomplete from iOS `occupations` |
 | 6 | photos | ≥1 of 6 |
@@ -440,8 +440,16 @@ The `/onboarding` steps, in iOS order. Each step is a page of one flow with a pr
 - **Submit:** `addBasicInfo` with `subToEmail` from 1.1 — the route already reads that choice from its own cookie and clears it, so the step sends no `subToEmail` field of its own. The device type waits on B4.
 - **The gate:** `(main)/layout.tsx` sends signed-in users without basic info here (`hasBasicInfo`), and `SIGNED_IN_PATHS` in `src/middleware.ts` gets its first entries (1.1 needed none).
 - **It replaces `ProfileSetupModal`** (`features/auth/components/`), which is what 1.1 left of `AuthModal`: the same fields, still on the old `inputCls` strings rather than `Field`, with 1.3's photo picker and 1.4's city field inside it. Delete it here.
-- **One thing to carry across:** today a signed-out visitor who presses Join signs in over the event page and the join sheet opens by itself, because the pending action sits in React state next to the page (`useHasProfile` holds it back until the profile exists). Once the profile step becomes a route, that state is lost on the navigation — either carry the pending action across `/onboarding`, or accept that a brand-new account lands back on the event and presses Join once more.
+- **The pending join is carried across** (the owner's call, 8 December 2026): `src/hooks/usePendingJoin.ts` writes `?join=1` beside the event or club when the auth dialog opens for an action that only *opens* a sheet, and `returnTo` brings it back after the eight steps, so the sheet re-opens where the person left off. It carries nothing but "open the sheet" — they still confirm — and the club's one-tap free join is left out on purpose, because re-opening that would be joining.
 - **iOS:** `Authentication/Registartion/Registration*View.swift`, `RegistrationViewModel.swift`, `Helpers/Checkers.swift`.
+
+**What 1.5 left** (`web/1.5-onboarding`):
+- `/onboarding` is one `(focus)` route with eight step components, the step pushed to the address so Back walks the steps; the answers live only in memory, so a reload starts again at step 1, and each step opens on its own first control.
+- The gate is in two halves: `(main)/layout.tsx` on the server (`hasBasicInfo`, which fails open) and `AccountChecks` in the browser, both sending people to `/onboarding?returnTo=…`. The middleware gained `SIGNED_IN_PATHS` and sets `x-pathname`, because a layout is not told which page it is wrapping.
+- The two catalogues are in `src/lib/catalog/` (129 interests with their category, 152 occupations) and the shared field rules in `src/lib/validation/profile.ts` — both in `lib/`, because the route's zod schema shares them.
+- Apple's name arrives in an httpOnly cookie: `features/auth/logic/apple-name.ts` and `server/apple-name.ts` are **1.2's files, written here** because 1.2 is blocked on B1. 1.2 must use them, not write a second copy.
+- `ProfileSetupModal` is gone, and with it the last of `AuthModal`.
+- `deviceType` is still unsent: there is no `WEB` in the spec's enum until **B4**.
 
 ### 1.6 · Account block · `account-block`
 
