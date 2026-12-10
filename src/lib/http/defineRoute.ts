@@ -8,7 +8,7 @@ import { sessionCookies } from "~/lib/auth/cookies";
 import { readSession } from "~/lib/auth/session";
 import type { VerifiedUser } from "~/lib/auth/verify-jwt";
 import { clientIp, hit } from "./rate-limit";
-import { badRequest, routeError, validate } from "./route-helpers";
+import { badRequest, type BlockedBy, routeError, validate } from "./route-helpers";
 
 type Schema<T> = ZodType<T, ZodTypeDef, unknown>;
 
@@ -93,6 +93,7 @@ async function readInput<P, Q, B>(
 async function answer(
   key: string,
   errors: Common<unknown, unknown, unknown>["errors"],
+  blockedBy: BlockedBy,
   call: () => Promise<Response>,
 ): Promise<Response> {
   try {
@@ -103,7 +104,7 @@ async function answer(
     if (!(err instanceof TogedaApiError)) {
       console.error(`[api] ${key} failed: ${err instanceof Error ? `${err.name}: ${err.message}` : "unknown error"}`);
     }
-    return routeError(err, errors.fallback, { forwardMessage: errors.forwardMessage });
+    return routeError(err, errors.fallback, { forwardMessage: errors.forwardMessage, blockedBy });
   }
 }
 
@@ -113,7 +114,10 @@ async function respond<P, Q, B>(def: RouteDefinition<P, Q, B>, req: NextRequest,
     const input = await readInput(def, req, context);
     if (input instanceof Response) return input;
     const handler = def.handler;
-    return answer(def.rateLimit.key, def.errors, () => handler({ ...input, api: publicApi(), user: null }));
+    // No session to name, so a block recorded here carries the case alone (Google sign-in's 403).
+    return answer(def.rateLimit.key, def.errors, { cookies: req.cookies }, () =>
+      handler({ ...input, api: publicApi(), user: null }),
+    );
   }
 
   // Verified locally (cached keys), so the limit can count per person before any backend call.
@@ -125,7 +129,9 @@ async function respond<P, Q, B>(def: RouteDefinition<P, Q, B>, req: NextRequest,
   if (input instanceof Response) return input;
   const handler = def.handler;
   const api = createTogedaApi({ kind: "user", token: session.accessToken });
-  return answer(def.rateLimit.key, def.errors, () => handler({ ...input, api, user: session.user }));
+  return answer(def.rateLimit.key, def.errors, { cookies: req.cookies, userId: session.user.username }, () =>
+    handler({ ...input, api, user: session.user }),
+  );
 }
 
 /**
@@ -136,7 +142,8 @@ async function respond<P, Q, B>(def: RouteDefinition<P, Q, B>, req: NextRequest,
  * 3. 401 when the route needs a session and there is none;
  * 4. zod on the path segments, the query and the JSON body (400);
  * 5. the handler;
- * 6. a thrown error becomes its answer through `routeError` (bans, blocks, 409, 5xx);
+ * 6. a thrown error becomes its answer through `routeError` (bans, blocks, 409, 5xx); a block also
+ *    records the case in its own cookie and clears the session there (ticket 1.6);
  * 7. `Cache-Control: private, no-store` on every answer: all of them are per person or about sign-in.
  */
 export function defineRoute<P = undefined, Q = undefined, B = undefined>(def: RouteDefinition<P, Q, B>) {

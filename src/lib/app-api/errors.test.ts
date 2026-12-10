@@ -50,6 +50,12 @@ describe("banMessage", () => {
     expect(isAccountBlocked(fail(403, "TIER_SUBSCRIPTION_REQUIRED"))).toBe(false);
     expect(isAccountBlocked(blocked(401, "ACCOUNT_BANNED", "case-1"))).toBe(false);
   });
+  // iOS guards the same way (AuthService.swift:112: an empty caseId is not a block), because
+  // without a case number the blocked page has nothing to show and nothing to appeal against.
+  it("needs a case number worth keeping, not just the field", () => {
+    expect(isAccountBlocked(blocked(403, "ACCOUNT_BANNED", ""))).toBe(false);
+    expect(isAccountBlocked(blocked(403, "", "case-1"))).toBe(false);
+  });
 });
 
 const failWith = (status: number, data: { error?: string; code?: string }) => ({ ok: false as const, status, data });

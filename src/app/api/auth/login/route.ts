@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { loginRefusal } from "~/features/auth/logic/cognito-errors";
 import { refusedOrThrow } from "~/features/auth/server/refusal";
 import { cognitoInitiateAuth } from "~/lib/auth/cognito";
+import { recordSignIn } from "~/lib/auth/block-case";
 import { openSession } from "~/lib/auth/session";
 import { defineRoute } from "~/lib/http/defineRoute";
 import { loginSchema } from "~/lib/app-api/schemas/auth";
@@ -35,6 +36,10 @@ export const POST = defineRoute({
 
     const res = NextResponse.json<SignInResponse>({ success: true, user: session.user });
     session.setCookies(res.cookies);
+    // A different person may be at the keyboard, so the previous one's block case must not
+    // linger (ticket 1.6, iOS `AuthService.swift:251`). The email they signed in with stays,
+    // so an appeal they have to make later still carries one.
+    recordSignIn(res.cookies, body.email);
     return res;
   },
   errors: { fallback: "Login failed", forwardMessage: false },

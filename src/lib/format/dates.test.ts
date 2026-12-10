@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDateAndTime,
   formatDeadline,
   formatFullDate,
   formatLongDate,
@@ -58,5 +59,28 @@ describe("isToday", () => {
     expect(isToday(now.toISOString())).toBe(true);
     expect(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).toISOString())).toBe(false);
     expect(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12).toISOString())).toBe(false);
+  });
+});
+
+// iOS formatDateAndTime (Helpers/DateHelpers.swift:49-61). A fixed `now` is passed in rather than
+// faked globally, so these cases read the same in any time zone.
+describe("formatDateAndTime", () => {
+  const now = new Date(2026, 11, 8, 15, 30);
+
+  it("names today and tomorrow, with a 24-hour time", () => {
+    expect(formatDateAndTime(new Date(2026, 11, 8, 9, 5), now)).toBe("Today, 09:05");
+    expect(formatDateAndTime(new Date(2026, 11, 8, 0, 0), now)).toBe("Today, 00:00");
+    expect(formatDateAndTime(new Date(2026, 11, 9, 23, 0), now)).toBe("Tomorrow, 23:00");
+  });
+
+  it("writes any other day as dd.MM.yyyy", () => {
+    expect(formatDateAndTime(new Date(2027, 0, 2, 14, 30), now)).toBe("02.01.2027, 14:30");
+    expect(formatDateAndTime(new Date(2026, 11, 7, 8, 0), now)).toBe("07.12.2026, 08:00");
+  });
+
+  it("crosses a month and a year end rather than reading them as tomorrow", () => {
+    const newYearsEve = new Date(2026, 11, 31, 22, 15);
+    expect(formatDateAndTime(new Date(2027, 0, 1, 10, 0), newYearsEve)).toBe("Tomorrow, 10:00");
+    expect(formatDateAndTime(new Date(2027, 0, 2, 10, 0), newYearsEve)).toBe("02.01.2027, 10:00");
   });
 });

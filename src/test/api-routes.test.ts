@@ -9,6 +9,7 @@ import { eventsApi } from "~/lib/app-api/events";
 import { mediaApi } from "~/lib/app-api/media";
 import { participationApi } from "~/lib/app-api/participation";
 import { placesApi } from "~/lib/app-api/places";
+import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
 
 const API = resolve(__dirname, "../app/api");
@@ -77,6 +78,9 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
 
   ["uploadsApi.uploadPhoto", () => uploadsApi.uploadPhoto(new FormData()), "uploads/presign", "POST"],
   ["mediaApi.photo", () => mediaApi.photo(PHOTO_URL), "media/photo", "GET"],
+
+  ["blockedApi.getCase", () => blockedApi.getCase(), "blocked/case", "GET"],
+  ["blockedApi.appeal", () => blockedApi.appeal({ text: "please" }), "blocked/appeal", "POST", { text: "please" }],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */

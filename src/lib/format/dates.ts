@@ -47,6 +47,27 @@ export function formatFullDate(iso: string) {
   }).format(new Date(iso));
 }
 
+/** The same calendar day, in the time zone this runs in (iOS `Calendar.isDate(_:inSameDayAs:)`). */
+function sameDay(a: Date, b: Date): boolean {
+  return a.getDate() === b.getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+}
+
+/**
+ * "Today, 09:05", "Tomorrow, 23:00" or "02.01.2027, 14:30", in the viewer's time zone — iOS
+ * `formatDateAndTime` (`Helpers/DateHelpers.swift:49-61`), used for the blocked page's
+ * "Blocked until" row. 24-hour, as iOS's "HH:mm" is.
+ */
+export function formatDateAndTime(date: Date, now = new Date()): string {
+  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  if (sameDay(date, now)) return `Today, ${time}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (sameDay(date, tomorrow)) return `Tomorrow, ${time}`;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}.${month}.${date.getFullYear()}, ${time}`;
+}
+
 /** The date falls on today's calendar day, in the time zone this runs in. */
 export function isToday(iso: string) {
   const d = new Date(iso);

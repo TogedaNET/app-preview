@@ -71,6 +71,14 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - a join that was interrupted by sign-up resumes: `src/hooks/usePendingJoin.ts` writes `?join=1` and `returnTo` brings it back, so the sheet re-opens. It carries only "open the sheet" — the person still confirms — and the club's one-tap free join is deliberately left out;
   - `ProfileSetupModal` is gone, and with it the last of `AuthModal`;
   - still unsent: `deviceType`, until **B4** adds `WEB` to the spec's enum.
+- **1.6** (`claude/1-6-account-block`):
+  - an account block ends at `/blocked`: the case card (case number, blocked-until, email, the moderator's reason behind "Show more"), the appeal form, and the two five-minute countdowns, all ported from `BlockedDeviceView.swift`;
+  - detection already existed (`isAccountBlocked`, `routeError`); 1.6 adds what happens next. `routeError` now writes the `togeda_block` cookie and clears the session the moment a route meets `ACCOUNT_BANNED`/`DEVICE_BLOCKED` with a `caseId`, and the browser's `call()` fires `ACCOUNT_BLOCKED_EVENT` so `BlockGate` navigates;
+  - **the case id never goes in a URL.** It rides in `togeda_block`, an httpOnly cookie (`src/lib/auth/block-case.ts`), and so do the name, email and user id the appeal claims — captured by `/api/users/me` and the sign-in routes *before* a ban, because `BlockCaseStatusDto` carries none of them. Nobody can read a stranger's case or appeal as somebody else;
+  - **soft lock** (owner, 2026-12-08): the four sign-in pages bounce to `/blocked`; public event and club pages and `/` stay reachable, as for any signed-out visitor;
+  - the only way off the page is the backend reporting the case `active` — a failed read, a 404 or a 429 all keep the person there, as on iOS;
+  - B6 (device blocking on the web) blocks none of this: both backend operations are public and on prod. B6 would only add *enforcement*, and `ios-port/account-block/B6-BACKEND-TICKET.md` says so;
+  - new primitive: `TextArea` (`Field`'s multi-line sibling, with an `n / max` counter). `formatDateAndTime` joins `lib/format/dates`.
 
 ## Working rules (shared with iOS)
 
