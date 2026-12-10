@@ -1,4 +1,7 @@
-// Step 7's six sections and its search. Pure: no React.
+// The interest catalogue's six sections and its search. Pure: no React.
+//
+// Shared by onboarding's step 7 (ticket 1.5) and the Edit Profile screen (ticket 1.8) through
+// `components/entity/InterestsPicker`, which is why it sits in lib/ rather than in either slice.
 //
 // The nine bundled lists are shown as six sections, four of them two lists joined
 // (`RegistartionInterestsView.swift:56-113`). A section whose lists are both empty after a search

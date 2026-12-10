@@ -1,4 +1,7 @@
-// Step 5's suggestion list. Pure: no React.
+// The occupation suggestion list. Pure: no React.
+//
+// Shared by onboarding's step 5 (ticket 1.5) and Edit Profile (ticket 1.8) through
+// `components/entity/OccupationField`, which is why it sits in lib/ rather than in either slice.
 //
 // iOS filters the 152 bundled occupations on what has been typed and hides the list once the text
 // is exactly one of them (`RegistrationOccupationView.swift:20-38`, `:82`). Free text outside the

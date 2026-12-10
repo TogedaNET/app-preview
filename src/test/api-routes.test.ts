@@ -32,6 +32,29 @@ const profile = {
   interests: [],
 };
 
+/** A complete Edit Profile save (ticket 1.8): every field the form owns, all rules satisfied. */
+const profileEdits = {
+  firstName: "Ada",
+  lastName: "Lovelace",
+  occupation: "Developer",
+  gender: "FEMALE" as const,
+  visibleGender: true,
+  subToEmail: false,
+  location: { name: "London", address: "", city: "London", state: "England", country: "United Kingdom", latitude: 51.5, longitude: -0.12 },
+  interests: [
+    { name: "Hiking", icon: "\u{1F97E}", category: "Outdoors" },
+    { name: "Coffee", icon: "\u2615", category: "Food" },
+    { name: "Chess", icon: "\u265F", category: "Games" },
+    { name: "Cinema", icon: "\u{1F3AC}", category: "Culture" },
+    { name: "Running", icon: "\u{1F3C3}", category: "Sport" },
+  ],
+  profilePhotos: [PHOTO_URL],
+  details: {
+    bio: "Hello", education: null, personalityType: null, workout: null, relationshipStatus: null,
+    instagram: null, tiktok: null, x: null, linkedin: null, height: 170,
+  },
+};
+
 // [name, call, the route file it must reach, the method, the JSON body it must send]
 const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> = [
   ["authApi.getMe", () => authApi.getMe(), "users/me", "GET"],
@@ -95,6 +118,8 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["usersApi.unblockUser", () => usersApi.unblockUser("US1"), "users/me/blocked/[userId]", "DELETE"],
   ["usersApi.getSavedEvents", () => usersApi.getSavedEvents(0, 15), "users/me/saved", "GET"],
   ["usersApi.deleteAccount", () => usersApi.deleteAccount({ confirmation: "Martin Delete", feedback: "" }), "users/me/delete", "POST", { confirmation: "Martin Delete", feedback: "" }],
+  ["usersApi.saveProfileEdits", () => usersApi.saveProfileEdits(profileEdits), "users/me", "PATCH", profileEdits],
+  ["usersApi.updateBirthday", () => usersApi.updateBirthday({ birthDate: "1990-03-05" }), "users/me/birthday", "PATCH", { birthDate: "1990-03-05" }],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */

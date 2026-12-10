@@ -74,4 +74,25 @@ export const usersService = (client: ApiClient) => ({
   hasPaidPosts: () => unwrap("hasPaidPosts", client.GET("/users/posts/paid", {})),
 
   deleteUser: () => unwrap("deleteUser", client.DELETE("/users/", {})),
+
+  // --- Edit profile (ticket 1.8) ---
+
+  /** The one save from the Edit Profile screen. `birthDate` is not part of this body. */
+  patchUser: (body: Schemas["PatchUserDto"]) =>
+    unwrap("patchUser", client.PATCH("/users/updateUserInfo", { body })),
+
+  /**
+   * The one-time birthday change. Answers `SuccessDto`, and `success: false` means the backend
+   * declined without raising an error — the UI must show that rather than treat it as saved
+   * (iOS `EditProfileBirthdayView.swift:160-164`).
+   */
+  updateBirthday: (body: Schemas["UpdateBirthdayDto"]) =>
+    unwrap("updateBirthday", client.PATCH("/users/birthday", { body })),
+
+  /**
+   * Whether the birthday has already been used up: `success: true` means it has. Read server-side
+   * only, so there is no browser route for it.
+   */
+  hasBirthdayBeenEdited: () =>
+    unwrap("hasBirthdayBeenEdited", client.GET("/users/birthday/edited", {})),
 });

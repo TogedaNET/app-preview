@@ -22,6 +22,13 @@ export const MAX_NAME_LENGTH = 100;
 /** iOS `RegistrationOccupationView.swift:130`. */
 export const MAX_OCCUPATION_LENGTH = 50;
 
+/**
+ * Three characters, the same floor as a name. Edit Profile's Save gate requires it
+ * (`EditProfileView.swift:876`); onboarding's own step only asks for a non-empty value, so this is
+ * the stricter of the two rules and the one the edit screen and its route both use.
+ */
+export const MIN_OCCUPATION_LENGTH = 3;
+
 /** `UserDto.profilePhotos`: `minItems: 1`, `maxItems: 6`. */
 export const MIN_PHOTOS = 1;
 export const MAX_PHOTOS = 6;

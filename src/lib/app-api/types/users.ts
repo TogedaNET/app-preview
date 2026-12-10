@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Badge, BadgeSupply, BadgeTask, BaseLocation, Club, MiniUser, Post } from "~/lib/api/types";
-import type { changePasswordSchema, deleteAccountSchema, privacySchema } from "../schemas/users";
+import type { changePasswordSchema, deleteAccountSchema, patchProfileSchema, privacySchema } from "../schemas/users";
 
 // Our own /api/users/me routes for the profile: the types both sides check against.
 // Each route answers with NextResponse.json<T>() and ../users.ts returns the same T.
@@ -89,3 +89,18 @@ export type SavedEvent = Pick<Post, "id" | "title" | "status" | "participantsCou
 };
 
 export type SavedEventsResponse = PageResponse<SavedEvent>;
+
+// --- Edit profile (ticket 1.8) ---
+
+/**
+ * The birthday route's answer. Not `SuccessResponse`, whose `success` is the literal `true`: the
+ * backend can answer `success: false` without raising, and that is a real outcome the form shows
+ * iOS's retry copy for (`EditProfileBirthdayView.swift:160-164`).
+ */
+export type BirthdayResponse = { success: boolean };
+
+/** What `PATCH /api/users/me/birthday` accepts: `YYYY-MM-DD`, zero-padded. */
+export type BirthdayRequest = { birthDate: string };
+
+/** What `PATCH /api/users/me` accepts: the Edit Profile screen's own fields, nothing else. */
+export type PatchProfileRequest = z.input<typeof patchProfileSchema>;

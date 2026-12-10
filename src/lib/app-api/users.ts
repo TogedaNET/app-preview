@@ -5,7 +5,10 @@ import { call, postJson, q } from "./core";
 import type { AuthErrorResponse } from "./types/auth";
 import type { ErrorResponse, SuccessResponse } from "./types/common";
 import type {
+  BirthdayRequest,
+  BirthdayResponse,
   BlockedUsersResponse,
+  PatchProfileRequest,
   ChangePasswordRequest,
   DeleteAccountRequest,
   MeBadgesResponse,
@@ -67,4 +70,20 @@ export const usersApi = {
    */
   deleteAccount: (body: DeleteAccountRequest) =>
     call<SuccessResponse, ErrorResponse>("/api/users/me/delete", postJson(body)),
+
+  // --- Edit profile (ticket 1.8) ---
+
+  /**
+   * The one save from the Edit Profile screen. `null` in `details` means "clear this field"; the
+   * route turns it into an absent key, which is how iOS clears one.
+   */
+  saveProfileEdits: (body: PatchProfileRequest) =>
+    call<SuccessResponse>("/api/users/me", { ...postJson(body), method: "PATCH" }),
+
+  /**
+   * The one-time birthday change. `success: false` in a 200 is a refusal, not a save: the form shows
+   * iOS\'s retry copy for it.
+   */
+  updateBirthday: (body: BirthdayRequest) =>
+    call<BirthdayResponse>("/api/users/me/birthday", { ...postJson(body), method: "PATCH" }),
 };
