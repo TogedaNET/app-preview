@@ -481,6 +481,13 @@ Skeletons follow iOS `UserProfileSkeletonView`.
 
 **iOS:** `Core/ProfileView/View/ProfileView.swift`, `Tabs/*`, `ProfileViewModel.swift` (`BadgeTaskSelectionTests`).
 
+**Built** on `claude/1-7-my-profile-b811f9` (spec: `ios-port/my-profile/SPEC.md`). What the ticket found:
+- The badge **definition sheet has no iOS counterpart**: iOS's badge chips do nothing. On the web a chip that carries a `description` opens a sheet with the badge's title and that description; a chip without one is plain text, not a button.
+- `getFriends` is read **for its `listCount` only** — the list itself is 6.1's. Likewise `receivedRatingsForParticipatedEvents`, whose rows are 3.6's.
+- The screen needs **six** destinations, not the four the stats name: the Clubs strip's View All goes to `/user/[id]/clubs` (iOS `allUserGroups`), and Edit and Wallet have their own pages. All six are "coming to the web" stubs until 1.8, 1.9, 6.1, 3.6 and 5.1.
+- The strips' create buttons lead to `/create/event` and `/create/club` (the Create menu's own destinations), so Stage 5 replaces one pair of paths.
+- `BadgesTab` and `VerifyPhoneProfileTab` are commented out in `ProfileView` and were left out.
+
 ### 1.8 · Edit profile · `edit-profile`
 
 `/profile/edit`:

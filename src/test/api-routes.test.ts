@@ -11,6 +11,7 @@ import { participationApi } from "~/lib/app-api/participation";
 import { placesApi } from "~/lib/app-api/places";
 import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
+import { usersApi } from "~/lib/app-api/users";
 
 const API = resolve(__dirname, "../app/api");
 
@@ -43,6 +44,11 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["authApi.checkPassword", () => authApi.checkPassword({ email: "a@b.co" }), "auth/password/check", "POST"],
   ["authApi.resetPassword", () => authApi.resetPassword({ email: "a@b.co", password: "Passw0rd!", code: "123456" }), "auth/password/reset", "POST"],
   ["authApi.logout", () => authApi.logout(), "auth/logout", "POST"],
+
+  ["usersApi.getMyStats", () => usersApi.getMyStats(), "users/me/stats", "GET"],
+  ["usersApi.getMyBadges", () => usersApi.getMyBadges(), "users/me/badges", "GET"],
+  ["usersApi.getMyEvents", () => usersApi.getMyEvents(0, 15), "users/me/events", "GET"],
+  ["usersApi.getMyClubs", () => usersApi.getMyClubs(0, 15), "users/me/clubs", "GET"],
 
   ["eventsApi.getEventStatus", () => eventsApi.getEventStatus("EV1"), "events/[eventId]/status", "GET"],
   ["eventsApi.getPostFees", () => eventsApi.getPostFees("EV1"), "events/[eventId]/fees", "GET"],

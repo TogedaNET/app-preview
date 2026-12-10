@@ -5,6 +5,13 @@ export const SITE_URL = "https://app.togeda.net";
 
 export type EntityKind = "event" | "club";
 
+/**
+ * iOS shares a profile on a different host from events and clubs: `api.togeda.net/in-app/user?id=`,
+ * which the backend answers itself (`Helpers/StringHelpers.swift:119-134`). Ticket 1.9 decides
+ * whether the web keeps that or points at its own `/user/<id>` page; until then this is parity.
+ */
+const PROFILE_SHARE_HOST = "https://api.togeda.net";
+
 function entityPath(kind: EntityKind, id: string): string {
   return `/${kind}/${encodeURIComponent(id)}`;
 }
@@ -15,13 +22,17 @@ export const eventPath = (id: string): string => entityPath("event", id);
 /** The club page: `/club/<id>`. */
 export const clubPath = (id: string): string => entityPath("club", id);
 
+/** A person's page: `/user/<id>` (ticket 1.9 builds it; its sub-pages exist as the profile's links). */
+export const userPath = (id: string): string => `/user/${encodeURIComponent(id)}`;
+
 /**
  * The share link (iOS createURLLink): the installed app opens it, otherwise this site renders the
- * page at that address. Every share and copy-link uses it. Profiles wait for 1.9, which decides
- * their host (iOS shares them on api.togeda.net).
+ * page at that address. Every share and copy-link uses it. A profile goes to iOS's own host, which
+ * the backend answers (see `PROFILE_SHARE_HOST`).
  */
-export function shareUrl(kind: EntityKind, id: string): string {
-  return `${SITE_URL}/in-app/${kind}?id=${encodeURIComponent(id)}`;
+export function shareUrl(kind: EntityKind | "user", id: string): string {
+  const host = kind === "user" ? PROFILE_SHARE_HOST : SITE_URL;
+  return `${host}/in-app/${kind}?id=${encodeURIComponent(id)}`;
 }
 
 /** The page's canonical address, whichever address it was opened at (share link, legacy, query values). */

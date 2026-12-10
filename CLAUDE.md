@@ -79,6 +79,17 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - the only way off the page is the backend reporting the case `active` — a failed read, a 404 or a 429 all keep the person there, as on iOS;
   - B6 (device blocking on the web) blocks none of this: both backend operations are public and on prod. B6 would only add *enforcement*, and `ios-port/account-block/B6-BACKEND-TICKET.md` says so;
   - new primitive: `TextArea` (`Field`'s multi-line sibling, with an `n / max` counter). `formatDateAndTime` joins `lib/format/dates`.
+  - new primitives: `Field` and `Tabs`, plus `buttonClasses()` and `Button`'s `softDisabled`. `Switch` moved to 1.5 and `TextArea` to 1.6.
+- **1.7** (`claude/1-7-my-profile-b811f9`), your own profile at `/profile`:
+  - the screen is `features/profile/components/MyProfile.tsx`: five reads that each draw as they land, the way iOS fills the page. `me` failing shows the page's error state; a failed strip says so with a Try again, and never falls through to "No events", which would read as lost data; the badge chips and task card are absent on failure, as iOS leaves them;
+  - **every page in `(main)` that shows a person their own data turns a signed-out visitor away itself** — the layout only swaps the navigation for a slim bar. `requireSession(path)` (`src/lib/auth/session.ts`) is that guard; 1.10 found the gap on `/settings`;
+  - its data comes from four grouped routes, `/api/users/me/{stats,badges,events,clubs}`. **No route takes a user id** — every one reads `user.sub` — so none can be pointed at someone else, and the event and club rows are cut down to `EventCardData` / `ClubCardData` on the server, leaving other people's details, descriptions and exact coordinates behind;
+  - ported rules live in `features/profile/logic/`: `badge-task` (iOS's six `BadgeTaskSelectionTests` cases, verbatim), `about`, `socials`, `cards`;
+  - new shared blocks: `EventCard` and `ClubCard` (`features/feed/components/`, the compact photo card both the profile and the feed use), `ShareSheet` (`features/sharing/`), `ExpandableText` (`components/entity/`), `tagClasses()` on `Tag`, and `ImageGallery`'s `aspect` prop. `dateAndTime` moved down to `lib/format/dates.ts`, where both the join sheets and the cards reach it;
+  - six destinations now exist as "coming to the web" stubs: `/profile/edit`, `/settings/wallet`, `/user/[userId]/{events,clubs,friends,reviews}`;
+  - nothing on the page writes: every control is a link, a photo viewer, a sheet or a clipboard copy;
+  - `Menu` hands focus back to its button before an action runs, so a dialog the action opens has
+    somewhere to return it (the gear's Share is the first such row).
 
 ## Working rules (shared with iOS)
 

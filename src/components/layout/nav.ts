@@ -35,10 +35,14 @@ export const TAB_BAR: readonly NavSlot[] = ["home", "map", "create", "chats", "p
 /** The rail and sidebar; Settings sits apart at the bottom (ARCHITECTURE §8). */
 export const SIDE_NAV: readonly NavSlot[] = ["home", "search", "map", "chats", "notifications", "create", "profile"];
 
-/** The Create (+) menu (CreateMenuPopup.swift:24-29); the flows come with 5.4 and 5.6. */
+/** Where the Create (+) menu leads; the flows themselves come with 5.4 and 5.6. */
+export const CREATE_EVENT_PATH = "/create/event";
+export const CREATE_CLUB_PATH = "/create/club";
+
+/** The Create (+) menu (CreateMenuPopup.swift:24-29). */
 export const CREATE_ITEMS: readonly MenuItem[] = [
-  { label: "Create Event", icon: "calendar", href: "/create/event" },
-  { label: "Create Club", icon: "user-group", href: "/create/club" },
+  { label: "Create Event", icon: "calendar", href: CREATE_EVENT_PATH },
+  { label: "Create Club", icon: "user-group", href: CREATE_CLUB_PATH },
 ];
 
 /** Home is active only on `/`; every other destination on its path and below. */

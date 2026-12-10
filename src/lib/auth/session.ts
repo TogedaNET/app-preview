@@ -1,7 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { redirect } from "next/navigation";
 import type { SessionUser } from "~/lib/app-api/types/auth";
+import { loginPath } from "~/lib/links/returnTo";
 import type { CognitoTokens } from "./cognito";
 import { type CookieWriter, sessionCookies } from "./cookies";
 import { refusedTokenClaims, type VerifiedUser, verifyAccessToken } from "./verify-jwt";
@@ -24,6 +26,18 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const store = await cookies();
   return readSession(store.get(sessionCookies.names.access)?.value);
 });
+
+/**
+ * A page that needs an account: a signed-out visitor is sent to sign in and brought back to `path`.
+ *
+ * The `(main)` layout only swaps the navigation for a slim bar, so the group itself turns nobody
+ * away — every page in it that shows a person their own data has to say so itself (CLAUDE.md
+ * § URLs: signed-out visitors get the event and club pages and the welcome page, nothing else).
+ * Ticket 1.10 found this the hard way on `/settings`.
+ */
+export async function requireSession(path: string): Promise<void> {
+  if (!(await getSession())) redirect(loginPath(path));
+}
 
 /** What the browser is told about the session: who, never the token. */
 export const toSessionUser = (user: VerifiedUser): SessionUser => ({ id: user.username });

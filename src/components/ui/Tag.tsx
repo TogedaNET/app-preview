@@ -2,6 +2,17 @@ import type { ReactNode } from "react";
 
 const BASE = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium";
 
+/** The plain chip's look: `Tag` without a toggle, and what `tagClasses` hands out. */
+const TAG = `${BASE} bg-fill text-fg-soft`;
+
+/**
+ * A chip's look, for the chips that are really a link or a button — a profile's social handles and
+ * its badges. Add the interactive states with `className`.
+ */
+export function tagClasses(className = ""): string {
+  return `${TAG} ${className}`;
+}
+
 /**
  * A chip (iOS TagStyle capsule): an interest or a category.
  *
@@ -22,7 +33,7 @@ export function Tag({
   disabled?: boolean;
 }) {
   if (!onToggle) {
-    return <span className={`${BASE} bg-fill text-fg-soft`}>{children}</span>;
+    return <span className={TAG}>{children}</span>;
   }
   return (
     <button

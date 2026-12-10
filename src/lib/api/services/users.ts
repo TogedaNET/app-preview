@@ -22,4 +22,34 @@ export const usersService = (client: ApiClient) => ({
       "generatePresignedPutUrl",
       client.GET("/users/generatePresignedPutUrl", { params: { query } }),
     ),
+
+  /** This operation pages with a `pageable` object, not `pageNumber`/`pageSize`. */
+  getUserPosts: (userId: string, query: OperationQuery<"getUserPosts">) =>
+    unwrap("getUserPosts", client.GET("/users/{userId}/posts", { params: { path: { userId }, query } })),
+
+  getUserClubs: (userId: string, query: OperationQuery<"getUserClubs">) =>
+    unwrap("getUserClubs", client.GET("/users/{userId}/clubs", { params: { path: { userId }, query } })),
+
+  getUserNoShows: (userId: string) =>
+    unwrap("getUserNoShows", client.GET("/users/{userId}/no-shows", { params: { path: { userId } } })),
+
+  /** The ratings a person received for events they joined; the profile reads only its `listCount`. */
+  receivedRatingsForParticipatedEvents: (
+    userId: string,
+    query: OperationQuery<"receivedRatingsForParticipatedEvents">,
+  ) =>
+    unwrap(
+      "receivedRatingsForParticipatedEvents",
+      client.GET("/users/{userId}/receivedRatingsForParticipatedEvents", { params: { path: { userId }, query } }),
+    ),
+
+  getFriends: (userId: string, query: OperationQuery<"getFriends">) =>
+    unwrap("getFriends", client.GET("/users/friends/{userId}", { params: { path: { userId }, query } })),
+
+  getBadges: (userId: string) =>
+    unwrap("getBadges", client.GET("/users/{userId}/badges", { params: { path: { userId } } })),
+
+  getBadgeTasks: () => unwrap("getBadgeTasks", client.GET("/users/badge-tasks")),
+
+  getBadgeSupply: () => unwrap("getBadgeSupply", client.GET("/users/badges/supply")),
 });
