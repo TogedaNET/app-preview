@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatDateAndTime,
   calculateAge,
   dateAndTime,
+  formatCardDate,
+  formatDateAndTime,
   formatDeadline,
   formatFullDate,
   formatLongDate,
@@ -114,5 +115,29 @@ describe("dateAndTime (iOS DateHelpers.separateDateAndTime)", () => {
     expect(dateAndTime(new Date(2026, 11, 1, 9, 5), now)).toEqual({ date: "Tomorrow", time: "09:05" });
     expect(dateAndTime(new Date(2026, 11, 5, 18, 0), now).date).toBe("05.12");
     expect(dateAndTime(new Date(2027, 0, 2, 18, 0), now).date).toBe("02.01.2027");
+  });
+});
+
+describe("formatCardDate (iOS separateDateAndTime)", () => {
+  const now = new Date(2026, 11, 8, 10, 0);
+
+  it("says Today and Tomorrow", () => {
+    expect(formatCardDate(new Date(2026, 11, 8, 23, 59), now)).toBe("Today");
+    expect(formatCardDate(new Date(2026, 11, 9, 0, 1), now)).toBe("Tomorrow");
+  });
+
+  it("drops the year inside this year and keeps it outside", () => {
+    expect(formatCardDate(new Date(2026, 11, 25), now)).toBe("25 Dec");
+    expect(formatCardDate(new Date(2027, 0, 3), now)).toBe("3 Jan 2027");
+    expect(formatCardDate(new Date(2025, 11, 25), now)).toBe("25 Dec 2025");
+  });
+
+  it("crosses a year boundary into tomorrow", () => {
+    const newYearsEve = new Date(2026, 11, 31, 10, 0);
+    expect(formatCardDate(new Date(2027, 0, 1), newYearsEve)).toBe("Tomorrow");
+  });
+
+  it("calls a date already past by its day, not Today", () => {
+    expect(formatCardDate(new Date(2026, 11, 1), now)).toBe("1 Dec");
   });
 });

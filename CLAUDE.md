@@ -90,6 +90,15 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - nothing on the page writes: every control is a link, a photo viewer, a sheet or a clipboard copy;
   - `Menu` hands focus back to its button before an action runs, so a dialog the action opens has
     somewhere to return it (the gear's Share is the first such row).
+- **1.10** (`claude/1-10-settings`):
+  - the `/settings` menu and its pages — `password`, `privacy`, `blocked`, `saved`, `wallet`, `memberships` in `(main)`, `delete-account` in `(focus)`; iOS's labels, groups and copy, no ADMINISTRATOR section;
+  - **every settings page calls `requireSettingsSession()` first** (`features/settings/server/me.ts`). The `(main)` layout only swaps the navigation for a slim bar, so until 1.10 nothing in that group turned a signed-out visitor away; a page that shows a person's own data must say so itself;
+  - **Change Password never touches the backend.** `POST /users/changePassword` takes `prevPassword` and `newPassword` as **URL query parameters**, so every call writes both into the backend's access logs. `/api/users/me/password` calls Cognito's `ChangePassword` with the session's access token instead (`cognitoChangePassword`), and maps its error **codes** to our copy (`changePasswordRefusal`). This is the **second** place the web routes around that same problem; `cognitoConfirmForgotPassword` (1.1) is the first. A future ticket that needs a password endpoint should check for the query string before using it;
+  - Privacy is **two radio groups and a Save**, not toggles (iOS `UserPrivacyView`), so `Switch` still has no caller; the web shows the failure that iOS throws away with `try?`;
+  - Delete Account: the typed `"<FirstName> Delete"` phrase (exact, case-sensitive), the `hasPaidPosts` block on submit, and the composed support block iOS sends as feedback. The route's order is confirm → paid check → best-effort feedback → `deleteUser` → clear the cookies. Unlike iOS, a failed feedback call no longer aborts the deletion;
+  - `usePagedList` gained `loadFailed`, so a failed first page is no longer drawn as an empty list — 2.1's feeds need the same;
+  - `formatCardDate` in `lib/format/dates.ts`; `EmptyState`'s `message` is now optional; `APP_VERSION` in `lib/config/version.ts` (from `package.json`);
+  - `defineRoute` now hands an `auth: "user"` handler the session's `accessToken`, for the one route that needs it.
 
 ## Working rules (shared with iOS)
 

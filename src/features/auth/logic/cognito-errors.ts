@@ -136,3 +136,33 @@ export function passwordResetRefusal(code: string): AuthRefusal | null {
       return throttled(code);
   }
 }
+
+// Web-only copy for the change-password screen (ticket 1.10). iOS forwards the backend's flattened
+// sentence for every one of these (`ChangePasswordView.swift:139-157`), so there is no iOS string to
+// port, exactly as for the code-entry failures above.
+const WRONG_CURRENT_PASSWORD = "Your current password isn't right.";
+const PASSWORD_REUSED = "You've used that password before. Please choose a different one.";
+
+/**
+ * `POST /api/users/me/password`, which calls Cognito's `ChangePassword` directly rather than the
+ * backend's query-string endpoint (see `cognitoChangePassword` for why).
+ *
+ * `NotAuthorizedException` is ambiguous: Cognito answers it for a wrong `PreviousPassword`, for an
+ * invalid access token, and for an account that has no password at all (a Google or Apple one, which
+ * iOS also offers this screen to). A wrong password is the overwhelmingly likely reading — the JWT
+ * was just verified and the middleware keeps it fresh — so that is what the person is told.
+ */
+export function changePasswordRefusal(code: string): AuthRefusal | null {
+  switch (code) {
+    case "NotAuthorizedException":
+      return { code, message: WRONG_CURRENT_PASSWORD };
+    case "InvalidPasswordException":
+      return { code, message: PASSWORD_RULES_MESSAGE };
+    case "PasswordHistoryPolicyViolationException":
+      return { code, message: PASSWORD_REUSED };
+    case "PasswordResetRequiredException":
+      return { code, message: NEEDS_RESET };
+    default:
+      return throttled(code);
+  }
+}

@@ -35,6 +35,10 @@ export const userKeys = {
   meBadges: () => [...userKeys.me(), "badges"] as const,
   meEvents: () => [...userKeys.me(), "events"] as const,
   meClubs: () => [...userKeys.me(), "clubs"] as const,
+  /** The people they have blocked, paged (`/api/users/me/blocked`). */
+  blocked: () => [...userKeys.all, "me", "blocked"] as const,
+  /** Their saved events, paged (`/api/users/me/saved`). */
+  saved: () => [...userKeys.all, "me", "saved"] as const,
 };
 
 export const blockKeys = {

@@ -5,10 +5,14 @@ import { useState } from "react";
 import { Icon } from "~/components/ui/Icon";
 import { Spinner } from "~/components/ui/Spinner";
 import { useSession } from "~/lib/session/SessionProvider";
+import { SettingsButtonRow } from "./SettingsRow";
 
 /**
  * Settings' "Log out" row (UserSettingsView.swift:124-129): no confirmation, then the welcome page,
  * as iOS goes back to its intro. Nothing for a signed-out visitor.
+ *
+ * Ticket 1.10 moved it into the menu's "More" group, so it is a `SettingsButtonRow` like the row
+ * beside it; the behaviour is untouched.
  */
 export function LogOutButton() {
   const { status, signOut } = useSession();
@@ -23,17 +27,12 @@ export function LogOutButton() {
   }
 
   return (
-    <button
-      type="button"
+    <SettingsButtonRow
+      icon="leave"
+      label="Log out"
+      busy={busy}
       onClick={() => void logOut()}
-      disabled={busy}
-      aria-busy={busy || undefined}
-      className="flex w-full items-center gap-3 rounded-2xl border border-hairline bg-glass px-4 py-3.5 text-left text-sm font-semibold text-fg transition-colors hover:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
-    >
-      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fill text-fg-muted">
-        {busy ? <Spinner /> : <Icon name="leave" className="h-4 w-4" />}
-      </span>
-      Log out
-    </button>
+      chip={busy ? <Spinner /> : <Icon name="leave" className="h-4 w-4" />}
+    />
   );
 }

@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
-/** Nothing to show (or it failed to load): an icon, a title, one line of explanation, an optional action. */
+/**
+ * Nothing to show (or it failed to load): an icon, a title, an optional line of explanation and an
+ * optional action. Some iOS empty states are a title alone (saved events), so `message` is optional
+ * rather than invented.
+ */
 export function EmptyState({
   icon,
   title,
@@ -10,14 +14,14 @@ export function EmptyState({
 }: {
   icon: IconName;
   title: string;
-  message: string;
+  message?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
       <Icon name={icon} className="h-9 w-9 text-fg-muted" />
       <h3 className="mt-1 text-base font-semibold text-fg">{title}</h3>
-      <p className="max-w-xs text-sm text-fg-muted">{message}</p>
+      {message && <p className="max-w-xs text-sm text-fg-muted">{message}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );

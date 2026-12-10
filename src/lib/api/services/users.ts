@@ -23,6 +23,8 @@ export const usersService = (client: ApiClient) => ({
       client.GET("/users/generatePresignedPutUrl", { params: { query } }),
     ),
 
+  // --- The profile tab (ticket 1.7) ---
+
   /** This operation pages with a `pageable` object, not `pageNumber`/`pageSize`. */
   getUserPosts: (userId: string, query: OperationQuery<"getUserPosts">) =>
     unwrap("getUserPosts", client.GET("/users/{userId}/posts", { params: { path: { userId }, query } })),
@@ -52,4 +54,24 @@ export const usersService = (client: ApiClient) => ({
   getBadgeTasks: () => unwrap("getBadgeTasks", client.GET("/users/badge-tasks")),
 
   getBadgeSupply: () => unwrap("getBadgeSupply", client.GET("/users/badges/supply")),
+
+  // --- Settings (ticket 1.10). `changePassword` is deliberately absent: it takes both passwords as
+  // query parameters, so the web calls Cognito's own ChangePassword instead (lib/auth/cognito.ts).
+
+  getUserSavedPosts: (query: OperationQuery<"getUserSavedPosts">) =>
+    unwrap("getUserSavedPosts", client.GET("/users/savedPosts", { params: { query } })),
+
+  getBlockedUsers: (query: OperationQuery<"getBlockedUsers">) =>
+    unwrap("getBlockedUsers", client.GET("/users/blockedUsers", { params: { query } })),
+
+  removeBlock: (userId: string) =>
+    unwrap("removeBlock", client.DELETE("/users/blockUser/{userId}", { params: { path: { userId } } })),
+
+  updatePrivacy: (query: OperationQuery<"updatePrivacy">) =>
+    unwrap("updatePrivacy", client.PATCH("/users/privacy", { params: { query } })),
+
+  /** `data` is the string "true" or "false", as iOS reads it (`Bool(response.data)`). */
+  hasPaidPosts: () => unwrap("hasPaidPosts", client.GET("/users/posts/paid", {})),
+
+  deleteUser: () => unwrap("deleteUser", client.DELETE("/users/", {})),
 });

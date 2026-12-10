@@ -87,6 +87,14 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
 
   ["blockedApi.getCase", () => blockedApi.getCase(), "blocked/case", "GET"],
   ["blockedApi.appeal", () => blockedApi.appeal({ text: "please" }), "blocked/appeal", "POST", { text: "please" }],
+
+  // Settings (ticket 1.10). The password route calls Cognito, not the backend: see its own file.
+  ["usersApi.changePassword", () => usersApi.changePassword({ currentPassword: "old-one", newPassword: "Passw0rd!x" }), "users/me/password", "POST", { currentPassword: "old-one", newPassword: "Passw0rd!x" }],
+  ["usersApi.updatePrivacy", () => usersApi.updatePrivacy({ eventsVisibleToFriendsOnly: true, clubsVisibleToFriendsOnly: false }), "users/me/privacy", "PATCH", { eventsVisibleToFriendsOnly: true, clubsVisibleToFriendsOnly: false }],
+  ["usersApi.getBlockedUsers", () => usersApi.getBlockedUsers(0, 15), "users/me/blocked", "GET"],
+  ["usersApi.unblockUser", () => usersApi.unblockUser("US1"), "users/me/blocked/[userId]", "DELETE"],
+  ["usersApi.getSavedEvents", () => usersApi.getSavedEvents(0, 15), "users/me/saved", "GET"],
+  ["usersApi.deleteAccount", () => usersApi.deleteAccount({ confirmation: "Martin Delete", feedback: "" }), "users/me/delete", "POST", { confirmation: "Martin Delete", feedback: "" }],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */
@@ -100,7 +108,8 @@ async function sent(call: () => Promise<unknown>) {
     .replace(/^\/api\//, "")
     .replace(/^events\/EV1/, "events/[eventId]")
     .replace(/^clubs\/CL1/, "clubs/[clubId]")
-    .replace("/tiers/TI1", "/tiers/[tierId]");
+    .replace("/tiers/TI1", "/tiers/[tierId]")
+    .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]");
   const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
   return { route, query, method: init?.method ?? "GET", body };
 }

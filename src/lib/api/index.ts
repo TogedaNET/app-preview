@@ -6,6 +6,7 @@ import { createApiClient } from "./client";
 import { blockCasesService } from "./services/block-cases";
 import { clubsService } from "./services/clubs";
 import { cognitoService } from "./services/cognito";
+import { emailService } from "./services/email";
 import { mainService } from "./services/main";
 import { postsService } from "./services/posts";
 import { stripeService } from "./services/stripe";
@@ -22,6 +23,7 @@ export function createTogedaApi(auth: ApiAuth) {
     stripe: stripeService(client),
     main: mainService(client),
     blockCases: blockCasesService(client),
+    email: emailService(client),
   };
 }
 
