@@ -634,6 +634,8 @@ Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters
 - **iOS:** `Core/Report/View/*`.
 
 ### 2.6 · Search · `search`
+- **Guard it (QA-FINDINGS 17.1):** `/search` answers 200 signed out today, because the stub holds nothing.
+  Add `requireSession()` when real results land — the `(main)` layout turns nobody away.
 
 - `/search` on desktop; on phones a search overlay from the Home top bar (iOS).
 - **Segments:** Events, People, Clubs (`searchPosts`, `searchUsers`, `searchClubs`), page size 15.
@@ -643,6 +645,7 @@ Home (`/`, signed in) with the Events, Clubs and Friends pills (iOS `TypeFilters
 - **iOS:** `Core/Search/*`, `Core/Home/ViewModel/HomeViewModel.swift`, `RecentSearchesViewModel`.
 
 ### 2.7 · Map · `map`
+- **Guard it (QA-FINDINGS 17.1):** `/map` answers 200 signed out today. Add `requireSession()` with the real map.
 
 - **Map:** Google Maps JS with `@googlemaps/markerclusterer` (approved). Markers show an avatar and title; clusters show "+N more".
 - **Data:** `findPostsInVisibleRegion` through a port of `MapTileCache`:

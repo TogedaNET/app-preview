@@ -846,3 +846,53 @@ is **unverified and only the backend team can answer it**. A stranger's `stripeA
 readable from their profile (`openapi.yaml:19610` on `UserInfoDto`, returned by
 `GET /users/{userId}`), and the link is a bearer credential to their payout setup. It is
 step 5 of their own test plan. Our side does not leak the id (`user.test.ts:74`).
+
+## 17. Found by the Stage 1 integration sweep — 11 December
+
+The first exercise of 1.7, 1.8, 1.9 and 1.10 **together**, after the fast-forward onto
+`web/stage-1-integration` (`1253bd2`). Signed out only — no test account exists yet, so
+nothing behind the sign-in gate was reached.
+
+### What was checked, and passed
+
+- 12 own-data pages (`/profile`, `/profile/edit`, `/profile/edit/birthday`, `/onboarding`
+  and the eight `/settings/*`) all 307 to `/login` with their own `returnTo`.
+- 5 other-people pages (`/user/[id]` and its events, clubs, friends, reviews) likewise.
+- 10 `/api/users/*` routes all 401 signed out, the `me` group and the `[userId]` group alike.
+- A cross-origin POST to `/api/users/[id]/friendship` is refused 403 by the CSRF guard.
+- Legacy `/event?id=` and `/club?id=` 308 to the path URLs, dropping the old `id`.
+- The share-link rewrites resolve: `/in-app/user?id=` reaches the profile (1.9's new entry),
+  `/in-app/event?id=` and `/in-app/club?id=` reach their pages and render the in-shell 404
+  for an id that does not exist, rather than a bare one.
+- **Zero server errors** across the whole sweep, and zero console errors on `/`, `/login`
+  and `/register`.
+- The signed-out shell is correct at 375 and 1280: the slim bar, no navigation, no overflow.
+
+### 17.1 · Three stub pages are reachable signed out · open, not yet a bug
+
+`/messages`, `/map` and `/search` answer **200** to a signed-out visitor. `CLAUDE.md` says
+signed-out visitors see event and club pages and `/`, and that everything else needs
+sign-in.
+
+Nothing leaks today: all three are `AppOnlyState` stubs with no backend call and no user
+data, so there is nothing to protect yet. It is recorded because of what happens next.
+
+**This is the exact shape of finding 12.1.** `/settings/privacy` sat at 200 signed out
+while it was harmless, and became a real exposure the moment 1.10 put real data on it. The
+`(main)` layout only swaps the navigation for a slim bar — it turns nobody away — so each
+page must guard itself with `requireSession(path)`.
+
+The three tickets that fill these pages must add the guard as part of that work:
+
+| Stub | Filled by |
+|---|---|
+| `/search` | 2.6 Search |
+| `/map` | 2.7 Map |
+| `/messages` | 7.2 Chats |
+
+### Still the real outstanding work
+
+**Nothing behind the sign-in gate has been used by a person.** This sweep raises the
+confidence that the gates, routes and links are right; it says nothing about whether the
+screens behind them work. 1.8 and 1.9 in particular have never been opened by a signed-in
+account. That still needs two test accounts and one pass.
