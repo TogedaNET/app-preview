@@ -7,9 +7,9 @@ import { Skeleton } from "~/components/ui/Skeleton";
  * card and the two strip headings. iOS's own skeleton still draws the badges row it no longer
  * shows, and three identical chip rows for About.
  */
-export function ProfileSkeleton() {
+export function ProfileSkeleton({ label = "Loading your profile" }: { label?: string } = {}) {
   return (
-    <div role="status" aria-label="Loading your profile">
+    <div role="status" aria-label={label}>
       <Skeleton className="mx-auto aspect-2/3 w-full max-w-125 rounded-2xl md:mx-0 md:aspect-4/5 md:max-w-none" />
 
       <div className="mt-4 flex flex-col items-center gap-2">

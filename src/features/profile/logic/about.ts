@@ -15,7 +15,14 @@ export type AboutChip =
   | { key: string; kind: "brand"; label: string; brand: BrandName; href: string | null };
 
 /** Everything the chips read. A whole `UserInfo` satisfies it. */
-export type AboutSource = Pick<UserInfo, "userRole" | "gender" | "visibleGender" | "details">;
+/**
+ * `gender` is nullable because somebody else's profile only carries it when they allow it: the
+ * server drops the value, not just the chip (ticket 1.9, `features/profile/server/user.ts`). Your
+ * own profile always has it.
+ */
+export type AboutSource = Pick<UserInfo, "userRole" | "visibleGender" | "details"> & {
+  gender: UserInfo["gender"] | null;
+};
 
 /** iOS reads an empty string as "nothing to show" for some fields; the web does for all of them. */
 const filled = (value: string | undefined): string | null => {
@@ -24,7 +31,7 @@ const filled = (value: string | undefined): string | null => {
 };
 
 /** Swift's `.capitalized` on an enum case: "MALE" → "Male". */
-const genderLabel = (gender: AboutSource["gender"]): string =>
+const genderLabel = (gender: NonNullable<AboutSource["gender"]>): string =>
   gender.charAt(0) + gender.slice(1).toLowerCase();
 
 export function aboutChips(user: AboutSource): AboutChip[] {
@@ -44,7 +51,9 @@ export function aboutChips(user: AboutSource): AboutChip[] {
     chips.push({ key: "height", kind: "text", label: heightLabel(details.height), icon: "arrows-up-down" });
   }
 
-  if (user.visibleGender) {
+  // Both conditions, though the server already makes them agree: the toggle is iOS's rule
+  // (`AboutTab.swift:59`), and a missing value cannot be drawn whatever the toggle says.
+  if (user.visibleGender && user.gender) {
     chips.push({ key: "gender", kind: "text", label: genderLabel(user.gender), icon: "user" });
   }
 

@@ -4,6 +4,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { authApi } from "~/lib/app-api/auth";
 import { unwrap } from "~/lib/app-api/errors";
 import { PROFILE_PAGE_SIZE } from "~/lib/app-api/schemas/users";
+import { userProfileApi } from "~/lib/app-api/user-profile";
 import { usersApi } from "~/lib/app-api/users";
 import { userKeys } from "./keys";
 
@@ -47,4 +48,44 @@ export const meClubsQuery = () =>
   queryOptions({
     queryKey: userKeys.meClubs(),
     queryFn: async ({ signal }) => unwrap(await usersApi.getMyClubs(0, PROFILE_PAGE_SIZE, signal)),
+  });
+
+// --- Somebody else's profile (ticket 1.9) ---
+
+/**
+ * Their profile, or the reason it is covered. The answer is a union, so a component has to look at
+ * `state` before it can reach a name — which is the point.
+ */
+export const userQuery = (id: string) =>
+  queryOptions({
+    queryKey: userKeys.user(id),
+    queryFn: async ({ signal }) => unwrap(await userProfileApi.get(id, signal)),
+  });
+
+/** Friends, likes, no-shows and mutuals (`/api/users/[userId]/stats`). */
+export const userStatsQuery = (id: string) =>
+  queryOptions({
+    queryKey: userKeys.userStats(id),
+    queryFn: async ({ signal }) => unwrap(await userProfileApi.stats(id, signal)),
+  });
+
+/** Their earned badges, for the About card. */
+export const userBadgesQuery = (id: string) =>
+  queryOptions({
+    queryKey: userKeys.userBadges(id),
+    queryFn: async ({ signal }) => unwrap(await userProfileApi.badges(id, signal)),
+  });
+
+/** Their Events strip: the same first page of 15 the owner's own profile reads. */
+export const userEventsQuery = (id: string) =>
+  queryOptions({
+    queryKey: userKeys.userEvents(id),
+    queryFn: async ({ signal }) => unwrap(await userProfileApi.events(id, 0, PROFILE_PAGE_SIZE, signal)),
+  });
+
+/** Their Clubs strip. */
+export const userClubsQuery = (id: string) =>
+  queryOptions({
+    queryKey: userKeys.userClubs(id),
+    queryFn: async ({ signal }) => unwrap(await userProfileApi.clubs(id, 0, PROFILE_PAGE_SIZE, signal)),
   });

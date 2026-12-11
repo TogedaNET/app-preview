@@ -10,7 +10,7 @@ export default async function Page({ params }: { params: Promise<{ userId: strin
   await requireSession(`${userPath(userId)}/friends`);
   return (
     <>
-      <TopBar title="Friends" back="/profile" />
+      <TopBar title="Friends" back={userPath(userId)} />
       <PageContainer>
         <AppOnlyState title="Friends are coming to the web" />
       </PageContainer>

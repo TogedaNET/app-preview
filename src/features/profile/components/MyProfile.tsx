@@ -1,9 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { Banner } from "~/components/ui/Banner";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { CREATE_CLUB_PATH, CREATE_EVENT_PATH } from "~/components/layout/nav";
+import { Icon } from "~/components/ui/Icon";
+import { calculateAge } from "~/lib/format/dates";
 import { ClubCard } from "~/features/feed/components/ClubCard";
 import { EventCard } from "~/features/feed/components/EventCard";
 import { meBadgesQuery, meClubsQuery, meEventsQuery, meQuery, meStatsQuery } from "~/lib/query/users";
@@ -57,7 +60,25 @@ export function MyProfile() {
 
   return (
     <>
-      <ProfileHeader user={user} stats={stats.data ?? null} statsPending={stats.isPending} />
+      <ProfileHeader
+        user={user}
+        age={calculateAge(user.birthDate)}
+        label="You"
+        stats={stats.data ?? null}
+        statsPending={stats.isPending}
+        actions={
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link href="/profile/edit" className={buttonClasses({ variant: "tinted", tone: "stone", fullWidth: true })}>
+              <Icon name="pencil-square" className="h-4.5 w-4.5" strokeWidth={2} />
+              Edit
+            </Link>
+            <Link href="/settings/wallet" className={buttonClasses({ variant: "tinted", tone: "stone", fullWidth: true })}>
+              <Icon name="credit-card" className="h-4.5 w-4.5" strokeWidth={2} />
+              Wallet
+            </Link>
+          </div>
+        }
+      />
 
       <AboutCard user={user} badges={badges.data?.badges ?? []} />
 

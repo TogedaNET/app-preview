@@ -8,9 +8,12 @@ describe("urls", () => {
     expect(shareUrl("event", "e 1&x=2")).toBe("https://app.togeda.net/in-app/event?id=e%201%26x%3D2");
   });
 
-  it("shares a profile on iOS's own host, which the backend answers", () => {
-    expect(shareUrl("user", "6b5cfa11")).toBe("https://api.togeda.net/in-app/user?id=6b5cfa11");
-    expect(shareUrl("user", "u 1&x=2")).toBe("https://api.togeda.net/in-app/user?id=u%201%26x%3D2");
+  // Ticket 1.9 moved profiles onto this host. iOS shares them on api.togeda.net, which answers
+  // with an install page rather than the profile; the app opens either host, because it matches on
+  // the path after /in-app/ and claims both in its entitlements.
+  it("shares a profile on the web's own host, like events and clubs", () => {
+    expect(shareUrl("user", "6b5cfa11")).toBe("https://app.togeda.net/in-app/user?id=6b5cfa11");
+    expect(shareUrl("user", "u 1&x=2")).toBe("https://app.togeda.net/in-app/user?id=u%201%26x%3D2");
   });
 
   it("builds page paths with the id as one encoded segment", () => {

@@ -24,7 +24,7 @@ export function PlusIcon() {
 
 // ── Store modal ────────────────────────────────────────────────────────────
 
-export function StoreModal({ type, onClose, variant = "join" }: { type: "event" | "club"; onClose: () => void; variant?: "join" | "explore" | "contact" }) {
+export function StoreModal({ type, onClose, variant = "join", name }: { type: "event" | "club" | "person"; onClose: () => void; variant?: "join" | "explore" | "contact" | "message"; name?: string }) {
   // Close on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -32,13 +32,26 @@ export function StoreModal({ type, onClose, variant = "join" }: { type: "event" 
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  const noun = type === "event" ? "this event" : "this club";
-  const title = variant === "explore" ? "See more on Togeda" : variant === "contact" ? "Contact Organizer" : "Open in Togeda";
-  const subtitle = variant === "explore"
-    ? "Download the free app for more information and full access to all features."
-    : variant === "contact"
-    ? "Message the organizer directly in the Togeda app to request a refund."
-    : `Download the free app to join ${noun}`;
+  const noun = type === "event" ? "this event" : type === "club" ? "this club" : "Togeda";
+  const title =
+    variant === "message"
+      ? name === undefined
+        ? "Message in Togeda"
+        : `Message ${name}`
+      : variant === "explore"
+        ? "See more on Togeda"
+        : variant === "contact"
+          ? "Contact Organizer"
+          : "Open in Togeda";
+  // Chat is Stage 7 on the web, so the app is where a conversation happens for now (ticket 1.9).
+  const subtitle =
+    variant === "message"
+      ? "Download the free app to send messages and keep your conversations in one place."
+      : variant === "explore"
+        ? "Download the free app for more information and full access to all features."
+        : variant === "contact"
+          ? "Message the organizer directly in the Togeda app to request a refund."
+          : `Download the free app to join ${noun}`;
 
   return createPortal(
     <div

@@ -26,6 +26,7 @@ export function ProfileStrip({
   failed,
   onRetry,
   empty,
+  failedMessage,
   items,
 }: {
   title: string;
@@ -36,8 +37,15 @@ export function ProfileStrip({
   /** The read failed. With no rows to show, that is said out loud instead of an empty state. */
   failed: boolean;
   onRetry: () => void;
-  /** iOS's own empty state, with the create destination (a "coming to the web" page until Stage 5). */
-  empty: { icon: IconName; title: string; actionLabel: string; actionHref: string };
+  /**
+   * iOS's own empty state, with the create destination (a "coming to the web" page until Stage 5).
+   * Left out on somebody else's profile (ticket 1.9): iOS doesn't draw the strip at all when
+   * another person has nothing in it (`UserProfileView.swift:393-397`), and "Create Event" would be
+   * an odd thing to offer on their page.
+   */
+  empty?: { icon: IconName; title: string; actionLabel: string; actionHref: string };
+  /** Replaces "We couldn't load your …", which is the wrong word on somebody else's profile. */
+  failedMessage?: string;
   /** The cards with their own keys, or nothing at all when there are none. */
   items: readonly { key: string; card: ReactNode }[];
 }) {
@@ -87,12 +95,12 @@ export function ProfileStrip({
               </Button>
             }
           >
-            {`We couldn't load your ${title.toLowerCase()}.`}
+            {failedMessage ?? `We couldn't load your ${title.toLowerCase()}.`}
           </Banner>
         </div>
       )}
 
-      {!loading && !failed && !hasRows && (
+      {!loading && !failed && !hasRows && empty && (
         <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl border border-hairline bg-glass px-6 py-8 text-center">
           <Icon name={empty.icon} className="h-8 w-8 text-fg-muted" />
           <p className="text-sm font-semibold text-fg">{empty.title}</p>

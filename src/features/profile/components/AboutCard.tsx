@@ -7,7 +7,7 @@ import { Card } from "~/components/ui/Card";
 import { Icon } from "~/components/ui/Icon";
 import { Tag, tagClasses } from "~/components/ui/Tag";
 import type { Badge, UserInfo } from "~/lib/api/types";
-import { type AboutChip, aboutChips } from "../logic/about";
+import { type AboutChip, type AboutSource, aboutChips } from "../logic/about";
 import { BadgeSheet } from "./BadgeSheet";
 import { RoleSeal } from "./RoleSeal";
 
@@ -63,7 +63,13 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
  * the fields is non-nil and "Interests" always, so an empty string or an empty interest list leaves
  * it with a heading and nothing under it (SPEC rule 14) — a glitch, not a rule.
  */
-export function AboutCard({ user, badges }: { user: UserInfo; badges: readonly Badge[] }) {
+/**
+ * Everything this card reads. A whole `UserInfo` satisfies it, and so does somebody else's
+ * `PublicUser` (ticket 1.9) — which is how the same card serves both profiles.
+ */
+export type AboutCardSource = AboutSource & Pick<UserInfo, "interests">;
+
+export function AboutCard({ user, badges }: { user: AboutCardSource; badges: readonly Badge[] }) {
   const [openBadge, setOpenBadge] = useState<Badge | null>(null);
   const chips = aboutChips(user);
   const bio = user.details.bio?.trim() ?? "";

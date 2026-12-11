@@ -9,6 +9,7 @@ import {
   type QueryKey,
   infiniteQueryOptions,
 } from "@tanstack/react-query";
+import { AppApiError } from "~/lib/app-api/errors";
 
 /** One page as the backend answers it. */
 export type Page<T> = { items: T[]; lastPage: boolean };
@@ -41,6 +42,13 @@ export type PagedListState<T> = {
    * with a retry (CLAUDE.md § Design). Ticket 2.1's feeds need the same thing.
    */
   loadFailed: boolean;
+  /**
+   * The status a route refused the first page with, for a screen that must tell one refusal
+   * from another — "only friends can see this" is a 403, and saying that after a dropped
+   * connection would invent a privacy setting the owner may not have. Null when the failure
+   * was not one of our routes answering.
+   */
+  failedStatus: number | null;
 };
 
 export const PAGE_SIZE = 15;
@@ -94,5 +102,6 @@ export function pagedListState<T>(result: PagedResult<T>, id: (item: T) => strin
     isLoadingPage: result.isFetchingNextPage,
     pageLoadFailed: result.isFetchNextPageError,
     loadFailed: result.isError && items.length === 0,
+    failedStatus: result.error instanceof AppApiError ? result.error.status : null,
   };
 }

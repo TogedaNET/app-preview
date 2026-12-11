@@ -82,8 +82,26 @@ export const deleteAccountSchema = z.object({
   feedback: z.string().max(MAX_DELETE_FEEDBACK_LENGTH),
 });
 
-export const blockedUserSchema = z.object({
+/** A `userId` path segment, in the characters a backend id uses. */
+export const userIdSchema = z.object({
   userId: z.string().min(1).max(100),
+});
+
+export const blockedUserSchema = userIdSchema;
+
+// --- Friendship (ticket 1.9) ---
+
+/**
+ * The three friendship actions that create or answer something. They are POSTs on the backend too,
+ * so the verb carries the same meaning on both sides.
+ */
+export const friendshipActionSchema = z.object({
+  action: z.enum(["send", "accept", "deny"]),
+});
+
+/** The two that take something away, both DELETEs on the backend. */
+export const friendshipRemovalSchema = z.object({
+  what: z.enum(["request", "friendship"]),
 });
 
 // --- Edit profile (ticket 1.8) ---

@@ -5,13 +5,6 @@ export const SITE_URL = "https://app.togeda.net";
 
 export type EntityKind = "event" | "club";
 
-/**
- * iOS shares a profile on a different host from events and clubs: `api.togeda.net/in-app/user?id=`,
- * which the backend answers itself (`Helpers/StringHelpers.swift:119-134`). Ticket 1.9 decides
- * whether the web keeps that or points at its own `/user/<id>` page; until then this is parity.
- */
-const PROFILE_SHARE_HOST = "https://api.togeda.net";
-
 function entityPath(kind: EntityKind, id: string): string {
   return `/${kind}/${encodeURIComponent(id)}`;
 }
@@ -27,12 +20,17 @@ export const userPath = (id: string): string => `/user/${encodeURIComponent(id)}
 
 /**
  * The share link (iOS createURLLink): the installed app opens it, otherwise this site renders the
- * page at that address. Every share and copy-link uses it. A profile goes to iOS's own host, which
- * the backend answers (see `PROFILE_SHARE_HOST`).
+ * page at that address. Every share and copy-link uses it.
+ *
+ * Profiles are on this host too, decided in ticket 1.9. iOS shares them on `api.togeda.net`
+ * (`Helpers/StringHelpers.swift:119-134`), which the backend answers with an "Opening Togeda…"
+ * install page — so a recipient never reaches the profile, even with this site already open. The
+ * app opens either host, because its handler matches on the path after `/in-app/` rather than the
+ * host and its entitlements claim both (`App/ViewModel/URLHandler.swift:39-59`), so the web's own
+ * host loses nothing and gains the page. Links already shared from the app keep working.
  */
 export function shareUrl(kind: EntityKind | "user", id: string): string {
-  const host = kind === "user" ? PROFILE_SHARE_HOST : SITE_URL;
-  return `${host}/in-app/${kind}?id=${encodeURIComponent(id)}`;
+  return `${SITE_URL}/in-app/${kind}?id=${encodeURIComponent(id)}`;
 }
 
 /** The page's canonical address, whichever address it was opened at (share link, legacy, query values). */

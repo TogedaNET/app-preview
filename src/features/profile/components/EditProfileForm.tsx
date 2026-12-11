@@ -95,10 +95,14 @@ export function EditProfileForm({
   const firstNameRef = useRef<HTMLInputElement>(null);
   const lastNameRef = useRef<HTMLInputElement>(null);
 
-  // The picker owns the photo list once it has mounted, so the draft follows it.
+  // The picker owns the photo list once it has reported, so the draft follows it — including down
+  // to none, which is why this waits on `ready` rather than on a non-empty list. An empty list
+  // means two different things: nothing picked, or an upload still in flight. Keyed on the length
+  // alone, removing every photo looked like the second, the draft kept the old URLs, and Save put
+  // the photos back instead of refusing with "You must have at least one photo."
   useEffect(() => {
-    if (photos.urls.length > 0) setDraft((d) => ({ ...d, profilePhotos: photos.urls }));
-  }, [photos.urls]);
+    if (photos.ready) setDraft((d) => ({ ...d, profilePhotos: photos.urls }));
+  }, [photos.ready, photos.urls]);
 
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const issues = fieldIssues(draft);

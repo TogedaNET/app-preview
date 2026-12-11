@@ -39,6 +39,21 @@ export const userKeys = {
   blocked: () => [...userKeys.all, "me", "blocked"] as const,
   /** Their saved events, paged (`/api/users/me/saved`). */
   saved: () => [...userKeys.all, "me", "saved"] as const,
+
+  // Somebody else's profile (ticket 1.9). Keyed by id, so two profiles never share a cache entry.
+  user: (id: string) => [...userKeys.all, "profile", id] as const,
+  userStats: (id: string) => [...userKeys.user(id), "stats"] as const,
+  userBadges: (id: string) => [...userKeys.user(id), "badges"] as const,
+  // The profile's strips read one short page; the full list pages read many. They must not
+  // share a key: one is a plain query holding `{ items, listCount, lastPage }`, the other an
+  // infinite query holding `{ pages, pageParams }`, and whichever wrote the entry last would
+  // hand the other the wrong shape — TanStack reads `pages.length` while building the observer,
+  // so the page throws during render rather than showing anything. Both still sit under
+  // `user(id)`, so invalidating the profile clears the strips and the lists together.
+  userEvents: (id: string) => [...userKeys.user(id), "events"] as const,
+  userClubs: (id: string) => [...userKeys.user(id), "clubs"] as const,
+  userEventsPaged: (id: string) => [...userKeys.user(id), "events", "paged"] as const,
+  userClubsPaged: (id: string) => [...userKeys.user(id), "clubs", "paged"] as const,
 };
 
 export const blockKeys = {

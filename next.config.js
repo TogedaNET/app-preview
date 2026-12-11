@@ -30,6 +30,11 @@ const config = {
       // in place: the address stays the link, so copying it still opens the app for the next person.
       { source: "/in-app/event", has: idQuery, destination: "/event/:id" },
       { source: "/in-app/club", has: idQuery, destination: "/club/:id" },
+      // A profile, from ticket 1.9. iOS shares profiles on api.togeda.net, which the backend
+      // answers with an install page; the web shares its own host instead. The app still opens
+      // these, because its URL handler matches on the path after /in-app/ rather than the host
+      // (`App/ViewModel/URLHandler.swift:39-59`) and its entitlements claim both hosts.
+      { source: "/in-app/user", has: idQuery, destination: "/user/:id" },
       { source: `/in-app/club/:clubId(${ID})/tiers/:tierId(${ID})/subscribe`, destination: "/club/:clubId?tiers=1" },
       {
         source: `/in-app/club/:clubId(${ID})/tiers/:tierId(${ID})/accept-price-change`,

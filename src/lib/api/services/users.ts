@@ -95,4 +95,45 @@ export const usersService = (client: ApiClient) => ({
    */
   hasBirthdayBeenEdited: () =>
     unwrap("hasBirthdayBeenEdited", client.GET("/users/birthday/edited", {})),
+
+  // --- Friendship and blocking (ticket 1.9) ---
+
+  /**
+   * Asks to be someone's friend. The operation accepts an optional `message`, and iOS never sends
+   * one (`APIClient.swift:637-640`), so neither does this.
+   */
+  sendFriendRequest: (userId: string) =>
+    unwrap("sendFriendRequest", client.POST("/users/sendFriendRequest/{userId}", { params: { path: { userId } } })),
+
+  /** Takes back a request you sent. */
+  cancelFriendRequest: (userId: string) =>
+    unwrap("cancelFriendRequest", client.DELETE("/users/friendRequest/{userId}", { params: { path: { userId } } })),
+
+  /** Answers a request you received. */
+  acceptOrDenyFriendRequest: (userId: string, action: OperationQuery<"acceptOrDenyFriendRequest">["action"]) =>
+    unwrap(
+      "acceptOrDenyFriendRequest",
+      client.POST("/users/acceptOrDenyFriendRequest/{userId}", { params: { path: { userId }, query: { action } } }),
+    ),
+
+  /** Stops being someone's friend. */
+  removeFriend: (userId: string) =>
+    unwrap("removeFriend", client.DELETE("/users/friends/{userId}", { params: { path: { userId } } })),
+
+  /**
+   * Blocks someone. `reason` and `blockedUntil` are the staff tooling's arguments; a person blocking
+   * another person sends neither, as iOS does (`UserProfileView.swift:547`).
+   */
+  blockUser: (userId: string) =>
+    unwrap("blockUser", client.POST("/users/blockUser/{userId}", { params: { path: { userId } } })),
+
+  /**
+   * Friends you have in common. The profile wants only the number, which comes from `listCount` on
+   * page 0 at size 1 — never from counting rows (`ProfileViewModel.swift:174-180`).
+   */
+  getMutualFriends: (userId: string, query: OperationQuery<"getMutualFriendsWithUser">) =>
+    unwrap(
+      "getMutualFriendsWithUser",
+      client.GET("/users/mutualFriends/user/{userId}", { params: { path: { userId }, query } }),
+    ),
 });

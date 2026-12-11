@@ -10,7 +10,7 @@ export default async function Page({ params }: { params: Promise<{ userId: strin
   await requireSession(`${userPath(userId)}/reviews`);
   return (
     <>
-      <TopBar title="Reviews" back="/profile" />
+      <TopBar title="Reviews" back={userPath(userId)} />
       <PageContainer>
         <AppOnlyState title="Reviews are coming to the web" />
       </PageContainer>

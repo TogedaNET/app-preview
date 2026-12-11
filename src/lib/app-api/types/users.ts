@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Badge, BadgeSupply, BadgeTask, BaseLocation, Club, MiniUser, Post } from "~/lib/api/types";
+import type { Badge, BadgeSupply, BadgeTask, BaseLocation, Club, MiniUser, Post, UserInfo } from "~/lib/api/types";
 import type { changePasswordSchema, deleteAccountSchema, patchProfileSchema, privacySchema } from "../schemas/users";
 
 // Our own /api/users/me routes for the profile: the types both sides check against.
@@ -104,3 +104,66 @@ export type BirthdayRequest = { birthDate: string };
 
 /** What `PATCH /api/users/me` accepts: the Edit Profile screen's own fields, nothing else. */
 export type PatchProfileRequest = z.input<typeof patchProfileSchema>;
+
+// --- Someone else's profile (ticket 1.9) ---
+
+/**
+ * What the browser is told about another person. An allowlist, not the backend's DTO: `UserInfoDto`
+ * also carries their email, phone number, Stripe account id, email and phone verification flags,
+ * subscription flag, chat room id, created date and the latitude and longitude of where they live
+ * (web-rules rule 6). iOS receives all of it and chooses what to draw; a browser payload is
+ * readable by whoever opened the page, so the route sends only this much.
+ *
+ * Two deliberate narrowings beyond dropping fields:
+ * - `location` keeps only its name. The coordinates are where a person lives.
+ * - `age` replaces `birthDate`. The screen shows "27y", so the exact date never needs to leave the
+ *   server; iOS leaks it only because it holds the whole DTO.
+ */
+export type PublicUser = Pick<
+  UserInfo,
+  | "id"
+  | "firstName"
+  | "lastName"
+  | "visibleGender"
+  | "userRole"
+  | "occupation"
+  | "profilePhotos"
+  | "interests"
+  | "details"
+  | "participatedPostsCount"
+  | "friendsCount"
+  | "currentFriendshipStatus"
+> & {
+  location: { name: string };
+  age: number | null;
+  /**
+   * Null when the owner keeps it hidden: `visibleGender` is their own toggle, and the value only
+   * travels when something is entitled to use it — the chip, or the respond sheet's emoji on an
+   * incoming request. See `toPublicUser`.
+   */
+  gender: UserInfo["gender"] | null;
+};
+
+/** Why a profile is covered up, in the order iOS checks (`UserProfileView.swift:98-103`). */
+export type CoveredReason = "blockedByYou" | "blockedYou" | "deleted" | "bannedFromTogeda";
+
+/**
+ * A profile, or the reason it is covered. A union so that the covered case structurally cannot
+ * carry anything about the person: iOS draws a placeholder over a DTO it still holds, and the web
+ * must not send the DTO at all.
+ *
+ * `eventsLocked` and `clubsLocked` are already resolved for this viewer, so the raw
+ * friends-only flags stay on the server too.
+ */
+export type UserProfileResponse =
+  | { state: "visible"; user: PublicUser; eventsLocked: boolean; clubsLocked: boolean }
+  | { state: "covered"; reason: CoveredReason };
+
+/** The stats row for someone else: 1.7's three numbers plus the friends you have in common. */
+export type UserStatsResponse = MeStatsResponse & { mutuals: number };
+
+/**
+ * Somebody else's earned badges. No task and no supply: both describe the person asking, not the
+ * person being looked at.
+ */
+export type UserBadgesResponse = { badges: Badge[] };

@@ -11,6 +11,7 @@ import { participationApi } from "~/lib/app-api/participation";
 import { placesApi } from "~/lib/app-api/places";
 import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
+import { userProfileApi } from "~/lib/app-api/user-profile";
 import { usersApi } from "~/lib/app-api/users";
 
 const API = resolve(__dirname, "../app/api");
@@ -119,6 +120,15 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["usersApi.getSavedEvents", () => usersApi.getSavedEvents(0, 15), "users/me/saved", "GET"],
   ["usersApi.deleteAccount", () => usersApi.deleteAccount({ confirmation: "Martin Delete", feedback: "" }), "users/me/delete", "POST", { confirmation: "Martin Delete", feedback: "" }],
   ["usersApi.saveProfileEdits", () => usersApi.saveProfileEdits(profileEdits), "users/me", "PATCH", profileEdits],
+  // Somebody else's profile (ticket 1.9)
+  ["userProfileApi.get", () => userProfileApi.get("US1"), "users/[userId]", "GET"],
+  ["userProfileApi.stats", () => userProfileApi.stats("US1"), "users/[userId]/stats", "GET"],
+  ["userProfileApi.badges", () => userProfileApi.badges("US1"), "users/[userId]/badges", "GET"],
+  ["userProfileApi.events", () => userProfileApi.events("US1", 0, 15), "users/[userId]/events", "GET"],
+  ["userProfileApi.clubs", () => userProfileApi.clubs("US1", 0, 15), "users/[userId]/clubs", "GET"],
+  ["userProfileApi.friendship", () => userProfileApi.friendship("US1", "send"), "users/[userId]/friendship", "POST", { action: "send" }],
+  ["userProfileApi.unfriend", () => userProfileApi.unfriend("US1", "friendship"), "users/[userId]/friendship", "DELETE"],
+  ["userProfileApi.block", () => userProfileApi.block("US1"), "users/[userId]/block", "POST", {}],
   ["usersApi.updateBirthday", () => usersApi.updateBirthday({ birthDate: "1990-03-05" }), "users/me/birthday", "PATCH", { birthDate: "1990-03-05" }],
 ];
 
@@ -134,7 +144,9 @@ async function sent(call: () => Promise<unknown>) {
     .replace(/^events\/EV1/, "events/[eventId]")
     .replace(/^clubs\/CL1/, "clubs/[clubId]")
     .replace("/tiers/TI1", "/tiers/[tierId]")
-    .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]");
+    .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]")
+    // `me` is a static segment, so it is never this one: only a real id reaches [userId].
+    .replace(/^users\/US1/, "users/[userId]");
   const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
   return { route, query, method: init?.method ?? "GET", body };
 }
