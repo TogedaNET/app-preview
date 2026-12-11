@@ -1,0 +1,848 @@
+# QA findings — web app
+
+Everything bug-shaped found so far, in one place. Last updated **8 December 2026**.
+
+Covers `feature/web-app` (Stage 0, merged) and the three Stage 1 branches built
+on top of it: `web/1.1-auth-pages`, `web/1.3-media`, `web/1.4-places`.
+
+**Provenance matters here, so every entry is marked:**
+
+- **[V]** — verified directly: reproduced, probed, or read in the code.
+- **[R]** — reported by a build session, not independently re-checked.
+
+Nothing in this file is a task list. Items that already have a ticket say so.
+
+---
+
+## 1. Was open on 8 December — re-checked 10 December
+
+**This section was written against `feature/web-app` before Stage 1's tickets merged.** Every
+code item in it is now fixed, five of them by the tickets that were in flight at the time and one
+(1.1) by ticket 1.9's host decision. Two items remain, and both need the backend team.
+
+The original text of each finding is kept as it was written; the state line under each heading is
+what is true on `web/1.9-user-profile` today, with the check that established it.
+
+### 1.1 Shared user links point at the backend host · [V]
+
+**FIXED 10 December, in ticket 1.9.** `shareUrl` returns the web's own host for every kind, the
+`/in-app/user?id=` rewrite resolves to `/user/<id>`, and the test that pinned the old host now pins
+this one. Verified in the browser. The reasoning — iOS's host serves an install page, and the app
+opens either host — is in § 12's update and in `ios-port/user-profile/SPEC.md` § D1.
+
+A share link for a person reads
+`https://api.togeda.net/in-app/user?id=…` — `api.` is the backend, not the web
+app, which lives at `app.togeda.net`. Events and clubs use `app.`, so this looks
+specific to user links.
+
+Separately, there is no user page on **any** branch — `master`, `develop` and
+`feature/web-app` all have the same eight pages. So the link 404s on both counts.
+Ticket **1.9** builds the page; the wrong host is a separate fix and probably
+belongs to whoever generates the link, which may be the mobile app or the backend.
+
+### 1.2 Register asks for the browser's location unprompted · [V]
+
+**FIXED by ticket 1.4.** `useCityAutocomplete.ts` no longer exists, nominatim is out of the CSP
+and `src/lib/http/csp.test.ts:52` asserts it stays out. The only `getCurrentPosition` left in the
+codebase is `features/event-join/hooks/arrival-check.ts`, which is reached from a button press and
+says so in its own doc comment.
+
+`features/auth/hooks/useCityAutocomplete.ts` requests geolocation the instant the
+register screen mounts, with no user action, and sends the coordinates from the
+browser to `nominatim.openstreetmap.org` — a third party that is not ours.
+
+iOS never asks on that screen. Ticket **1.4** deletes this hook and the
+OpenStreetMap entry in the CSP, and asks only on a user action. Until 1.4 merges,
+this is live behaviour on `feature/web-app`.
+
+### 1.3 City dropdown is mouse-only · [R]
+
+**FIXED by ticket 1.4.** `features/places/components/PlaceSearch.tsx` replaced it with a proper
+combobox: `role="listbox"`, `role="option"`, `aria-activedescendant`, and arrow-key walking.
+
+No ARIA roles, no keyboard navigation, no focus ring. Keyboard and screen-reader
+users cannot pick a city, which means they cannot register. Fixed inside ticket
+**1.4**, since it replaces that component wholesale.
+
+### 1.4 Password validation disagrees with iOS in both directions · [V]
+
+**FIXED by ticket 1.1.** `src/lib/validation/password.ts:18` carries iOS's own set from
+`RegistrationView.swift:297` — the backtick is in it, and `"` and `\` are not, so both directions
+of the disagreement are gone. The stale `[!@#$&*]` set was corrected in the ROADMAP at the same
+time.
+
+The web's current check **accepts** `"` and `\`, which iOS rejects, and
+**rejects** a backtick, which iOS accepts. So a password valid on one platform can
+be invalid on the other, for the same account.
+
+Related: `ROADMAP.md` specifies the special-character set as `[!@#$&*]`. That set
+comes from `ChangePasswordView.swift:250`, which belongs to ticket **1.10** and has
+been stale since 2024. Register and confirm-forgot-password both use a much wider
+set added in January 2025. Ticket **1.1** ports the wide set and corrects the
+roadmap.
+
+### 1.5 Login parrots Cognito's raw error text · [R]
+
+**FIXED by ticket 1.1.** `features/auth/logic/cognito-errors.ts` answers both
+`NotAuthorizedException` and `UserNotFoundException` with "Incorrect email or password", so the
+reply no longer reveals whether an address has an account.
+
+A "no such user" answer currently surfaces Cognito's own wording, which tells an
+anonymous visitor whether an email address has an account. Ticket **1.1** replaces
+it with "Incorrect email or password".
+
+### 1.6 Email-updates box starts ticked · [R]
+
+**FIXED by ticket 1.1.** `RegisterForm.tsx:28` is `useState(false)`. The choice is then carried
+in an httpOnly cookie rather than in the onboarding body, which `answers.test.ts:181` asserts.
+
+It should start unticked — consent has to be given, not withdrawn. Fixed in ticket
+**1.1**.
+
+### 1.7 Credentials in query strings — 18 parameters, not one · [V, backend]
+
+**STILL OPEN — the backend team's to fix.** Nothing on our side can move it: the parameters are
+in the backend's own contract. Written up for them in `BACKEND-ASKS.md` and § 4 of
+`STAGE-1-REPORT.md`.
+
+**Widened on 8 December.** This entry first recorded one endpoint. A sweep of the
+whole spec, rather than the sign-in endpoints alone, found **18 sensitive parameters
+across 18 endpoints, every one `in: query`.** The full table, with severities and
+the fix, is in `BACKEND-ASKS.md` §1. The ones that matter:
+
+| Endpoint | In the URL |
+|---|---|
+| `POST /users/changePassword` | `prevPassword`, `newPassword` |
+| `POST /cognito/login` | `email`, `password` |
+| `POST /cognito/confirmForgotPassword` | `userEmail`, `newPassword`, `confirmationCode` |
+| `POST /cognito/refreshToken` | `refreshToken` |
+| `POST /cognito/appleSignIn` | `appleIdToken` |
+| `POST /cognito/googleSignIn` | `googleIdToken` |
+| `POST /cognito/confirmSignUp` | `confirmationCode` |
+
+`changePassword` is the worst and was missed the first time. It is confirmed in
+**shipping iOS code**, not only in the spec — `TogedaTest3/Services/APIClient.swift:446`
+passes both passwords as `query:`. The generated client is doing exactly what the
+spec says.
+
+**The web is nearly clear, but not clear.** `src/lib/auth/cognito.ts` talks to AWS
+Cognito directly with JSON bodies, so browser passwords, reset codes and refresh
+tokens never touch a URL. But `src/lib/api/services/cognito.ts:11` calls
+`POST /cognito/googleSignIn?googleIdToken=…`, putting a live Google identity token —
+good for about an hour — into the backend's access logs on **every Google sign-in on
+the web today**. Ticket 1.2 will add `appleSignIn` alongside it.
+
+So this is not purely a mobile problem to hand off. Two rows of it are ours.
+
+Backend ticket **B7** covers `login` and `refreshToken` only; on this evidence it
+needs to grow. Noted for the owner to raise.
+
+### 1.8 Cognito cannot distinguish a wrong password from a disabled account · [V]
+
+**STILL OPEN — needs a Cognito setting, not code.** We deliberately answer "Incorrect email or
+password" for both (see 1.5), which is the right behaviour for an anonymous visitor; the cost is
+that a disabled account gets no explanation. Resolving it properly needs the pool's configuration,
+which is the owner's to change.
+
+Cognito answers `NotAuthorizedException` for both, so only the human-readable
+message string tells them apart. Ticket 1.1 matches on that string, commented and
+pointing at B7, because the alternative is telling disabled users their password is
+wrong and sending them into a reset loop they can never finish. The match will
+break silently if Amazon rewords the message; the degradation is back to
+"Incorrect email or password".
+
+---
+
+## 2. Fixed during the 1.3 review — recorded so they are not re-introduced
+
+A fresh-eyes pass over the `web/1.3-media` diff raised these; all were verified by
+the build session before being fixed. **[R]** throughout — I have not re-read the
+patches.
+
+**Security**
+
+- `/api/uploads/presign` validated the backend's signed URL with
+  `startsWith("https://<bucket>.s3.")`, which **passes `…s3.evil.com`**. Now uses
+  host equality.
+- `/api/uploads/presign` accepted any content type, so a PNG could land in a bucket
+  labelled `.jpeg`. Now JPEG only.
+- `/api/media/photo` buffered the entire response body **before** applying its 10 MB
+  cap, and had no timeout. Now stops at the cap and gives up after 10 s.
+
+**Correctness**
+
+- `useUpload` reported nothing at all in development: its `live` ref was cleared by
+  the effect cleanup and never restored, and React Strict Mode runs
+  setup → cleanup → setup, so every `setItems` was skipped under `npm run dev` and
+  `retry()` could never find a failure.
+- `useUpload`'s failure state had no consumer, so the retry rule was unbuilt UI.
+- Removing a card in the batch review moved the selection even when a different card
+  was removed; iOS follows the card by id.
+- Tapping a card only selected it, where iOS opens that card's cropper — which is
+  what the hint underneath it promises.
+- Encode failures were silent and ended in an unhandled rejection.
+- The viewer flashed the next photo undecoded for one frame when paging.
+- A bad file in a multi-pick showed an error the spec says to swallow.
+
+**Design system**
+
+- Touch targets were 32 px and 28 px where the spec mandates 44 px.
+- End-of-row menu items were dropped instead of disabled.
+- Copy fix: "Only 1 more photo fit."
+
+**Checked and deliberately left** (reasons in `ios-port/media/SPEC.md`): an
+unaborted download on close, the strict `?download=` value, no re-entrancy guard on
+`start()`, and drag-and-drop, which stays untestable here — though it now sets
+`dataTransfer` data and calls `preventDefault()`, which Safari and Firefox need.
+
+---
+
+## 3. Configuration problems, not code
+
+### 3.1 Places API (New) is not enabled on the Maps key · [V]
+
+```
+POST https://places.googleapis.com/v1/places:autocomplete
+→ 403 PERMISSION_DENIED, reason ACCESS_DENIED, service places.googleapis.com
+```
+
+The checked-in code used the **legacy** Places classes, which Google has closed to
+new customers. Ticket 1.4 moves to Places API (New); the API still has to be
+enabled on the project.
+
+### 3.2 The Maps key cannot be used from a server at all · [V]
+
+```
+GET https://maps.googleapis.com/maps/api/geocode/json
+→ REQUEST_DENIED — "API keys with referer restrictions cannot be used with this API"
+```
+
+The key in `.env` (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, ending `…Tj-Mo`) is
+website-restricted. Since ticket 1.4 moved the lookups server-side, that key can
+never serve them. A **second** key is needed — Application restrictions: None, API
+restrictions: Places API (New) and Geocoding — kept server-side only and read from
+`GOOGLE_MAPS_SERVER_KEY`. The existing key stays referrer-locked for the browser map
+in ticket 2.7.
+
+No daily quota caps are set on any of these APIs. Autocomplete is billed per
+request, so the cap is the only thing standing between a leaked key and a real bill.
+
+### 3.3 Git has no identity on this machine · [V]
+
+`user.name` and `user.email` are both unset, so commits get an address invented from
+the login and hostname:
+
+| Commit | Branch | Author |
+|---|---|---|
+| `7cf3df4` (1.3) | `web/1.3-media` | `Togeda Dev <togedadev@Togedas-MacBook-Air.local>` |
+| `bfcb244` (1.1) | `web/1.1-auth-pages` | `BorislavBL <borkolorinkov@gmail.com>` |
+
+The first address is not routable, so GitHub would show that commit as belonging to
+nobody. The second attributes the work to someone who did not write it. Neither is
+pushed, so both are still amendable.
+
+### 3.4 Git worktrees do not inherit `.env` · [V]
+
+`.env` is gitignored, so a new worktree starts without it. This has already caused
+two wrong diagnoses:
+
+- The 1.1 worktree has **no** `.env`, which produced the claim that "the `.env`
+  Cognito client id doesn't exist in its user pool". It does — probing Cognito
+  returns `NotAuthorizedException — Client … is configured with secret but
+  SECRET_HASH was not received`, an answer only a client that exists can give.
+- The 1.4 worktree has a **placeholder** `.env` the session wrote itself, with
+  `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` and `GOOGLE_MAPS_SERVER_KEY` both empty strings.
+  That is part of why its live lookups answer 503.
+
+Worth a line in `START-HERE.md`: copy `.env` into every new worktree before
+concluding anything about credentials.
+
+---
+
+## 4. False alarms — recorded so nobody chases them again
+
+- **Signed-out visits to `/settings`, `/profile` and `/map` return 200.** Deliberate.
+  `src/middleware.ts` has `const SIGNED_IN_PATHS: readonly string[] = []` with the
+  comment "None yet." Gated from ticket 1.1 onward. **[V]**
+- **A page appeared not to scroll.** The screenshot had raced the render;
+  `docScrollTop` was 1000. **[V]**
+- **The test backend looked unreachable** — a 12 s timeout on 3 December. On
+  re-probe it answered `/v3/api-docs` with 200 in 0.5 s. It is up, HTTP only (443
+  closed), 218 paths against ~219 in the checked-in production spec. **[V]**
+- **A console 400 during the signed-in sweep** was `POST /api/auth/login` — a failed
+  sign-in attempt, not a defect. **[V]**
+- **The two Google API 403s are not network-related.** Both came back as well-formed
+  application-level responses from Google's own servers, identical across two
+  probes. A provider block produces a timeout or a TLS error, not a structured
+  permission denial. **[V]**
+- **Two "Join" buttons on a club page at once** on phones — the in-flow one under the
+  title and a second in the pinned bottom bar. Intentional: `ClubActions.tsx:106`
+  describes it as "the mobile bar pinned to the bottom", it is `md:hidden`, and there
+  is no scroll-reveal logic anywhere in the slice. Tablet and desktop show one. **[V]**
+- **The Get-the-app banner looked like it ignored its cookie.** It doesn't —
+  `togeda_app_banner_hidden` is written on Close, survives a reload, and the banner
+  stays gone. The first attempt simply missed the X. **[V]**
+- **`'unsafe-eval'` in the CSP** is added only in development, for React
+  (`src/lib/http/csp.ts:46`). Production does not carry it. **[V]**
+
+---
+
+## 5. Still untested, and what each needs
+
+| Area | Blocked by |
+|---|---|
+| Upload over the wire, retry, cancel | A test backend account |
+| Photo picker, cropper, batch review | A **fresh registration** — an existing account never reaches that step |
+| Paging the image viewer between photos | An event or club with 3+ photos; the two real ones have exactly one each |
+| Join sheet, ticket checkout, tiers sheet, tier manager | A throwaway account — joining or paying on a real account is a real action |
+| City autocomplete end to end | Places API (New) enabled, plus a server-side key |
+| Password sign-in, register, verify on 1.1 | Its worktree's missing `.env` |
+
+**What has been verified signed in** (8 December, `web/1.3-media`): the session
+itself (`/api/users/me` → 200), the app shell and navigation on desktop and at
+375 × 812, and the full-screen image viewer — it opens as a proper dialog with a
+counter and Close and Download controls, and Escape closes it. Every other
+signed-in destination is a "coming to the web" placeholder: feed, search,
+notifications, map, chats, profile. Settings has a working Log out and nothing else.
+
+**What was verified signed out** (3 December, `feature/web-app`, 419 tests green):
+routing, redirects, 404s, security headers, metadata and layouts at 375 × 812,
+768 × 1024 and 1280 × 800. No bugs found; zero console or server errors.
+
+---
+
+## 6. Full re-sweep, 8 December — everything from Stage 0 to now
+
+Run against `web/1.3-media` (Stage 0 plus ticket 1.3), signed in, deliberately
+aimed at paths nobody had exercised yet. `npm run check`: **57 files, 547 tests,
+exit 0**. **No new bugs found.** What was checked, all passing:
+
+**Routing**
+
+- Legacy `/event?id=` and `/club?id=` → **308** to the path URL, old `id` dropped.
+- `/in-app/event?id=` and `/in-app/club?id=` render **in place**, 200, no redirect.
+- `/event/` → 308 normalisation.
+- 404, never 500, for: unknown event, club and user ids; an unknown route; an
+  unknown `/api` path; and a valid id with a trailing space.
+
+**Security**
+
+- Cross-site `POST` to `/api` → **403, before routing** (it does not even reach the
+  404). The CSRF check runs where it should.
+- `GET /api/users/me` with no cookie → **401**.
+- Headers: HSTS 2 years with `includeSubDomains`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, and a `Permissions-Policy`
+  that limits geolocation to `self` and payment to `self` plus Stripe.
+- `Cache-Control: no-store, must-revalidate` on pages, `private, no-store` on `/api`.
+- CSP: a fresh nonce per response, `strict-dynamic`, `frame-ancestors 'none'`,
+  `object-src 'none'`, `base-uri` and `form-action` `'self'`.
+
+**Public contract**
+
+- `robots.txt`, `sitemap.xml`, `manifest.webmanifest` and `favicon.ico` all 200 with
+  the right content types.
+- Event metadata complete: title, description, canonical at `app.togeda.net`, full
+  Open Graph and Twitter card, `og:image` from the correct S3 bucket.
+
+**Layout and interaction**
+
+- Phone tab bar at 375, icon rail at 768, labelled sidebar at 1280.
+- Get-the-app banner: Close writes its cookie, the banner stays gone across reloads.
+- `?store=1` opens the store sheet with club-specific copy ("Download the free app to
+  join this club") and strips the flag from the URL.
+- Keyboard: the first Tab lands on a **visible** "Skip to content"; navigation links
+  carry a `focus-visible` ring.
+- The 1.3 image viewer: opens as a real `dialog`, shows a counter, has Close and
+  Download, and Escape closes it.
+
+**Not covered by this sweep:** the viewer's Download button (it writes a file), Log
+out (it would end the owner's session), and everything in §5 above.
+
+---
+
+## 7. Ticket 1.1 (auth pages), first run — 8 December
+
+Until today nothing on `web/1.1-auth-pages` had ever been executed, because its
+worktree had no `.env` (§3.4). With the file copied in, the branch runs.
+**No bugs found.** `npm run check`: **55 files, 499 tests, exit 0**.
+
+**Open redirect — closed, and verified three ways. [V]**
+
+`returnTo` is the classic way a sign-in page becomes an open redirect. Here it is
+guarded in `src/lib/links/returnTo.ts`, which rejects anything not starting with a
+single `/`, checks the value **both raw and URL-decoded**, bars control characters
+and backslashes, and finally resolves the value against a dummy origin and requires
+the origin to survive. Its unit tests cover 14 hostile inputs including
+`javascript:`, `/%0d%0aSet-Cookie:x`, `/%2F%2Fevil.com` and `/\evil.com`.
+
+Checked live against the running branch, signed in:
+
+| `returnTo` | Landed on |
+|---|---|
+| `/event/e61b5b13…` | `/event/e61b5b13…` |
+| `https://evil.example/steal` | `/` |
+| `//evil.example` | `/` |
+
+Both sides are guarded: `signed-in-redirect.ts:15` on the server,
+`AuthFlowProvider.tsx:71` on the client. Nothing hostile reaches an `href` or a form
+`action` — the raw value does appear in the page's RSC payload, which is Next
+serializing the URL and not a defect.
+
+**Everything else that passed**
+
+- All four pages — `/login`, `/register`, `/verify`, `/forgot-password` — return 200
+  with correct titles and **`noindex`** on every one.
+- Cross-site `POST /api/auth/login` → **403**.
+- **The rate limits are real, not just declared.** `/api/auth/password/check` allowed
+  exactly 3 attempts then returned `429`. This matters: the decision to keep iOS's
+  "there's no account with that email" wording (§1 of the ticket's spec) rests
+  entirely on that 3/min guard existing.
+- All eight `/api/auth/*` routes carry a rate limit and `forwardMessage: false`, so
+  Cognito's own error text can never reach a person.
+- `/verify` with no parameters, and with a malformed email, both render 200 rather
+  than erroring.
+- Visiting `/login` while signed in redirects away, as intended.
+- The password rules (§1.4) are ported correctly: the wide 2025 set is in
+  `src/lib/validation/password.ts`, documented with the iOS file and line numbers and
+  the commit that replaced the stale one. It includes a backtick and excludes `"` and
+  `\`, matching iOS.
+
+**Not covered:** the forms themselves — filling them in needs a signed-out browser,
+and cookies on `localhost` are shared across ports, so the owner's session from the
+other dev server applies here too. Signing out to test would end their real session.
+A real registration is also off the table: this branch points at the production
+backend, so it would create a real account.
+
+**Two setup notes for anyone making a worktree**
+
+- Copy `.env` in first. It is gitignored, so it never follows.
+- Do **not** symlink `node_modules` from another worktree. Turbopack refuses it with
+  `Symlink node_modules is invalid, it points out of the filesystem root` and the dev
+  server dies at startup. Run `npm install`, or share nothing.
+
+---
+
+## 8. Caught at the spec stage — 8 December (1.5 and 1.6)
+
+These are not bugs in code that exists. They are bugs that would have shipped if the
+two specs had been written straight from the iOS source without checking it against
+what the backend actually returns. Recorded because each one is the kind that only
+becomes visible after it has hurt somebody.
+
+**8.1 — An appeal would have arrived anonymous.** [V]
+
+Ticket 1.6 (account block) was going to capture nothing about the person before
+showing them `/blocked`. `BlockCaseStatusDto` in `openapi/openapi.yaml` carries only
+three fields: the status, the reason, and the blocked-until date. No name, no email,
+no user id. Signing a blocked person out is the correct behaviour, but the moment it
+happens the browser no longer knows who they were — so a support appeal would reach
+the team with a case number and nothing to attach it to.
+
+*Fix, now in the 1.6 spec:* read and keep the display name and email **before** the
+block takes effect, while the session is still readable. Order matters here; doing it
+afterwards is impossible rather than merely harder.
+
+**8.2 — A notice nobody could ever have seen.** [V]
+
+1.6 also planned an "email mismatch" notice ported from iOS. On iOS it guards a
+*device* block, where one phone can hold several accounts and the ban is on the
+hardware. The web has no device identity at all — the block is on the account — so
+the condition it checks can never be true. It was dropped rather than built.
+
+**8.3 — A pre-filled name that would fail the form it pre-fills.** [V]
+
+Ticket 1.5 (onboarding) takes the name Apple hands over on first sign-in and
+pre-fills step 1 with it. Apple sometimes sends a single character, an initial, or a
+string of punctuation. Step 1's own validation demands at least 3 characters of
+letters, so the pre-fill would have dropped the user onto a form that was already
+invalid, with no way to tell why — the field looks filled in.
+
+*Fix, now in the 1.5 spec:* require 3+ letter characters before pre-filling; below
+that, leave the field empty and let them type it.
+
+**8.4 — Two tickets would have written the same two files.** [V]
+
+1.2 (Apple sign-in) and 1.5 (onboarding) both need `logic/apple-name.ts` and
+`server/apple-name.ts`. 1.2 is blocked on backend ticket B1 and may sit unbuilt for
+months, so 1.5 writes them, to 1.2's acceptance criteria, under the cookie name
+`togeda_apple_name` (`__Host-` prefixed in production). Noted here as well as in the
+shared note, because the failure mode is silent: whoever eventually builds 1.2 writes
+a second copy, and the two drift.
+
+**Why these are in a QA document.** Three of the four were found by reading the
+OpenAPI spec and the iOS source side by side, not by running anything. A browser pass
+would have found 8.1 only by banning a real account, and 8.2 and 8.4 not at all.
+
+---
+
+## 9. Code audit, 8 December — came back clean
+
+Checked deliberately because each one would be serious if wrong. None was.
+
+**9.1 Photo uploads (`/api/uploads/presign`).** The thing to break here is the
+object key or the bucket, and neither is reachable:
+
+- `bucketName` is `z.enum(PHOTO_BUCKET_NAMES)` — a real three-name allow-list, not a
+  string check.
+- `keyName` is **not accepted from the browser at all**; the route makes it with
+  `newPhotoKey(crypto.randomUUID())`, so a caller cannot choose where an object lands
+  or overwrite one whose name it guessed.
+- The backend's signed URL is re-checked with `isBucketUrl`, which compares **hosts
+  for equality**, not by prefix or substring. `togeda-post-photos.s3.evil.com` and
+  `https://evil.com/?x=togeda-post-photos.s3.eu-central-1.amazonaws.com` both fail.
+- JPEG is enforced twice: the claimed `Content-Type` **and** the file's first bytes.
+- The signed URL never reaches the browser; the server does the PUT.
+
+So the `keyName` query parameter in §1.7's table is not a web exposure — we never
+send a browser-supplied one.
+
+**9.2 Web password/refresh path.** Confirmed the web does not use the backend's
+`/cognito/login`, `/cognito/refreshToken`, `/cognito/confirmSignUp` or
+`/cognito/confirmForgotPassword`. It calls AWS Cognito directly with JSON bodies
+(`src/lib/auth/cognito.ts`, `InitiateAuth`, `SignUp`, `ConfirmSignUp`,
+`ResendConfirmationCode`). This is what keeps browser credentials out of URLs, and
+it is worth not "simplifying" later without reading §1.7 first.
+
+---
+
+## 10. Found by ticket 1.10 — 8 December
+
+Two of these are live defects in code that already existed, not in 1.10's own work.
+
+### 10.1 The `(main)` route group let signed-out visitors in · [V]
+
+`/settings` rendered **in full to a stranger**. Nothing in the `(main)` group checked
+for a session; the shell hid the navigation for signed-out visitors but no page
+enforced anything. It had not mattered until now because no `(main)` page showed a
+person's own data — settings is the first.
+
+Fixed in 1.10 with `requireSettingsSession()`, called at the top of every settings
+page. **Tickets 1.7, 1.8 and 1.9 all need the same guard** and were told so while
+still in flight; 1.7 is the one that matters most, since a profile page shows photos,
+city, occupation, friends and badges.
+
+Worth keeping in mind for every later stage: the app shell hiding the navigation is
+not access control.
+
+### 10.2 `usePagedList` showed the empty state for a failure · [V]
+
+A first page that failed to load rendered the list's **empty** state. 1.10 saw
+"No blocked users yet!" when the request had actually died, which reads as "you have
+none" rather than "this is broken" — so nobody retries, and it reaches support as
+missing data.
+
+Fixed with a `loadFailed` flag and tests in `src/lib/query/paged-list.ts`. This hook
+is shared, so this affected every paged list in the app and will affect Stage 2's
+feeds most of all.
+
+### 10.3 Six things the ROADMAP had wrong · [V]
+
+Found by reading the Swift source against the spec rather than trusting the plan:
+
+- Privacy is two radio groups and a Save button, not toggles — so the `Switch`
+  primitive built in 1.1 still has **no caller** anywhere in the app.
+- The saved list is a grid of event cards, not rows.
+- iOS composes a support block for deletion feedback rather than sending the raw note.
+- `hasPaidPosts` is checked when the button is pressed, and returns the **string**
+  `"true"`.
+- The off-platform link guard does not apply to Togeda's own links.
+- The iOS source path has no `View/` level.
+
+### 10.4 Two iOS bugs deliberately not ported · [V]
+
+Behaviour is normally copied from iOS exactly. These two were not, and both are
+commented in the code and recorded in the ticket spec:
+
+- An inverted "must be different" warning on the change-password screen.
+- An uncaught feedback call during account deletion that silently aborts the whole
+  deletion.
+
+Porting a bug faithfully is still shipping a bug. Flagged for the iOS team.
+
+---
+
+## 11. The placeholder `.env` — root cause of most "unverified" above · [V]
+
+**Found 8 December, late.** This is the single biggest reason so much of Stage 1 is
+marked unverified, and it is a configuration problem, not a code defect.
+
+`/Users/togedadev/Documents/app-preview/.env` — the main checkout's — has
+**placeholder values** for `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET` and
+`COGNITO_SERVICE_USERNAME`. Only `COGNITO_USER_POOL_ID` is real. The same placeholder
+file is in **all seven worktrees**, because each ticket was told to copy it from there.
+
+Two consequences, both of which were mistaken for other things:
+
+**1. Nobody can sign in locally, in any worktree.** `/api/auth/login` fails with
+`ResourceNotFoundException` — "User pool client placeholder-client-id does not
+exist" — before any account is touched. So no ticket could run signed-in QA, whatever
+it tried. Ticket 1.7 was asked to get the owner to sign in and correctly worked out
+that it was impossible.
+
+**2. The public event and club pages answer 500 locally.** They use the service
+account, which cannot authenticate either. Confirmed by a differential test — the
+same dummy event id, two dev servers:
+
+| Server | `.env` | `/event/<dummy id>` |
+|---|---|---|
+| port 3000 | real Cognito values | **404** — reached the backend, no such event |
+| port 3002 | placeholders | **500** — could not authenticate at all |
+
+So the 500 is entirely the credentials. **There is no bug in the event or club pages**
+and nobody should go looking for one.
+
+**Where the real values are.** A `.env` with real Cognito values exists only inside
+the temporary folder belonging to the review session that found this. That folder is
+deleted when its session is deleted. **If nothing is done, those credentials are lost
+and the main checkout keeps its placeholders.**
+
+**The fix** is to put real values into `/Users/togedadev/Documents/app-preview/.env`,
+after which every worktree that copies from it works, sign-in works, the public pages
+stop erroring, and the signed-in QA that every Stage 1 ticket had to skip becomes
+possible. This is also a prerequisite for the test backend and test accounts asked
+for in `STAGE-1-REPORT.md` §6 — those cannot help while the client credentials are
+placeholders.
+
+## 12. Found by the Stage 1 integration merge — 10 December
+
+The merge of 1.5, 1.6, 1.7 and 1.10 onto `feature/web-app` (branch
+`web/stage-1-integration`, head `3ec05d3`). `npm run check` and `npm run build` both exit
+0; 82 test files, 907 tests pass. One real bug and two notes came out of it.
+
+### 12.1 `/settings/privacy` has no sign-in gate · ticket 1.10 · **pre-existing** · FIXED 10 December
+
+A signed-out visitor gets the whole User Privacy screen — both radio groups, the Save
+button — instead of being sent to sign in. Verified in the browser: the page renders while
+the header simultaneously shows "Log in".
+
+`src/app/(main)/settings/privacy/page.tsx` calls `getSettingsUser()` and falls back to
+`{ events: "everyone", clubs: "everyone" }` when it returns null, but it never calls
+`requireSettingsSession()`. Every one of its five siblings does:
+
+```text
+/settings                   307 -> /login?returnTo=%2Fsettings
+/settings/password          307 -> /login?returnTo=%2Fsettings%2Fpassword
+/settings/privacy           200          <- no gate
+/settings/blocked           307 -> /login?returnTo=%2Fsettings%2Fblocked
+/settings/saved             307 -> /login?returnTo=%2Fsettings%2Fsaved
+/settings/wallet            307 -> /login?returnTo=%2Fsettings%2Fwallet
+```
+
+The `(main)` layout does not turn anyone away either — by design, per 1.10's own comment:
+it swaps the navigation for a slim bar and nothing more. So there is no gate at all.
+
+Confirmed identical on `claude/1-10-settings-1e2c1b`, so the merge did not cause it. Left
+unfixed on purpose: changing a ticket's behaviour inside a merge commit is what makes a
+merge impossible to review. It wants its own one-line change —
+`await requireSettingsSession("/settings/privacy");` — before Stage 1 closes.
+
+Not a data leak: the radios show defaults, not anyone's real settings, and `PATCH
+/api/users/me/privacy` still refuses with 401. It breaks the CLAUDE.md rule that
+signed-out visitors see only event pages, club pages and `/`.
+
+**Fixed** on `web/1.9-user-profile`: `await requireSettingsSession("/settings/privacy")` as the
+page's first line. Verified signed out — `307 -> /login?returnTo=%2Fsettings%2Fprivacy`, which
+makes all seven settings routes behave alike.
+
+### 12.2 `/settings/delete-account` bounces twice when signed out · minor · FIXED 10 December
+
+`307 -> /settings`, which then `307 -> /login?returnTo=%2Fsettings`. It ends in the right
+place, but the `returnTo` has been lost along the way: after signing in you land on
+`/settings`, not back on the page you asked for. Every other settings route keeps its own
+`returnTo`.
+
+**Fixed** on `web/1.9-user-profile`. The page had only the "we can't identify you" fallback, which
+sent a signed-out visitor to `/settings` and let *that* page gate them, throwing away the path they
+asked for. `requireSettingsSession("/settings/delete-account")` now runs first, and the null
+fallback below it keeps its own job: somebody who is signed in but whose profile can't be read has
+no phrase to type, so Settings really is where they belong. Verified signed out — one hop,
+`307 -> /login?returnTo=%2Fsettings%2Fdelete-account`.
+
+### 12.3 Two files git auto-merged into a broken state, with no conflict marker · FIXED in the merge
+
+Worth recording because "no conflicts" was not the same as "correct", and only `tsc`
+caught it:
+
+- `src/components/ui/Icon.tsx` — `briefcase`, `cake` and `user` each ended up defined
+  twice. Identical path data on both sides, so git merged happily and TypeScript failed
+  with "An object literal cannot have multiple properties with the same name".
+- `src/lib/format/dates.ts` — `sameDay` defined twice, identical logic, different clause
+  order. "Duplicate function implementation".
+
+Both only appeared after the *other* conflicts in the same files were resolved, which is
+why the first typecheck pass hid them. Run `tsc` after every merge, not just at the end.
+
+### 12.4 The paging parameter names disagree between tickets · STILL OPEN · not a bug
+
+`src/lib/app-api/users.ts` now carries two paging helpers because the routes behind them
+take different parameter names: the profile's lists (1.7) read `pageNumber`/`pageSize`,
+settings' lists (1.10) read `page`/`size`. Both are each route's own contract, so the merge
+kept both exactly (`pageParams` and `pagePath`) rather than picking one and breaking four
+routes. One convention would be better, as its own change.
+
+**Re-checked 10 December and deliberately left alone.** Nothing is broken: each helper matches the
+contract of the routes it calls, and both are covered. Unifying them means changing the query
+parameters of four shipped routes and the clients that call them — a cross-ticket rename with no
+user-visible effect, which does not belong on a feature branch waiting for QA. Worth doing as its
+own change once Stage 1 is merged, and worth doing before Stage 2 adds more paged lists on a third
+convention.
+
+## 13. Found by re-reading ticket 1.8 — 10 December
+
+Not from QA: 1.8's screen still has not been opened by anyone. This came from re-reading the code
+after it was committed (`22b523b`).
+
+### 13.1 Removing every photo on Edit Profile put them back · ticket 1.8 · FIXED
+
+`usePhotoSlots` published an empty URL list in two unrelated situations: nobody has picked
+anything, and an upload is still outstanding. `resolveOrder` distinguishes them — `{ ok: true,
+urls: [] }` against `{ ok: false }` — and the hook threw that apart away, keeping only the list.
+
+`EditProfileForm` then guarded its draft with `if (photos.urls.length > 0)`, which is right for the
+second case (don't overwrite good photos with a half-finished upload) and wrong for the first. So
+somebody who deleted all of their photos and pressed Save got the old photos written back, and the
+"You must have at least one photo." rule never fired, because the draft still held them.
+
+Reachable from the screen as shipped: the picker has a remove control on every filled slot.
+
+**Fixed** on `web/1.9-user-profile`: the hook now also returns `ready` (`resolveOrder`'s `ok`), and
+the form waits on that instead of on the length. False before the picker has reported anything and
+while an upload is in flight — both cases where the previous value is the safer one — and true for
+a settled empty list, which now reaches the draft and trips the rule.
+
+Onboarding's `PhotosStep` does the same job inline and is **not** affected: it writes the resolved
+list through with no keep-the-old guard, and there are no existing photos there to put back.
+
+Not covered by a test. The pure part (`resolveOrder`) already distinguishes the two cases and is
+tested; the collapse was in the React hook, and this repo has no DOM test library
+(`vitest.config.ts` runs `environment: "node"`), so there is no way to render the hook and assert
+on it. It wants one line in the signed-in QA pass: delete every photo, and check Save refuses.
+
+## 14. Found by the fresh-eyes review of 1.9 — 10 December
+
+A review agent was given the spec, the whole diff, the Swift source and the repo's web rules. Ten
+findings, all verified against the files before anything changed, all real, all fixed. The full
+account is in `ios-port/user-profile/SPEC.md` § The fresh-eyes review; recorded here because three
+of them are the kind this file exists to collect.
+
+### 14.1 A shared query key crashed the feature's normal path · **the review's whole value**
+
+The profile's Events and Clubs strips (a plain query, `{ items, listCount, lastPage }`) and the two
+full list pages (an infinite query, `{ pages, pageParams }`) used **the same cache keys**. Whichever
+mounted second was handed the other's data, and TanStack reads `pages.length` while constructing the
+infinite observer — so clicking **View All** threw during render, and going back threw again.
+`refetchOnMount: false` guaranteed the stale shape was the one the observer saw.
+
+Reproduced against the repo's own `@tanstack/query-core`, in both directions.
+
+Worth dwelling on: `check` and `build` were both green, 1016 tests passed, and the routes and gates
+had all been verified in the browser. The one thing never done was clicking through the screen
+signed in — and that is exactly where the crash was. A green suite is not a tested feature.
+
+Fixed with distinct `userEventsPaged`/`userClubsPaged` keys, still under `user(id)` so one
+invalidation clears strips and lists together. `src/lib/query/keys.test.ts` holds four tests against
+it, including that one person's invalidation does not reach another's.
+
+### 14.2 Three social handles reached strangers as live links · and the spec was wrong, not just the code
+
+iOS passes one flag, `showInstagram: isCurrentUser || isFriend`, and `AboutTab.swift` gates
+**Instagram, TikTok, X and LinkedIn** on it, blurring each and killing its link for a non-friend.
+The web stripped only Instagram, so a stranger got three clickable off-platform handles.
+
+The spec said "Every other handle is public", and a test named "keeps the other handles for
+everyone" asserted the wrong behaviour — so the mistake was written down twice and defended once.
+Both corrected along with the code. The lesson is the cheap one: a flag's name is not its contract,
+and `showInstagram` gates four things.
+
+### 14.3 `/api/users/[userId]/stats` answered for a blocked owner
+
+It was the only one of the seven new routes that never called `getPublicProfile`. A viewer who typed
+the address got the friends, likes, no-shows and **mutual friends** of someone who had blocked them.
+The screen never asks — covered profiles render a placeholder — which is precisely why the gate
+could not live in the screen. Now refused with 403, as `/badges` already was.
+
+
+## 15. Where every finding stands — 10 December
+
+A full pass over this file, so nothing is carried as "open" that isn't, and nothing is carried as
+done that isn't.
+
+### Fixed, and verified
+
+| | What | Fixed by |
+|---|---|---|
+| 1.1 | Shared profile links pointed at the backend host | ticket 1.9, today |
+| 1.2 | Register asked for the browser's location unprompted | ticket 1.4 |
+| 1.3 | City dropdown was mouse-only, so keyboard users couldn't register | ticket 1.4 |
+| 1.4 | Password rules disagreed with iOS in both directions | ticket 1.1 |
+| 1.5 | Login repeated Cognito's wording, revealing whether an address had an account | ticket 1.1 |
+| 1.6 | Email-updates box started ticked | ticket 1.1 |
+| 10.1–10.4 | The `(main)` group let signed-out visitors in, and three others | ticket 1.10 |
+| 12.1 | `/settings/privacy` had no sign-in gate | today |
+| 12.2 | `/settings/delete-account` lost its `returnTo` | today |
+| 12.3 | Two files git auto-merged into a state only `tsc` caught | in the merge |
+| 13.1 | Deleting every photo on Edit Profile put them back | today |
+| 14.1 | A shared query key crashed the profile's View All | today |
+| 14.2 | Three social handles reached strangers as live links | today |
+| 14.3 | The stats route answered for a blocked owner | today |
+| + 7 more | The rest of the 1.9 review's ten findings | today |
+
+### Still open, and whose they are
+
+| | What | Whose |
+|---|---|---|
+| 1.7 | 18 credentials carried in query strings | **the backend team** — in their own contract, nothing here can move it |
+| 1.8 | Cognito can't tell a wrong password from a disabled account | **a Cognito setting** — we answer safely either way; the explanation is the cost |
+| 12.4 | Two paging conventions across 1.7 and 1.10 | **ours, but not a bug** — a cross-ticket rename, better done after Stage 1 merges |
+
+### Not a finding, but the real outstanding work
+
+**Nothing on 1.8 or 1.9 has been used by a person.** Both tickets' logic is tested and their routes,
+gates and redirects are verified in the browser, but every screen behind the sign-in gate is
+unseen. 14.1 is what that costs: a crash on the most ordinary path through the feature, sitting
+behind 1016 passing tests and a clean build. It needs two test accounts and one pass.
+
+## 16. Owed from the B4 and B5 backend reviews — 10 December
+
+Noted for later, not fixed. Full context and evidence:
+[`BACKEND-REVIEW-2026-12-10.md`](BACKEND-REVIEW-2026-12-10.md).
+
+### 16.1 · We told the backend team something untrue about our own client · open
+
+`BACKEND-ASKS.md:196` says "the web reports itself as `IOS`, which is what it does today".
+True for `/app/config`; **false for `addBasicInfo`**, where we send no `deviceType` at all
+(`src/features/onboarding/logic/answers.ts:133-134`, asserted by `answers.test.ts:182`).
+
+The backend team wrote their reply around our sentence, so their step 4 — "switch
+`addBasicInfo` from `IOS` to `WEB`" — describes an edit that has no starting point. Fix the
+line, and expect `answers.test.ts:182` to need updating if we ever do send `deviceType`.
+
+### 16.2 · The same stale `B4` note · open
+
+`src/lib/config/README.md:11` carries the "no `WEB` yet" note. `WEB` shipped to production
+on 2026-12-09, so the note is now wrong. `src/lib/config/app-config.ts:107-109` carries the
+same note and is the one their reply cites.
+
+### 16.3 · ROADMAP and the B5 ticket disagree on where the Stripe link opens · open
+
+`ROADMAP.md:815` says the onboarding link opens in the **same** tab; the B5 ticket says a
+**new** tab, with the wallet re-checking when it regains focus. New tab matches iOS, which
+leaves to Safari and re-checks on `didBecomeActiveNotification`. Decide when 5.1 is built.
+
+### 16.4 · 5.1 must handle the Stripe return parameters · open, blocks nothing yet
+
+Once the `WEB` return URL reaches production, Stripe will send people to
+`/settings/wallet?stripe=return` and `?stripe=refresh`. Nothing reads those today, and
+`/settings/wallet` is still an `AppOnlyState` placeholder, so no one can be stranded yet —
+but a 5.1 that ignores the parameter ships a dead end on a payout flow.
+
+The pieces already exist: `refetchOnWindowFocus: true` (`src/lib/query/client.ts:45`) and a
+`visibilitychange` precedent (`src/features/account-block/hooks/useBlockCase.ts:89`).
+
+### Not ours, and the reason this file can't close it
+
+The B5 ownership check — whether one person can request another's Stripe onboarding link —
+is **unverified and only the backend team can answer it**. A stranger's `stripeAccountId` is
+readable from their profile (`openapi.yaml:19610` on `UserInfoDto`, returned by
+`GET /users/{userId}`), and the link is a bearer credential to their payout setup. It is
+step 5 of their own test plan. Our side does not leak the id (`user.test.ts:74`).

@@ -812,7 +812,11 @@ Signed-in parity of `/club/[clubId]`:
 
 - **`/settings/wallet`:** a port of `WalletStatus.resolve` with `WalletStatusTests`.
   - States: checking, failed, not connected, unfinished, needs attention, in review, rejected, ready.
-- **Connect:** `createAccount` or `updateAccount` → `getOnboardingLink`, opened in the same tab. It returns to `/settings/wallet` (B5), then re-checks.
+- **Connect:** `createAccount` or `updateAccount` → `getOnboardingLink`, then re-checks on return.
+  - **Open question (QA-FINDINGS 16.3):** this line said "same tab"; the B5 ticket says a **new** tab,
+    re-checking when the wallet regains focus. New tab matches iOS. Decide here.
+  - **Required (QA-FINDINGS 16.4):** read `?stripe=return` and `?stripe=refresh` on `/settings/wallet`.
+    Without it, a finished Stripe onboarding lands on a page that looks like nothing happened.
 - **Other:** a Stripe dashboard link once details are in; "Use a different account" is blocked by `hasPaidPosts`; the "How it works" sheet.
 - **iOS:** `Stripe/StripeAccountDetailsView/*`, `Stripe/Wallet/*`, `Managers/UserViewModel.swift`.
 
