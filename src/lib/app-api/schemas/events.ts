@@ -44,3 +44,6 @@ export const confirmArrivalSchema = z.object({
 export const eventHostSchema = z.object({
   action: z.enum(["START", "END"]) satisfies z.ZodType<OperationQuery<"startOrEndPost">["action"]>,
 });
+
+/** Hiding an event from your own feed, or revealing it again (ticket 2.5). */
+export const hideEventSchema = z.object({ hide: z.boolean() });

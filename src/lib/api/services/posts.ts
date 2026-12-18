@@ -50,6 +50,15 @@ export const postsService = (client: ApiClient) => ({
       client.POST("/posts/{postId}/arrival", { params: { path: { postId } } }),
     ),
 
+  /** Hide an event from your own feed, or reveal it again (ticket 2.5). */
+  hideOrRevealPost: (postId: string, isHide: boolean) =>
+    unwrap(
+      "hideOrRevealPost",
+      client.POST("/posts/{postId}/hide", {
+        params: { path: { postId }, query: { isHide } },
+      }),
+    ),
+
   getPostFees: (postId: string) =>
     unwrap(
       "getPostFees",

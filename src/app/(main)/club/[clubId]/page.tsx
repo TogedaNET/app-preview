@@ -21,6 +21,7 @@ import { getClubStatus } from "~/features/club-membership/server/getClubStatus";
 import { ClubDetailCard } from "~/features/clubs/components/ClubDetailCard";
 import { ClubMembersCard } from "~/features/clubs/components/ClubMembersCard";
 import { ShareButton } from "~/features/sharing/components/ShareButton";
+import { ClubOptionsMenu } from "~/features/clubs/components/ClubOptionsMenu";
 import { publicTiers } from "~/features/club-membership/logic/public-tiers";
 import { Icon } from "~/components/ui/Icon";
 
@@ -137,7 +138,15 @@ export default async function ClubPage({
           <div className="absolute inset-0 bg-canvas/80" />
         </div>
       )}
-      <TopBar back="/" actions={<ShareButton kind="club" id={id} />} />
+      <TopBar
+        back="/"
+        actions={
+          <>
+            <ShareButton kind="club" id={id} />
+            <ClubOptionsMenu clubId={id} />
+          </>
+        }
+      />
 
       {/* Two-column sticky layout */}
       <div className="mx-auto w-full max-w-300">

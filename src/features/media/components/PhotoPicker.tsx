@@ -13,6 +13,7 @@ import { Skeleton } from "~/components/ui/Skeleton";
 import { ALLOWED_IMAGE_TYPES } from "~/lib/media/photos";
 import { type DecodedPhoto, type PickedPhoto, useImageEncode } from "../hooks/useImageEncode";
 import type { CropBox } from "../logic/crop";
+import { type PickNotice, pickNotice } from "../logic/notice";
 import {
   batchTargetSlots,
   clearSlot,
@@ -61,7 +62,7 @@ export function PhotoPicker({
   const [dirty, setDirty] = useState(false);
   const [target, setTarget] = useState<number | null>(null);
   const [pending, setPending] = useState<DecodedPhoto[]>([]);
-  const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const [notice, setNotice] = useState<PickNotice | null>(null);
   const [decoding, setDecoding] = useState(false);
   const [encoding, setEncoding] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -90,17 +91,7 @@ export function PhotoPicker({
     const { photos, tooLarge, undecodable } = await decodeFiles(kept);
     setDecoding(false);
 
-    // A file that cannot be decoded is only reported when nothing else survived: in a multi-pick
-    // the review opens with the rest and the bad one is simply left out (Rule 2, Rule 13).
-    const problem =
-      tooLarge > 0
-        ? "That photo is over 10 MB. Please pick a smaller one."
-        : undecodable > 0 && photos.length === 0
-          ? "That file isn't an image we can use."
-          : null;
-    if (problem !== null) setNotice({ tone: "error", text: problem });
-    else if (dropped > 0)
-      setNotice({ tone: "info", text: `Only ${limit} more photo${limit === 1 ? " fits" : "s fit"}.` });
+    setNotice(pickNotice({ tooLarge, unusable: undecodable, usable: photos.length, dropped, room: limit }));
 
     // One photo goes to the cropper, several to the batch review, none does nothing (Rule 9).
     if (pickRoute(photos.length) !== "none") setPending(photos);

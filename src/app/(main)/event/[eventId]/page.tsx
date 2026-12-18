@@ -19,6 +19,7 @@ import { getEventStatus } from "~/features/event-join/server/getEventStatus";
 import { getEvent, getEventPage } from "~/features/events/server/getEventPage";
 import { ClubEventCard } from "~/features/events/components/ClubEventCard";
 import { EventDetailCard } from "~/features/events/components/EventDetailCard";
+import { EventOptionsMenu } from "~/features/events/components/EventOptionsMenu";
 import { EventParticipantsCard } from "~/features/events/components/EventParticipantsCard";
 import { ShareButton } from "~/features/sharing/components/ShareButton";
 import { toCalendarEvent } from "~/features/sharing/logic/calendar";
@@ -125,7 +126,15 @@ export default async function EventPage({
             <div className="absolute inset-0 bg-canvas/80" />
           </div>
         )}
-        <TopBar back="/" actions={<ShareButton kind="event" id={id} />} />
+        <TopBar
+          back="/"
+          actions={
+            <>
+              <ShareButton kind="event" id={id} />
+              <EventOptionsMenu eventId={id} />
+            </>
+          }
+        />
 
         {/* Two-column sticky layout */}
         <div className="mx-auto w-full max-w-300">

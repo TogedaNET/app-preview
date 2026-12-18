@@ -1,7 +1,7 @@
 // The viewer's status in an event, tickets, payment and host actions. One function per route; safe for client components.
 import { call, postJson, q } from "./core";
 import type { SuccessResponse } from "./types/common";
-import type { ConfirmArrivalRequest, ConfirmArrivalResponse, EventHostRequest, EventStatusResponse, EventTicketsResponse, PaymentSheetResponse, PostFeesResponse, ReleaseHoldResponse, TicketCartFeesResponse, TicketCartRequest } from "./types/events";
+import type { ConfirmArrivalRequest, ConfirmArrivalResponse, EventHostRequest, EventStatusResponse, EventTicketsResponse, HideEventResponse, PaymentSheetResponse, PostFeesResponse, ReleaseHoldResponse, TicketCartFeesResponse, TicketCartRequest } from "./types/events";
 
 const event = (postId: string) => `/api/events/${q(postId)}`;
 
@@ -45,6 +45,10 @@ export const eventsApi = {
   /** The host starting (START) or ending (END) their event. */
   startOrEndEvent: ({ postId, ...body }: EventHostRequest) =>
     call<SuccessResponse>(`${event(postId)}/start-or-end`, postJson(body)),
+
+  /** Hide this event from your own feed, or reveal it again (ticket 2.5). */
+  hideEvent: (postId: string, hide: boolean) =>
+    call<HideEventResponse>(`${event(postId)}/hide`, postJson({ hide })),
 
   deleteEvent: (postId: string) =>
     call<SuccessResponse>(event(postId), { method: "DELETE" }),

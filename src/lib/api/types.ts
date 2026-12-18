@@ -57,6 +57,10 @@ export type ClientConfig = Schemas["ClientConfigDto"];
 export type OffPlatformLinks = Schemas["OffPlatformLinks"];
 export type OffPlatformLinkRule = Schemas["OffPlatformLinkRule"];
 
+// Reports (ticket 2.5).
+export type Report = Schemas["ReportDto"];
+export type ReportType = Report["reportType"];
+
 /** An operation's query parameters, for service function signatures. */
 export type OperationQuery<Op extends keyof Operations> = NonNullable<
   Operations[Op]["parameters"]["query"]

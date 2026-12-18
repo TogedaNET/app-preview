@@ -11,6 +11,7 @@ import { Icon } from "~/components/ui/Icon";
 import { Menu, type MenuItem } from "~/components/ui/Menu";
 import { ClubCard } from "~/features/feed/components/ClubCard";
 import { EventCard } from "~/features/feed/components/EventCard";
+import { ReportSheet } from "~/features/reports/components/ReportSheet";
 import { ShareSheet } from "~/features/sharing/components/ShareSheet";
 import type { UserInfo } from "~/lib/api/types";
 import type { UserProfileResponse } from "~/lib/app-api/types/users";
@@ -39,8 +40,8 @@ import { ProfileStrip } from "./ProfileStrip";
  * Somebody else's profile (iOS `UserProfileView`).
  *
  * The same pieces as your own, with the friendship buttons where Edit and Wallet are, and four ways
- * the whole thing can be covered instead. The top bar carries iOS's ellipsis menu: Share and Block,
- * without Report, which is ticket 2.5's own feature.
+ * the whole thing can be covered instead. The top bar carries iOS's ellipsis menu: Share, Report
+ * (ticket 2.5) and Block.
  */
 export function UserProfile({ userId }: { userId: string }) {
   const enabled = useSession().status === "signedIn";
@@ -50,12 +51,15 @@ export function UserProfile({ userId }: { userId: string }) {
   const friendship = useFriendship(userId);
   const [sharing, setSharing] = useState(false);
   const [blocking, setBlocking] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   const data = profile.data;
   const name = data?.state === "visible" ? `${data.user.firstName} ${data.user.lastName}`.trim() : "";
 
   const items: readonly MenuItem[] = [
     { label: "Share via", icon: "share", onSelect: () => setSharing(true) },
+    // Reporting needs no profile data of its own, so it is offered even while the profile loads.
+    { label: "Report", icon: "flag", onSelect: () => setReporting(true) },
     {
       label: "Block",
       icon: "no-symbol",
@@ -73,7 +77,7 @@ export function UserProfile({ userId }: { userId: string }) {
         align="end"
         trigger={(props) => (
           <button {...props} aria-label="More" className={ICON_BUTTON}>
-            <Icon name="minus" className="h-6 w-6 rotate-90" />
+            <Icon name="ellipsis-horizontal" className="h-6 w-6" strokeWidth={2} />
           </button>
         )}
       />
@@ -111,6 +115,8 @@ export function UserProfile({ userId }: { userId: string }) {
       {sharing && (
         <ShareSheet title="Share profile" url={shareUrl("user", userId)} onClose={() => setSharing(false)} />
       )}
+
+      {reporting && <ReportSheet kind="user" id={userId} onClose={() => setReporting(false)} />}
 
       {blocking && (
         <ConfirmDialog
