@@ -33,6 +33,7 @@ import {
   promoNote,
   purchaseBlockedLabel,
   sheetEntry,
+  showsExactVenue,
 } from "./rules";
 
 const now = new Date(2026, 10, 30, 12, 0, 0);
@@ -366,5 +367,22 @@ describe("eventPageButton (EventView.bottomBar)", () => {
     expect(
       eventPageButton(event({ fromDate: past, currentUserStatus: "PARTICIPATING", needsLocationalConfirmation: true }), false, now),
     ).toEqual({ kind: "confirmArrival" });
+  });
+});
+
+describe("showsExactVenue (AllEventTabsView)", () => {
+  it("shows the venue on an event anyone can join", () => {
+    expect(showsExactVenue({ askToJoin: false })).toBe(true);
+    expect(showsExactVenue({ askToJoin: false, currentUserStatus: "NOT_PARTICIPATING" })).toBe(true);
+  });
+
+  it("hides it on an ask-to-join event until you are in", () => {
+    expect(showsExactVenue({ askToJoin: true })).toBe(false);
+    expect(showsExactVenue({ askToJoin: true, currentUserStatus: "IN_QUEUE" })).toBe(false);
+    expect(showsExactVenue({ askToJoin: true, currentUserStatus: "PARTICIPATING" })).toBe(true);
+  });
+
+  it("always shows it to the owner", () => {
+    expect(showsExactVenue({ askToJoin: true, isOwner: true })).toBe(true);
   });
 });

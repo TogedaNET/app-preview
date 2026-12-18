@@ -48,4 +48,8 @@ export const eventsApi = {
 
   deleteEvent: (postId: string) =>
     call<SuccessResponse>(event(postId), { method: "DELETE" }),
+
+  /** Keeps the event out of this person's feed, or puts it back (iOS's Hide and its Undo). */
+  hideEvent: (postId: string, hide: boolean) =>
+    call<SuccessResponse>(`${event(postId)}/hide`, postJson({ hide })),
 };

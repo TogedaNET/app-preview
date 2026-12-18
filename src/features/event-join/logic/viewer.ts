@@ -2,12 +2,13 @@
 // page's copy of it. Pure, so it can be tested.
 import type { Post } from "~/lib/api/types";
 import type { EventStatusResponse, EventViewer } from "~/lib/app-api/types/events";
+import { showsExactVenue } from "./rules";
 import { locationCityAndCountry } from "~/lib/format/text";
 
 export function toEventViewer(post: Post, username: string, clubBannedForCurrentUser: boolean): EventViewer {
   const isOwner = post.owner.id === username;
   // iOS reveals an ask-to-join event's exact location only once the viewer is in.
-  const showsVenue = !post.askToJoin || isOwner || post.currentUserStatus === "PARTICIPATING";
+  const showsVenue = showsExactVenue({ ...post, isOwner });
   return {
     id: post.id,
     title: post.title,

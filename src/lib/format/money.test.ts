@@ -39,9 +39,13 @@ describe("euro (TierCheckoutView.euro)", () => {
 describe("formatPriceRange", () => {
   it("shows Free for a missing, zero or negative price", () => {
     expect(formatPriceRange(undefined, undefined, "€")).toBe("Free");
-    expect(formatPriceRange(null, 20, "€")).toBe("Free");
-    expect(formatPriceRange(0, 20, "€")).toBe("Free");
+    expect(formatPriceRange(0, 0, "€")).toBe("Free");
     expect(formatPriceRange(-5, null, "€")).toBe("Free");
+  });
+
+  it("still shows a range when the cheapest ticket is free", () => {
+    expect(formatPriceRange(null, 20, "€")).toBe("€0 – €20");
+    expect(formatPriceRange(0, 20, "€")).toBe("€0 – €20");
   });
 
   it("shows one price when there is no higher ticket", () => {

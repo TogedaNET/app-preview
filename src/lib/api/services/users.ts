@@ -136,4 +136,14 @@ export const usersService = (client: ApiClient) => ({
       "getMutualFriendsWithUser",
       client.GET("/users/mutualFriends/user/{userId}", { params: { path: { userId }, query } }),
     ),
+
+  /**
+   * Friends you have in common who are in an event. The event page wants only the number, which
+   * comes from `listCount` on page 0 at size 1 (iOS `EventViewModel.fetchMutualListCount`).
+   */
+  getMutualFriendsInPost: (postId: string, query: OperationQuery<"getMutualFriendsInPost">) =>
+    unwrap(
+      "getMutualFriendsInPost",
+      client.GET("/users/mutualFriends/post/{postId}", { params: { path: { postId }, query } }),
+    ),
 });

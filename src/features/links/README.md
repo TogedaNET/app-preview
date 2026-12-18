@@ -1,10 +1,15 @@
-# `links`
+# features/links
 
-Off-platform link rules (list from `/app/config`), the guarded rich text renderer, and the description editor with link labels.
+Links inside user-written text: which of them lead off Togeda, and what a reader is told before
+following one. Ported from iOS `Components/OffPlatformLinks/`.
 
-- **iOS:** `Components/OffPlatformLinks/*`, `Helpers/LinkDetection.swift`, `LinkTextEditor`, `DescriptionView`
-- **iOS tests to port:** `OffPlatformLink*Tests` (5 files), `LinkTextEditorTests`
-- **Tickets:** 0.9, 5.3 (`docs/web-app/ROADMAP.md`)
-- **Shared building blocks it owns:** `RichText` + `LinkGuard`, `DescriptionEditor`
+- `logic/off-platform.ts` — the rules: which URLs are flagged, as what, and how their domain reads.
+  The rule list itself comes from `/app/config` (`lib/config/off-platform-links.ts` is the fallback).
+- `logic/description.ts` — free text as the pieces a reader sees: plain text, links, flagged links,
+  and where the ⚠︎ sign goes.
+- `server/guarded-text.ts` — the server's entry point: the rules never reach the browser, only the
+  finished segments do.
+- `components/GuardedText.tsx` — draws those segments; a flagged link opens
+  `components/OffPlatformLinkSheet.tsx` instead of leaving.
 
-Layout: `components/` · `hooks/` (TanStack Query) · `logic/` (pure TS + `*.test.ts`) · `server/` (`server-only` loaders). Route input schemas live in `src/lib/app-api/schemas/`. Create a subfolder when the first file needs it. See `docs/web-app/ARCHITECTURE.md` §3 for the import rules.
+Scope: detection and the warning. Reporting a link is `features/reports` (ticket 2.5).

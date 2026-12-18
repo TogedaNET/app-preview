@@ -4,6 +4,7 @@ import { serverApi } from "~/lib/api";
 import { clubStatusQuery } from "~/lib/query/clubs";
 import { Prefetched, prefetch } from "~/lib/query/server";
 import { locationCityAndCountry } from "~/lib/format/text";
+import { mapPoint } from "~/lib/geo/coarse";
 import { entityMetadata } from "~/lib/links/metadata";
 import { id as idSchema } from "~/lib/validation/params";
 import ImageGallery from "~/components/entity/ImageGallery";
@@ -198,11 +199,7 @@ export default async function ClubPage({
             </p>
             {hasMap && (
               <LocationMap
-                lat={loc.latitude}
-                lon={loc.longitude}
-                askToJoin={club.askToJoin}
-                id={id}
-                type="club"
+                {...mapPoint(loc, !club.askToJoin)}
                 apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}
               />
             )}

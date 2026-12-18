@@ -44,3 +44,6 @@ export const confirmArrivalSchema = z.object({
 export const eventHostSchema = z.object({
   action: z.enum(["START", "END"]) satisfies z.ZodType<OperationQuery<"startOrEndPost">["action"]>,
 });
+
+/** Hide or reveal: the one thing the browser says, and the session says for whom. */
+export const hideEventSchema = z.object({ hide: z.boolean() });

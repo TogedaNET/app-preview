@@ -49,6 +49,20 @@ export function isTicketedEvent(f: Pick<JoinFacts, "toPayment">): boolean {
   return f.toPayment != null;
 }
 
+/**
+ * Whether this viewer sees the venue itself. An ask-to-join event keeps its address — and its exact
+ * point on the map — for the people who are in it (iOS `!post.askToJoin || currentUserStatus == .PARTICIPATING`).
+ * The owner and the hosts are participants, so iOS's check covers them; `isOwner` is here for the one
+ * case the backend's status does not cover, an owner reading their own unpublished event.
+ */
+export function showsExactVenue(event: {
+  askToJoin: boolean;
+  currentUserStatus?: Post["currentUserStatus"];
+  isOwner?: boolean;
+}): boolean {
+  return !event.askToJoin || event.isOwner === true || event.currentUserStatus === "PARTICIPATING";
+}
+
 export function isFull(f: Pick<JoinFacts, "maximumPeople" | "participantsCount">): boolean {
   return f.maximumPeople != null && f.maximumPeople <= f.participantsCount;
 }

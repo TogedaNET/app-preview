@@ -1,0 +1,95 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { StoreModal, useOpenInApp } from "~/components/app-store/StoreModal";
+import { ICON_BUTTON } from "~/components/layout/BackButton";
+import { buttonClasses } from "~/components/ui/Button";
+import { Icon } from "~/components/ui/Icon";
+import { Menu, type MenuItem } from "~/components/ui/Menu";
+import { Toast } from "~/components/ui/Toast";
+import { eventsApi } from "~/lib/app-api/events";
+import { failureMessage } from "~/lib/app-api/errors";
+import { ShareSheet } from "~/features/sharing/components/ShareSheet";
+import { eventPath, shareUrl } from "~/lib/links/urls";
+import { useEventJoin } from "~/features/event-join/components/EventJoinProvider";
+import { useSession } from "~/lib/session/SessionProvider";
+import { HiddenEventCover } from "./HiddenEventCover";
+
+const PILL = `${buttonClasses({ variant: "secondary", size: "sm" })} border-hairline bg-glass backdrop-blur-md`;
+
+/**
+ * The event's own top-bar actions (iOS `EventView.navbar`): the chat, the owner's Edit or Recreate,
+ * and the menu. The viewer's own state comes from the page's join context, so a join updates them
+ * without a reload.
+ *
+ * Chat is Stage 7 on the web: both chat buttons keep iOS's labels and open the app instead.
+ */
+export function EventTopBarActions({ eventId, hasChatRoom }: { eventId: string; hasChatRoom: boolean }) {
+  const { event } = useEventJoin();
+  const signedIn = useSession().status === "signedIn";
+  const { openInApp, showStore, closeStore } = useOpenInApp("event", eventId);
+  const [sharing, setSharing] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  async function hide() {
+    const answer = await eventsApi.hideEvent(eventId, true);
+    if (answer.ok) setHidden(true);
+    else setFailed(failureMessage(answer, "Couldn't hide the event."));
+  }
+
+  const participating = event.currentUserStatus === "PARTICIPATING";
+  const ended = event.status === "HAS_ENDED";
+  const chatLabel = hasChatRoom ? "Go To Chat" : "Create Chat";
+  const showsChat = participating && (hasChatRoom || !ended);
+
+  const items: readonly MenuItem[] = [
+    { label: "Share via", icon: "share", onSelect: () => setSharing(true) },
+    // Report is ticket 2.5; Hide is here because the hidden page is part of this one. Hiding is per
+    // person, so it needs a session — a signed-out visitor is left with Share alone.
+    ...(!signedIn || event.isOwner || participating
+      ? []
+      : [{ label: "Hide", icon: "eye-slash" as const, onSelect: () => void hide() }]),
+  ];
+
+  return (
+    <>
+      {showsChat && (
+        <button type="button" onClick={openInApp} className={PILL}>
+          {chatLabel}
+        </button>
+      )}
+
+      {event.isOwner &&
+        (ended ? (
+          <Link href="/create/event" className={PILL}>
+            Recreate
+          </Link>
+        ) : (
+          <Link href={`${eventPath(eventId)}/edit`} aria-label="Edit event" className={ICON_BUTTON}>
+            <Icon name="pencil" className="h-5 w-5" />
+          </Link>
+        ))}
+
+      <Menu
+        items={items}
+        align="end"
+        trigger={(props) => (
+          <button {...props} aria-label="Event menu" className={ICON_BUTTON}>
+            <Icon name="ellipsis-horizontal" className="h-6 w-6" strokeWidth={2} />
+          </button>
+        )}
+      />
+
+      {sharing && (
+        <ShareSheet title="Share event" url={shareUrl("event", eventId)} onClose={() => setSharing(false)} />
+      )}
+      {hidden && <HiddenEventCover eventId={eventId} onRevealed={() => setHidden(false)} />}
+      {showStore && <StoreModal type="event" variant="message" onClose={closeStore} />}
+      <div aria-live="polite">
+        {failed && <Toast message={failed} tone="error" onDone={() => setFailed(null)} />}
+      </div>
+    </>
+  );
+}

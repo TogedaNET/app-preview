@@ -36,9 +36,13 @@ export function formatPriceRange(
   symbol: string,
   compact = false,
 ): string {
-  if (!payment || payment <= 0) return "Free";
-  if (toPayment == null || toPayment <= payment) return `${symbol}${formatAmount(payment)}`;
-  return compact
-    ? `from ${symbol}${formatAmount(payment)}`
-    : `${symbol}${formatAmount(payment)} – ${symbol}${formatAmount(toPayment)}`;
+  const from = payment ?? 0;
+  // The range wins over "Free": a ticketed event whose cheapest ticket costs nothing still reads
+  // "€0 – €25", as iOS writes it (`eventPriceLabel` only falls back to "Free" when the two match).
+  if (toPayment != null && toPayment > from) {
+    return compact
+      ? `from ${symbol}${formatAmount(from)}`
+      : `${symbol}${formatAmount(from)} – ${symbol}${formatAmount(toPayment)}`;
+  }
+  return from <= 0 ? "Free" : `${symbol}${formatAmount(from)}`;
 }

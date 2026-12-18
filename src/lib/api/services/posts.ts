@@ -93,4 +93,41 @@ export const postsService = (client: ApiClient) => ({
         body,
       }),
     ),
+
+  /**
+   * The people waiting for the host's answer. Despite iOS's name for it
+   * (`getEventParticipantsWaitingList`) this is the **join-request** list, not the waitlist. The
+   * event page wants only `listCount`.
+   */
+  getJoinRequestParticipants: (
+    postId: string,
+    query: OperationQuery<"getJoinRequestParticipants">,
+  ) =>
+    unwrap(
+      "getJoinRequestParticipants",
+      client.GET("/posts/{postId}/joinRequests", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /** The waitlist: people the server moves in as seats free up. The event page wants only `listCount`. */
+  getWaitRequestParticipants: (
+    postId: string,
+    query: OperationQuery<"getWaitRequestParticipants">,
+  ) =>
+    unwrap(
+      "getWaitRequestParticipants",
+      client.GET("/posts/{postId}/waitRequests", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /** Hides an event from this person's feed, or reveals it again (iOS `hideorRevealEvent`). */
+  hideOrRevealPost: (postId: string, isHide: boolean) =>
+    unwrap(
+      "hideOrRevealPost",
+      client.POST("/posts/{postId}/hide", {
+        params: { path: { postId }, query: { isHide } },
+      }),
+    ),
 });
