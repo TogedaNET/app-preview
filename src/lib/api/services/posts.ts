@@ -94,6 +94,17 @@ export const postsService = (client: ApiClient) => ({
       }),
     ),
 
+  searchPostParticipants: (
+    postId: string,
+    query: OperationQuery<"searchPostParticipants">,
+  ) =>
+    unwrap(
+      "searchPostParticipants",
+      client.GET("/posts/{postId}/participants/search", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
   /**
    * The people waiting for the host's answer. Despite iOS's name for it
    * (`getEventParticipantsWaitingList`) this is the **join-request** list, not the waitlist. The
@@ -128,6 +139,83 @@ export const postsService = (client: ApiClient) => ({
       "hideOrRevealPost",
       client.POST("/posts/{postId}/hide", {
         params: { path: { postId }, query: { isHide } },
+      }),
+    ),
+
+  acceptJoinRequest: (
+    postId: string,
+    userId: string,
+    query: OperationQuery<"acceptJoinRequest">,
+  ) =>
+    unwrap(
+      "acceptJoinRequest",
+      client.POST("/posts/{postId}/participants/acceptJoinRequest/{userId}", {
+        params: { path: { postId, userId }, query },
+      }),
+    ),
+
+  /** A host or co-host marking one participant Arrived, Not Shown or back to NONE. */
+  updateParticipantLocationStatus: (
+    postId: string,
+    userId: string,
+    query: OperationQuery<"updateParticipantLocationStatus">,
+  ) =>
+    unwrap(
+      "updateParticipantLocationStatus",
+      client.POST("/posts/{postId}/locationStatus/{userId}", {
+        params: { path: { postId, userId }, query },
+      }),
+    ),
+
+  /** Checking in the people on one participant's tickets; answers that participant's updated row. */
+  updateParticipantArrivals: (
+    postId: string,
+    userId: string,
+    body: Schemas["UpdateParticipantArrivalsDto"],
+  ) =>
+    unwrap(
+      "updateParticipantArrivals",
+      client.POST("/posts/{postId}/participants/{userId}/arrivals", {
+        params: { path: { postId, userId } },
+        body,
+      }),
+    ),
+
+  addCoHostRole: (postId: string, userId: string) =>
+    unwrap(
+      "addCoHostRole",
+      client.POST("/posts/{postId}/addCoHostRole/{userId}", {
+        params: { path: { postId, userId } },
+      }),
+    ),
+
+  removeCoHostRole: (postId: string, userId: string) =>
+    unwrap(
+      "removeCoHostRole",
+      client.DELETE("/posts/{postId}/removeCoHostRole/{userId}", {
+        params: { path: { postId, userId } },
+      }),
+    ),
+
+  /** Removing someone from a free event; `ban` also keeps them out until a host unbans them. */
+  removeParticipant: (
+    postId: string,
+    userId: string,
+    query: OperationQuery<"removeParticipant">,
+  ) =>
+    unwrap(
+      "removeParticipant",
+      client.DELETE("/posts/{postId}/removeParticipant/{userId}", {
+        params: { path: { postId, userId }, query },
+      }),
+    ),
+
+  /** Marks everyone still unmarked as a no-show. Once, after the event has ended. */
+  applyNoShows: (postId: string) =>
+    unwrap(
+      "applyNoShows",
+      client.POST("/posts/{postId}/applyNoShows", {
+        params: { path: { postId } },
       }),
     ),
 });

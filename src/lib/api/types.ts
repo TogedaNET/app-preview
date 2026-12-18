@@ -40,6 +40,14 @@ export type SubscriptionCheckout = Schemas["SubscriptionCheckoutDto"];
 export type TierPriceChange = Schemas["AlertBodyTierPriceChanged"];
 export type SubscriptionTiming = NonNullable<OperationQuery<"subscribeMemberToTier">["timing"]>;
 
+// Event people (participants, join requests, the waitlist).
+export type ExtendedMiniUser = Schemas["ExtendedMiniUser"];
+export type ParticipantType = ExtendedMiniUser["type"];
+export type LocationStatus = ExtendedMiniUser["locationStatus"];
+export type MiniEventTicket = Schemas["MiniEventTicketDto"];
+export type EventJoinRequest = Schemas["JoinRequestDto"];
+export type ParticipantArrivals = Schemas["UpdateParticipantArrivalsDto"];
+
 // Multi-ticketing.
 export type EventTicket = Schemas["EventTicketDto"];
 export type TicketCart = Schemas["TicketCartDto"];

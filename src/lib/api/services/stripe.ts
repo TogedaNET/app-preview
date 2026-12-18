@@ -34,4 +34,20 @@ export const stripeService = (client: ApiClient) => ({
         params: { path: { postId }, query },
       }),
     ),
+
+  /**
+   * Refunds a participant on a paid event and removes them from it; `ban` also keeps them out.
+   * The platform fee is not refunded (`UsersListView.swift:483`).
+   */
+  refundParticipant: (
+    postId: string,
+    participantId: string,
+    query: OperationQuery<"refundParticipant">,
+  ) =>
+    unwrap(
+      "refundParticipant",
+      client.POST("/stripe/posts/{postId}/refund/{participantId}", {
+        params: { path: { postId, participantId }, query },
+      }),
+    ),
 });

@@ -47,3 +47,74 @@ export const eventHostSchema = z.object({
 
 /** Hide or reveal: the one thing the browser says, and the session says for whom. */
 export const hideEventSchema = z.object({ hide: z.boolean() });
+
+// ── Event people (ticket 3.3) ─────────────────────────────────────────────────
+// The person acted on is a path segment, never a body field: the viewer comes from the session and
+// the target from the URL (web-rules rule 3).
+
+/** iOS's page size for every event people list (`EventViewModel.swift:35, 43, 208, 230`). */
+export const PEOPLE_PAGE_SIZE = 15;
+
+/** A people list's paging, as `usePagedList` sends it. */
+const peoplePaging = {
+  page: z.coerce.number().int().min(0).max(10_000),
+  size: z.coerce.number().int().min(1).max(50),
+};
+
+export const peoplePageSchema = z.object(peoplePaging);
+
+/**
+ * The participants list. `tab` picks All or Mutual; a non-empty `q` searches instead, which is how
+ * iOS's search overlays both tabs (`UsersListView.swift:357-387`).
+ */
+export const participantsQuerySchema = z.object({
+  ...peoplePaging,
+  tab: z.enum(["all", "mutual"]).default("all"),
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((text) => (text === "" ? undefined : text)),
+});
+
+/** Marking one participant Arrived, Not Shown or back to NONE. */
+export const arrivalStatusSchema = z.object({
+  status: z.enum(["ARRIVED", "NOT_SHOWN", "NONE"]) satisfies z.ZodType<
+    OperationQuery<"updateParticipantLocationStatus">["locationStatus"]
+  >,
+});
+
+/**
+ * Checking in the people on one participant's tickets. Every ticket type carries its absolute
+ * count, and the buyer's arrival only when it changed (`ParticipantTicketsSheet.swift:281-288`).
+ */
+export const checkInSchema = z.object({
+  locationStatus: z.enum(["ARRIVED", "NOT_SHOWN", "NONE"]).optional(),
+  tickets: z
+    .array(
+      z.object({
+        ticketId: z.string().min(1).max(100),
+        arrivedQuantity: z.number().int().min(0).max(1000),
+      }),
+    )
+    // iOS EventTicketLimits.maxTickets: an event has at most 30 ticket types.
+    .max(30),
+}) satisfies z.ZodType<Schemas["UpdateParticipantArrivalsDto"], z.ZodTypeDef, unknown>;
+
+/**
+ * Remove and Ban / Remove Only, in the query of a DELETE (`UsersListView.swift:486-501`).
+ * Spelled out rather than coerced: `z.coerce.boolean()` turns the string "false" into `true`,
+ * which would ban everyone the host meant to let back in.
+ */
+export const removeQuerySchema = z.object({
+  ban: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+
+/** Refund and Ban / Refund Only, in a POST body (`UsersListView.swift:467-485`). */
+export const refundSchema = z.object({ ban: z.boolean() });
+
+/** Answering one join request (`UserJoinRequestsView.swift:45-67`). */
+export const joinRequestDecisionSchema = z.object({
+  action: z.enum(["ACCEPT", "DENY"]) satisfies z.ZodType<OperationQuery<"acceptJoinRequest">["action"]>,
+});
