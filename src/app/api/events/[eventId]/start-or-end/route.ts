@@ -12,15 +12,19 @@ export const POST = defineRoute({
   auth: "user",
   params: eventIdParams,
   body: eventHostSchema,
-  async handler({ api, params, body }) {
+  async handler({ api, params, body, req, user }) {
     try {
       await api.posts.startOrEndPost(params.eventId, { action: body.action });
     } catch (err) {
       // A network failure goes on to defineRoute, which logs it.
       if (!(err instanceof TogedaApiError)) throw err;
-      // The fallback names the action, which the shared one below can't.
+      // The fallback names the action, which the shared one below can't. `blockedBy` has to be
+      // passed by hand here: `defineRoute` gives it to every other route, but this is the only
+      // one that answers `routeError` itself, and without it an account block refused on this
+      // call would never write the case cookie or clear the session, leaving `/blocked` empty.
       return routeError(err, body.action === "START" ? "Couldn't start the event" : "Couldn't stop the event", {
         forwardMessage: true,
+        blockedBy: { cookies: req.cookies, userId: user.username },
       });
     }
     return NextResponse.json<SuccessResponse>({ success: true });
