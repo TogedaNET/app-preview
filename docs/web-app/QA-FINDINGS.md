@@ -896,3 +896,58 @@ The three tickets that fill these pages must add the guard as part of that work:
 confidence that the gates, routes and links are right; it says nothing about whether the
 screens behind them work. 1.8 and 1.9 in particular have never been opened by a signed-in
 account. That still needs two test accounts and one pass.
+
+## 18 · Found by integrating Stages 2 and 3 — 18 December
+
+Both stages were merged onto their integration branches and swept end to end against a
+stand-in backend replaying a captured real event. Everything below was found by the merge
+or the sweep, not by any single ticket.
+
+**18.1 · `Icon.tsx` is a standing merge hazard.** It happened twice in one afternoon:
+2.1 and 2.7 both added `viewfinder-circle`, and 3.1 and 3.3 both added
+`ellipsis-horizontal`. Git auto-merges a flat object literal happily, producing a
+duplicate key that only `tsc` rejects (TS1117) — no conflict markers, no test failure
+until the type-check. Both pairs of paths were byte-identical, so both resolutions were
+simply deleting the second entry. **Any future ticket that adds an icon will hit this
+whenever a sibling adds the same one.** Worth either splitting the map by domain or
+asserting uniqueness in a test.
+
+**18.2 · Two tickets wrote `TopBar`'s `actions` on the same pages.** 2.4 put the share
+button on the event and club pages; 2.5 put the options menu there. Both were right, and
+`actions` already renders inside a flex row, so both now sit in it — share first, overflow
+menu last.
+
+**18.3 · `hideOrRevealPost` was cut in half by a merge.** 3.3 added the join-request and
+co-host operations at the same point in `posts.ts` where 3.1 had added
+`hideOrRevealPost`, and the three-way merge split the function across the conflict
+boundary. Rebuilt whole. A conflict that lands mid-function is worth reading carefully
+rather than resolving by picking a side.
+
+**18.4 · Hide exists twice, once per stage.** `/api/events/[eventId]/hide` is on the
+Stage 2 branch (from 2.5) and on the Stage 3 branch (from 3.1), built independently.
+**They are still both there** — the stages have not been combined. Whoever combines them
+keeps one route and folds 2.5's Report row into 3.1's `EventTopBarActions`. 3.1's
+`3.1-event-page-findings.md` has the detail, including a portal trap 2.5's version shares.
+
+**18.5 · Finding 17.1 is half closed.** 2.7 gated `/map`, which now answers 307 to
+`/login` signed out. `/search` and `/messages` still answer 200 signed out; `/search`
+belongs to the unbuilt 2.6, `/messages` to Stage 7.
+
+**18.6 · `given()` holds up on real data.** The captured event has
+`"maximumPeople": null`, the exact shape that drew "3/null" before 2.1's fix. The
+integrated event page renders "Participants 40 + 36", and the visible text of the whole
+page contains no `null`, `undefined`, `NaN` or `Invalid Date`.
+
+**18.7 · Signed-out gating is complete on both integrations.** Eleven own-data pages and
+3.3's three people screens all answer 307 to `/login` with the right `returnTo`; every
+read route answers 401; and all eight of 3.3's destructive per-person routes answer 401
+without a session and 403 cross-origin, with the CSRF guard firing before auth. Legacy
+`/event?id=` and `/club?id=` still answer 308 to the path URLs.
+
+**18.8 · Not a bug:** the dev log's `App config kept its last values: config failed with
+status 404` is ticket 0.9's fail-safe falling back to iOS's bundled list when `/app/config`
+is absent. It is the designed behaviour, and the page renders without it.
+
+**Still untested:** everything signed in against the real backend, since there is still no
+test account; and the map's tiles, pins and clustering, because the Maps browser key
+refuses localhost origins (2.7's blocker).
