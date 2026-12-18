@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Icon } from "~/components/ui/Icon";
 import { Sheet } from "~/components/ui/Sheet";
+import { Toast } from "~/components/ui/Toast";
 
 /** "Copied" stays this long, as "Saved" does in the image viewer. */
 const COPIED_MS = 1500;
@@ -12,11 +13,11 @@ const COPIED_MS = 1500;
  * Sharing a link (iOS's `ShareLink` system sheet, which the web doesn't have): the address itself,
  * Copy link, and the device's own share sheet where the browser offers one.
  *
- * The shared block of ARCHITECTURE §10, in its first form. Sharing into a Togeda chat is 7.7's.
+ * The shared block of ARCHITECTURE §10. Sharing into a Togeda chat is 7.7's.
  */
 export function ShareSheet({ title, url, onClose }: { title: string; url: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [canShare, setCanShare] = useState(false);
 
   // Read after mount: the server doesn't know what this browser can do.
@@ -31,10 +32,11 @@ export function ShareSheet({ title, url, onClose }: { title: string; url: string
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setError(null);
+      setToast({ message: "Link copied", tone: "success" });
       setCopied(true);
     } catch {
-      setError("Couldn't copy the link.");
+      // The link stays on screen, so it can still be selected by hand.
+      setToast({ message: "Couldn't copy the link.", tone: "error" });
     }
   }
 
@@ -63,10 +65,7 @@ export function ShareSheet({ title, url, onClose }: { title: string; url: string
         )}
       </div>
 
-      <p aria-live="polite" className="mt-2 min-h-5 text-center text-sm">
-        {error !== null && <span className="text-red-300">{error}</span>}
-        {error === null && copied && <span className="text-emerald-300">Link copied</span>}
-      </p>
+      {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
     </Sheet>
   );
 }

@@ -7,8 +7,11 @@ import HostRow from "~/components/entity/HostRow";
 import { Section } from "~/components/ui/Section";
 import EventDateFormatter from "~/components/entity/EventDateFormatter";
 import { Icon } from "~/components/ui/Icon";
+import { AddToCalendar } from "~/features/sharing/components/AddToCalendar";
+import type { CalendarEvent } from "~/lib/links/calendar";
 
-export function EventDetailCard({ event }: { event: Post }) {
+/** `calendar` is the event as a calendar entry (toCalendarEvent): the page builds it from the viewer. */
+export function EventDetailCard({ event, calendar }: { event: Post; calendar: CalendarEvent }) {
   const ownerName = `${event.owner.firstName} ${event.owner.lastName}`;
   const ownerPhoto = event.owner.profilePhotos[0];
   const loc = event.location;
@@ -44,6 +47,7 @@ export function EventDetailCard({ event }: { event: Post }) {
                 <p className="text-xs text-fg-muted">No fixed Date & Time</p>
               </>
             )}
+            <AddToCalendar event={calendar} />
           </div>
         </li>
 

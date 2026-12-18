@@ -48,19 +48,33 @@ export function googleCalendarUrl(event: CalendarEvent): string | null {
   return `https://www.google.com/calendar/render?${params.toString()}`;
 }
 
-/** RFC 5545 text escaping and 75-octet line folding. */
+/** RFC 5545 text escaping. */
 function escapeText(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 }
 
+const utf8 = new TextEncoder();
+
+/**
+ * RFC 5545 folding: at most 75 octets a line, a continuation starting with a space. Counted in
+ * octets, because Cyrillic takes two and an emoji four, and split only between code points —
+ * cutting one in half would leave replacement characters in the file.
+ */
 function fold(line: string): string {
   const out: string[] = [];
-  let rest = line;
-  while (rest.length > 74) {
-    out.push(rest.slice(0, 74));
-    rest = ` ${rest.slice(74)}`;
+  let current = "";
+  let octets = 0;
+  for (const char of line) {
+    const size = utf8.encode(char).length;
+    if (octets + size > 75) {
+      out.push(current);
+      current = " ";
+      octets = 1;
+    }
+    current += char;
+    octets += size;
   }
-  out.push(rest);
+  out.push(current);
   return out.join("\r\n");
 }
 
