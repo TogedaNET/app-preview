@@ -142,4 +142,10 @@ export const usersService = (client: ApiClient) => ({
   /** What the signed-in person's friends have joined and created lately. */
   getActivityFeed: (query: OperationQuery<"getActivityFeed">) =>
     unwrap("getActivityFeed", client.GET("/users/friends/activity", { params: { query } })),
+
+  // --- Search (ticket 2.6) ---
+
+  /** People whose name matches `query`. */
+  searchUsers: (query: OperationQuery<"searchUsers">) =>
+    unwrap("searchUsers", client.GET("/users/search", { params: { query } })),
 });
