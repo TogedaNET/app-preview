@@ -40,10 +40,6 @@ export class MapTileCache {
     return this.byId.size;
   }
 
-  event(id: string): MapEvent | undefined {
-    return this.byId.get(id);
-  }
-
   isFresh(key: TileKey): boolean {
     const tile = this.tiles.get(tileId(key));
     return tile !== undefined && this.now() - tile.fetchedAt < TTL_MS;

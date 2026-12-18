@@ -48,16 +48,24 @@ export function useMapEvents(): MapEventsState {
     const cache = cacheRef.current;
     if (!cache) return;
     const plan = fetchPlan(target, cache, force);
-    if (plan.needed.length === 0) return;
 
+    // Before the early return: an older run is for an older camera, so it must stop even when
+    // this one needs nothing, or it finishes and evicts against the region the user has left.
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
     const mine = ++generation.current;
     const stale = () => generation.current !== mine;
+    // A region that needs nothing has loaded, so it clears the failure the last one left.
+    setFailed(false);
+
+    if (plan.needed.length === 0) {
+      setLoading(false);
+      return;
+    }
+
     const visible = new Set(plan.keys.map(tileId));
     setLoading(true);
-    setFailed(false);
 
     for (const key of plan.needed) {
       const tileArea = regionToFetch(plan, key);
@@ -128,6 +136,8 @@ export function useMapEvents(): MapEventsState {
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+      // The bump first: otherwise the pending request's abort reads as a failed fetch.
+      generation.current += 1;
       abort.current?.abort();
     },
     [],

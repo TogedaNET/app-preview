@@ -33,7 +33,10 @@ export function PreviewCarousel({
     const card = box.querySelector(`[data-event="${CSS.escape(selectedId)}"]`);
     if (card instanceof HTMLElement) {
       scrolledTo.current = selectedId;
-      box.scrollTo({ left: card.offsetLeft - box.offsetLeft, behavior: "smooth" });
+      // The cards are `snap-center`: scrolling to the card's own left edge lands off the snap
+      // point, and the browser then corrects it in a second, visible movement.
+      const centred = card.offsetLeft - box.offsetLeft - (box.clientWidth - card.clientWidth) / 2;
+      box.scrollTo({ left: Math.max(0, centred), behavior: "smooth" });
     }
   }, [selectedId]);
 

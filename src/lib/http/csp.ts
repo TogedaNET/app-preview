@@ -58,6 +58,8 @@ export function contentSecurityPolicy(nonce: string, { dev = false }: { dev?: bo
       ...(dev ? ["'unsafe-eval'"] : []),
     ],
     // A nonce can't cover style="…" attributes, which many components render (decided 2026-12-03).
+    // `STRIPE_FONT_CSS` is fonts.googleapis.com: Stripe's Elements load their stylesheet from it,
+    // and so does the Maps JS (ticket 2.7). The name is Stripe's only because Stripe needed it first.
     "style-src": ["'self'", "'unsafe-inline'", `${GOOGLE_SIGN_IN}style`, STRIPE_FONT_CSS],
     "img-src": ["'self'", "data:", "blob:", ...PHOTO_BUCKETS, "https://*.link.com", ...GOOGLE_MAPS_IMAGES],
     "font-src": ["'self'", GOOGLE_FONT_FILES],

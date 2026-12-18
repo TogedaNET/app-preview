@@ -66,9 +66,10 @@ export default function MapCanvas({
   // The map and its clusterer, once.
   useEffect(() => {
     if (!host.current || map.current) return;
+    const box = host.current;
     const byId = pins.current;
     const byMarker = eventOf.current;
-    const created = new google.maps.Map(host.current, {
+    const created = new google.maps.Map(box, {
       ...(mapId ? { mapId } : { styles: HIDE_POI }),
       disableDefaultUI: true,
       zoomControl: true,
@@ -116,12 +117,16 @@ export default function MapCanvas({
     map.current = created;
 
     return () => {
+      for (const pin of byId.values()) google.maps.event.clearInstanceListeners(pin);
       clusterer.current?.clearMarkers();
       clusterer.current = null;
       google.maps.event.clearInstanceListeners(created);
       map.current = null;
       byId.clear();
       byMarker.clear();
+      // A map has no destroy(), and in development the effect runs twice: without this the
+      // discarded map's DOM stays in the host and the next one is built on top of it.
+      box.replaceChildren();
     };
     // The opening camera and the Map ID are read once, on purpose: later camera moves are commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,6 +145,9 @@ export default function MapCanvas({
       pins.current.delete(id);
       eventOf.current.delete(pin);
     }
+    // Google's registry holds a marker until its listeners go, so a panned-away pin would
+    // keep its photo and label alive for the life of the tab.
+    for (const pin of gone) google.maps.event.clearInstanceListeners(pin);
     if (gone.length) group.removeMarkers(gone, true);
 
     const added: MapMarker[] = [];
@@ -151,6 +159,9 @@ export default function MapCanvas({
         pin.gmpClickable = true;
         pin.addListener("click", () => latest.current.onSelect(event.id));
       }
+      // A pin can arrive for the event that is already selected: a tile the cache had evicted,
+      // fetched again while its card is still on screen.
+      if (event.id === latest.current.selectedId) setPinSelected(pin, true);
       pins.current.set(event.id, pin);
       eventOf.current.set(pin, event);
       added.push(pin);
@@ -172,6 +183,8 @@ export default function MapCanvas({
     else map.current.panTo({ lat: command.point.latitude, lng: command.point.longitude });
   }, [command]);
 
-  return <div ref={host} className="size-full" aria-label="Map of events" role="application" />;
+  // `region`, not `application`: this element takes no keys of its own, and application mode
+  // would take the screen reader's own navigation away for nothing.
+  return <div ref={host} className="size-full" aria-label="Map of events" role="region" />;
 }
 

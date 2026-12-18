@@ -15,4 +15,4 @@ fetch stopped. None of that is expressible as query options, and it is the piece
 port from iOS (`MapTileCache.swift`). Everything else on the page — the profile city, the places —
 goes through Query as usual.
 
-Layout: `components/` · `hooks/` (TanStack Query) · `logic/` (pure TS + `*.test.ts`) · `server/` (`server-only` loaders). Route input schemas live in `src/lib/app-api/schemas/`. Create a subfolder when the first file needs it. See `docs/web-app/ARCHITECTURE.md` §3 for the import rules.
+Layout: `components/` · `hooks/` (the cache, the camera and the browser's position; no TanStack Query here, see above) · `logic/` (pure TS + `*.test.ts`). Route input schemas live in `src/lib/app-api/schemas/`. Create a subfolder when the first file needs it. See `docs/web-app/ARCHITECTURE.md` §3 for the import rules.

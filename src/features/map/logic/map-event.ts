@@ -35,7 +35,6 @@ export function toMapEvent(post: Post): MapEvent {
   return {
     id: post.id,
     title: post.title,
-    status: post.status,
     participantsCount: post.participantsCount,
     ...(post.maximumPeople === undefined ? {} : { maximumPeople: post.maximumPeople }),
     ...(post.fromDate === undefined ? {} : { fromDate: post.fromDate }),

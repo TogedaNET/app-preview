@@ -19,7 +19,6 @@ let clock = 1_000_000;
 const event = (id: string): MapEvent => ({
   id,
   title: id,
-  status: "NOT_STARTED",
   participantsCount: 1,
   payment: 0,
   image: null,

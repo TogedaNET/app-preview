@@ -52,6 +52,7 @@ export function VisibleEventsList({
               onMouseEnter={() => onSelect(event.id)}
               onMouseLeave={() => onSelect(null)}
               onFocus={() => onSelect(event.id)}
+              onBlur={() => onSelect(null)}
               className={`h-[170px] rounded-2xl ring-focus ${event.id === selectedId ? "ring-2" : ""}`}
             >
               <MapEventPreview event={event} />

@@ -13,7 +13,6 @@ const seconds = (n: number) => {
 const event = (id: string, latitude = 0, longitude = 0): MapEvent => ({
   id,
   title: id,
-  status: "NOT_STARTED",
   participantsCount: 1,
   payment: 0,
   image: null,
@@ -112,8 +111,7 @@ describe("the tile cache", () => {
     cache.insert([event("a"), event("b")]);
     cache.completeTile(tile, ids("a", "b"), true);
     expect(cache.completeTile(tile, ids("a"), true)).toEqual(["b"]);
-    expect(cache.event("b")).toBeUndefined();
-    expect(cache.event("a")).toBeDefined();
+    expect(cache.events.map((event) => event.id)).toEqual(["a"]);
   });
 
   it("keeps an event another tile still lists", () => {
@@ -123,7 +121,7 @@ describe("the tile cache", () => {
     cache.completeTile(neighbour, ids("a"), true);
     // An event on a tile boundary comes back in both tiles; losing one must not forget it.
     expect(cache.completeTile(tile, ids(), true)).toEqual([]);
-    expect(cache.event("a")).toBeDefined();
+    expect(cache.events.map((event) => event.id)).toContain("a");
   });
 
   describe("eviction", () => {

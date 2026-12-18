@@ -7,7 +7,6 @@ import { carouselOrder, isInVisibleRegion, listOrder } from "./previews";
 const event = (id: string, latitude: number, longitude: number): MapEvent => ({
   id,
   title: id,
-  status: "NOT_STARTED",
   participantsCount: 1,
   payment: 0,
   image: null,

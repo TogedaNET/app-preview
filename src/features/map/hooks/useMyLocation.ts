@@ -13,8 +13,6 @@ export type MyLocation = {
   access: LocationAccess;
   /** True while the browser is asking or the fix is being taken. */
   locating: boolean;
-  /** Where the browser last put us, for the dot on the map. */
-  point: Point | null;
   /** Asks the browser for a position — only ever called from the button's own press. */
   locate: () => Promise<Point | null>;
 };
@@ -22,7 +20,6 @@ export type MyLocation = {
 export function useMyLocation(): MyLocation {
   const [access, setAccess] = useState<LocationAccess>("unknown");
   const [locating, setLocating] = useState(false);
-  const [point, setPoint] = useState<Point | null>(null);
 
   useEffect(() => {
     if (typeof navigator === "undefined") return;
@@ -32,19 +29,24 @@ export function useMyLocation(): MyLocation {
     }
     if (!navigator.permissions) return;
     let live = true;
+    let drop: (() => void) | null = null;
     navigator.permissions.query({ name: "geolocation" }).then(
       (status) => {
         if (!live) return;
-        const read = () => setAccess(status.state === "denied" ? "off" : "available");
+        const read = () => {
+          if (live) setAccess(status.state === "denied" ? "off" : "available");
+        };
         read();
         // Turning it off in site settings disables the button without a reload.
         status.addEventListener("change", read);
+        drop = () => status.removeEventListener("change", read);
       },
       // Firefox has refused this query in the past; the press itself still works.
       () => undefined,
     );
     return () => {
       live = false;
+      drop?.();
     };
   }, []);
 
@@ -69,9 +71,8 @@ export function useMyLocation(): MyLocation {
     if (!position) return null;
     const here = { latitude: position.coords.latitude, longitude: position.coords.longitude };
     setAccess("available");
-    setPoint(here);
     return here;
   }, []);
 
-  return { access, locating, point, locate };
+  return { access, locating, locate };
 }

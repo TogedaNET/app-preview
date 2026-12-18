@@ -92,6 +92,16 @@ export function MapScreen({ apiKey, mapId }: { apiKey: string | undefined; mapId
   }, [location]);
 
   // Escape closes the cards, as it closes every other layer on the site.
+  // Rounded, so panning the map neither restarts a search in progress nor turns every camera
+  // position into a new key in the answer memory (two decimals is about a kilometre).
+  const searchBias = useMemo(
+    () =>
+      region
+        ? { latitude: Math.round(region.latitude * 100) / 100, longitude: Math.round(region.longitude * 100) / 100 }
+        : undefined,
+    [region],
+  );
+
   useEffect(() => {
     if (cards === null) return;
     const onKey = (event: KeyboardEvent) => {
@@ -103,7 +113,7 @@ export function MapScreen({ apiKey, mapId }: { apiKey: string | undefined; mapId
 
   return (
     <>
-      <MapTopBar bias={region ? { latitude: region.latitude, longitude: region.longitude } : undefined} onPick={onPick} />
+      <MapTopBar bias={searchBias} onPick={onPick} />
       <MapFrame>
         <div className="relative flex h-full">
           <div className="relative min-w-0 flex-1">
@@ -134,7 +144,10 @@ export function MapScreen({ apiKey, mapId }: { apiKey: string | undefined; mapId
             )}
 
             {failed && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center lg:bottom-auto lg:top-4">
+              <div
+                role="status"
+                className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center lg:bottom-auto lg:top-4"
+              >
                 <p className="pointer-events-auto flex items-center gap-3 rounded-full border border-hairline bg-surface/95 px-4 py-2 text-sm text-fg backdrop-blur">
                   Couldn&rsquo;t load events here.
                   <button

@@ -10,7 +10,7 @@ import type { Post } from "~/lib/api/types";
  */
 export type MapEvent = Pick<
   Post,
-  "id" | "title" | "status" | "participantsCount" | "maximumPeople" | "fromDate" | "toDate" | "payment" | "toPayment"
+  "id" | "title" | "participantsCount" | "maximumPeople" | "fromDate" | "toDate" | "payment" | "toPayment"
 > & {
   /** The first photo, or null when the event has none. */
   image: string | null;
