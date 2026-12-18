@@ -9,6 +9,7 @@ import { eventsApi } from "~/lib/app-api/events";
 import { type FeedSearch, feedApi } from "~/lib/app-api/feed";
 import { mediaApi } from "~/lib/app-api/media";
 import { participationApi } from "~/lib/app-api/participation";
+import { mapApi } from "~/lib/app-api/map";
 import { placesApi } from "~/lib/app-api/places";
 import { reportsApi } from "~/lib/app-api/reports";
 import { blockedApi } from "~/lib/app-api/blocked";
@@ -20,6 +21,9 @@ const API = resolve(__dirname, "../app/api");
 
 /** An allow-listed photo URL, the only kind the media route accepts. */
 const PHOTO_URL = "https://togeda-post-photos.s3.eu-central-1.amazonaws.com/WEB_x.jpeg";
+
+/** One map region: a centre and a span in degrees, the shape the region search takes. */
+const REGION = { latitude: 42.6977, longitude: 23.3219, latitudeSpan: 0.2, longitudeSpan: 0.2 };
 
 const cart = { items: [{ ticketId: "t1", quantity: 2 }] };
 const profile = {
@@ -111,6 +115,9 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["placesApi.resolve", () => placesApi.resolve({ id: "ChIJ1", mode: "cities" }), "places/resolve", "GET"],
   ["placesApi.reverse", () => placesApi.reverse({ latitude: 42.6977, longitude: 23.3219 }), "places/reverse", "GET"],
 
+  // The map's region search (ticket 2.7).
+  ["mapApi.events", () => mapApi.events({ region: REGION, page: 0, size: 30 }), "map/events", "GET"],
+
   ["uploadsApi.uploadPhoto", () => uploadsApi.uploadPhoto(new FormData()), "uploads/presign", "POST"],
   ["mediaApi.photo", () => mediaApi.photo(PHOTO_URL), "media/photo", "GET"],
 
@@ -199,6 +206,12 @@ describe("the /api routes and their browser clients", () => {
       `q=sof%20ia&mode=cities&lat=42.6977&lon=23.3219&sessionToken=${token}`,
     );
     expect((await sent(() => placesApi.suggest({ query: "sof", mode: "places" }))).query).toBe("q=sof&mode=places");
+  });
+
+  it("sends the map's region and page in its query", async () => {
+    expect((await sent(() => mapApi.events({ region: REGION, page: 2, size: 50 }))).query).toBe(
+      "lat=42.6977&lon=23.3219&latSpan=0.2&lonSpan=0.2&page=2&size=50",
+    );
   });
 
   it("encodes ids in the path", async () => {

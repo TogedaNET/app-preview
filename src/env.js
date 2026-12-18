@@ -25,6 +25,11 @@ export const env = createEnv({
   client: {
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
+    // The Map tab's style and its HTML pins (ticket 2.7). A free, one-time id from the Google Cloud
+    // console, where the map's dark colours are set. Optional: without it the map still draws, with
+    // Google's default styling and default pins. Public by design — Google's docs show it in the
+    // page's own script URL.
+    NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: z.string().min(1).optional(),
   },
 
   runtimeEnv: {
@@ -40,6 +45,7 @@ export const env = createEnv({
     SESSION_REFRESH_WINDOW_SECONDS: process.env.SESSION_REFRESH_WINDOW_SECONDS,
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
     NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
+    NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID,
   },
 
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,

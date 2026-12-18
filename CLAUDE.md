@@ -113,6 +113,17 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - the ⋯ menu has Share (2.4's `ShareSheet`) and the owner's rows; **Report is deliberately absent until 2.5**;
   - `RoleSeal` moved to `components/ui/`, `directionsUrl` to `lib/links/maps.ts`, and `Icon` gained a `filled` variant;
   - **still open:** the feed has had no QA against the real backend signed in (there is no test account) — it was driven against a stand-in backend replaying captured prod DTOs.
+- **2.7** (`claude/2-7-map`), the Map tab at `/map`:
+  - the screen is `features/map/components/MapScreen.tsx`: a full-bleed Google map (`MapCanvas`, loaded with `next/dynamic`, `ssr: false`), clustered pins carrying an event's photo and title, the preview carousel over it on phones and `VisibleEventsList` beside it from 1024 px, Refresh and Locate, and `PlaceSearch` in the top bar;
+  - **the data layer is iOS's, ported whole** (`MapTileCache.swift`, `MapViewModel.swift`): a world grid of even zoom buckets 4–14 (`logic/tiles.ts`), three-minute tile freshness, complete-ancestor skipping, page resume for an interrupted tile, eviction of the least-recently-visible off-screen tile past 400 events (`logic/tile-cache.ts`), and a 600 ms settle debounce so a pinch-and-pan burst fetches the final camera only (`hooks/useMapEvents.ts`). **It is not a query**: it lives in the hook, not in TanStack Query, because a tile is a region's page, not a key's value (`features/map/README.md`);
+  - iOS has no tests for any of it, so the rules are covered by 48 Vitest cases derived from the source;
+  - `GET /api/map/events` (signed in, 90/min) wraps `findPostsInVisibleRegion` and sends the preview's own fields and nothing else. It **rounds an ask-to-join event's pin to about 110 m and withholds its address** from anyone who has not joined — stricter than iOS, which pins the exact spot and only hides it in the UI;
+  - **Google's hosts are back in the CSP** (`lib/http/csp.ts`), each with a comment naming what loads it; the browser still reaches no geocoding service, because place lookups go through our own `/api/places` (ticket 1.4);
+  - `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` is **optional**: with it the map gets the dark style and advanced (photo) markers, without it Google's default styling and plain pins. One conditional, not a second screen;
+  - **a refused key lands on the map's own error state** (`window.gm_authFailure` → `MapsStatus "failed"`), not on Google's grey panel inside our dark page;
+  - the opening camera is `startingView(feedCity, profileCity)`: **2.2's feed city first** when it exists, then the profile city, then the world. Nothing here writes a feed-location store, and geolocation is asked for only when Locate is pressed;
+  - adapted for the web, each in the spec: the desktop list instead of the carousel, a Close button instead of the dismiss swipe, a retry pill where iOS fails silently, no marker spring;
+  - `weekdayName` joins `lib/format/dates`; `Icon` gained `viewfinder-circle`.
 
 ## Working rules (shared with iOS)
 
