@@ -445,10 +445,12 @@ These are the "bigger classes": generic pieces each feature configures instead o
 | `PlaceSearch` / `LocationPicker` | `features/places` | cities or places, bias | feed city, onboarding city, edit profile, map search, create/edit venue |
 | `CategoryPicker` | `features/profile/components` | min and max | onboarding (5–20), edit profile (≥5), event and club (≥1), feed filters |
 | `ShareSheet` | `features/sharing` | entity | event, club, profile, after create, welcome sheet |
+| `ShareButton` | `features/sharing` | entity kind and id | the event and club pages' top bars; 3.1 folds it into the ⋯ menu |
+| `CalendarRows` (Google Calendar + `.ics`) | `features/sharing` | a calendar event | the event page's date row, the welcome sheet after a join |
 | `ReportSheet` | `features/reports` | reason tree per type | event, club, user, message |
 | `RichText` + `LinkGuard` | `features/links` | off-platform list | descriptions, about, chat messages |
 | `RemovedNotice` + `BannedList` | `features/moderation` | scope (event or club) | event and club pages and lists |
-| `ConfirmDialog`, `Menu`, `Toast`, `Banner`, `EmptyState`, `Skeleton` | `components/ui` | props | everywhere |
+| `ConfirmDialog`, `Menu`, `Toast`, `Banner`, `EmptyState`, `Skeleton`, `ActionRow` | `components/ui` | props | everywhere |
 | formatters (`formatMoney`, `eventPriceLabel`, relative dates, `formatBigNumbers`) | `lib/format` | none | everywhere |
 
 ## 11. Testing

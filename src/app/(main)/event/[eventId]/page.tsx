@@ -20,6 +20,8 @@ import { getEvent, getEventPage } from "~/features/events/server/getEventPage";
 import { ClubEventCard } from "~/features/events/components/ClubEventCard";
 import { EventDetailCard } from "~/features/events/components/EventDetailCard";
 import { EventParticipantsCard } from "~/features/events/components/EventParticipantsCard";
+import { ShareButton } from "~/features/sharing/components/ShareButton";
+import { toCalendarEvent } from "~/features/sharing/logic/calendar";
 import { Icon } from "~/components/ui/Icon";
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -90,6 +92,10 @@ export default async function EventPage({
     user && prefetch({ ...eventStatusQuery(id), queryFn: () => getEventStatus(api, user.username, id) }),
   ]);
 
+  // The page's own view of the event: the join sheet's data, and what a calendar entry is built
+  // from (its venue is hidden on an ask-to-join event the viewer isn't in).
+  const viewer = toEventViewer(event, "", false);
+
   const heroImage = event.images[0];
   const loc = event.location;
   const hasMap = loc.latitude !== 0 && loc.longitude !== 0;
@@ -97,7 +103,7 @@ export default async function EventPage({
   return (
     <Prefetched>
     <EventJoinProvider
-      event={toEventViewer(event, "", false)}
+      event={viewer}
       ownerName={`${event.owner.firstName} ${event.owner.lastName}`}
       trigger={triggerFrom(join, redirectStatus, paymentIntent)}
     >
@@ -119,7 +125,7 @@ export default async function EventPage({
             <div className="absolute inset-0 bg-canvas/80" />
           </div>
         )}
-        <TopBar back="/" />
+        <TopBar back="/" actions={<ShareButton kind="event" id={id} />} />
 
         {/* Two-column sticky layout */}
         <div className="mx-auto w-full max-w-300">
@@ -149,7 +155,7 @@ export default async function EventPage({
               {event.clubId && <ClubEventCard club={club} clubId={event.clubId} requiredTiers={event.requiredTiers} />}
 
 
-              <EventDetailCard event={event} />
+              <EventDetailCard event={event} calendar={toCalendarEvent(viewer)} />
               <EventParticipantsCard participants={participants} count={event.participantsCount} max={event.maximumPeople ?? 0} />
 
               {/* Interests */}
