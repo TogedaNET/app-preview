@@ -951,3 +951,27 @@ is absent. It is the designed behaviour, and the page renders without it.
 **Still untested:** everything signed in against the real backend, since there is still no
 test account; and the map's tiles, pins and clustering, because the Maps browser key
 refuses localhost origins (2.7's blocker).
+
+## 19 · Fixed after the integration sweep — 18 December
+
+**19.1 · An account block on `start-or-end` left `/blocked` empty.** `POST
+/api/events/[eventId]/start-or-end` is the only route in the app that answers `routeError`
+itself, so its fallback can name the action ("Couldn't start the event" / "Couldn't stop
+the event"). Every other route reaches `routeError` through `defineRoute`, which always
+passes `blockedBy`. This one passed none, so `recordBlockCase` never ran and the session
+was never cleared: a host blocked while starting or ending their event got a plain error,
+kept a live session, and `/blocked` had no case to show. Found while ticket 3.4 read the
+ban handling. **Fixed** by passing `blockedBy` from the handler's own `req.cookies` and
+verified session user. Any future route that answers `routeError` by hand needs the same.
+
+**19.2 · 17.1 and 18.5 are closed.** `/search` and `/messages` now call
+`requireSession()`, as `/map` has since 2.7. Verified signed out on both integration
+branches: all three answer 307 to `/login` with the right `returnTo`, while `/`, `/login`,
+`/register` and a public event page still answer 200. Ticket 2.6 replaces the search page
+and keeps the guard.
+
+**19.3 · Dead code left alone, deliberately.** `mapSrc` and `mapSrcBlurred` in
+`src/app/(main)/club/[clubId]/page.tsx` are orphaned — 2.7 replaced the OpenStreetMap
+embed with the real map. Nothing here orphaned them, so per the working rules they are
+reported rather than deleted. They are the only new lint warnings on the Stage 2
+integration.
