@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authApi } from "~/lib/app-api/auth";
 import { clubsApi } from "~/lib/app-api/clubs";
 import { eventsApi } from "~/lib/app-api/events";
+import { type FeedSearch, feedApi } from "~/lib/app-api/feed";
 import { mediaApi } from "~/lib/app-api/media";
 import { participationApi } from "~/lib/app-api/participation";
 import { placesApi } from "~/lib/app-api/places";
@@ -32,6 +33,9 @@ const profile = {
   location: { name: "", address: "", city: "", state: "", country: "", latitude: 0, longitude: 0 },
   interests: [],
 };
+
+/** Where a feed looks: the centre, the distance and the sort (ticket 2.1). */
+const where: FeedSearch = { latitude: 42.6977, longitude: 23.3219, distance: 3_000_000, sortBy: "NEARBY_NEWEST" };
 
 /** A complete Edit Profile save (ticket 1.8): every field the form owns, all rules satisfied. */
 const profileEdits = {
@@ -130,6 +134,11 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["userProfileApi.unfriend", () => userProfileApi.unfriend("US1", "friendship"), "users/[userId]/friendship", "DELETE"],
   ["userProfileApi.block", () => userProfileApi.block("US1"), "users/[userId]/block", "POST", {}],
   ["usersApi.updateBirthday", () => usersApi.updateBirthday({ birthDate: "1990-03-05" }), "users/me/birthday", "PATCH", { birthDate: "1990-03-05" }],
+  // The Home feeds (ticket 2.1)
+  ["feedApi.events", () => feedApi.events(0, 15, where), "events", "GET"],
+  ["feedApi.clubs", () => feedApi.clubs(0, 30, where), "clubs", "GET"],
+  ["feedApi.activity", () => feedApi.activity(0, 30), "users/me/activity", "GET"],
+  ["eventsApi.saveEvent", () => eventsApi.saveEvent("EV1", true), "events/[eventId]/save", "POST", { save: true }],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */

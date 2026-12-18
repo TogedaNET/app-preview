@@ -48,4 +48,8 @@ export const eventsApi = {
 
   deleteEvent: (postId: string) =>
     call<SuccessResponse>(event(postId), { method: "DELETE" }),
+
+  /** The feed card's bookmark (ticket 2.1). Already in that state answers success. */
+  saveEvent: (postId: string, save: boolean) =>
+    call<SuccessResponse>(`${event(postId)}/save`, postJson({ save })),
 };

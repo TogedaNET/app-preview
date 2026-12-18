@@ -100,6 +100,20 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - `formatCardDate` in `lib/format/dates.ts`; `EmptyState`'s `message` is now optional; `APP_VERSION` in `lib/config/version.ts` (from `package.json`);
   - `defineRoute` now hands an `auth: "user"` handler the session's `accessToken`, for the one route that needs it.
 
+**Stage 2 so far:**
+- **2.1** (`claude/2-1-feed`), the home feed:
+  - `/` signed in is the three feeds — Events (Newest `NEARBY_NEWEST` / Trending `TRENDING`), Clubs (`CREATED_AT`) and Friends (the friends' activity) — in `features/feed/`, with a right rail of the viewer's next three events at ≥ 1280 px;
+  - **a feed asks for the next page from two places**: the row seven from the end, which is iOS's rule, and the end of the list, because a jump to the bottom can take that row from below the window to above it without it ever being seen. Both are in `components/lists/InfiniteList.tsx`, the paged list every later list reuses. Its ref callbacks are made once: a ref that changes identity each render reattaches the observer, and each reattach asks for another page, forever;
+  - **de-duplication across pages** is iOS's (`PostsViewModel.swift:207-211`): `pagedListState` drops a row the list already holds and reports `duplicatePage` when a whole page was duplicates, and the feed then loads the next page at once — at most three times in a row, so a backend that repeats a page cannot spin;
+  - **the backend sends an explicit `null`** where the spec marks a field optional (`maximumPeople`, `fromDate`, `toDate`, `description`, `toPayment`, …): four of five test events have `"maximumPeople": null`. Every shaping goes through `given()` (`features/feed/logic/dto.ts`), which checks both. 1.7's `toEventCard` checked only `undefined` and drew "3/null" on the profile strips; 2.1 fixed it there too;
+  - **the exact place is only for people who may see it**: `/api/events` sends `coords` only when iOS would show the map (`directionsAllowed`), so an ask-to-join event the viewer has not joined has no coordinates in the page at all, and its Directions button is disabled with the reason in its label;
+  - the four new routes (`/api/events`, `/api/clubs`, `/api/users/me/activity`, `/api/events/[eventId]/save`) take no user id — the session's own `username` is used — and every row is cut down to the feed's own DTOs before it leaves the server;
+  - a change made in one feed is written into the other lists that hold the same row (`features/feed/hooks/cache.ts`), so joining, saving or leaving from a card never needs a reload;
+  - the feed is centred on the city in the viewer's profile until **2.2** gives them a picker; there is no "near me" and no browser geolocation on this page;
+  - the ⋯ menu has Share (2.4's `ShareSheet`) and the owner's rows; **Report is deliberately absent until 2.5**;
+  - `RoleSeal` moved to `components/ui/`, `directionsUrl` to `lib/links/maps.ts`, and `Icon` gained a `filled` variant;
+  - **still open:** the feed has had no QA against the real backend signed in (there is no test account) — it was driven against a stand-in backend replaying captured prod DTOs.
+
 ## Working rules (shared with iOS)
 
 1. **Think before coding.** State your assumptions. When something is unclear or has several readings, ask; don't pick silently. Say so when a simpler way exists, and push back when it's warranted.

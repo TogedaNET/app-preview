@@ -279,3 +279,77 @@ describe("failures", () => {
     expect(state().pageLoadFailed).toBe(false);
   });
 });
+
+// Ticket 2.1: the events feed sorts by TRENDING, which reorders rows between pages, so a page can
+// arrive holding nothing but rows already on screen. Nothing new appears and no end-of-list trigger
+// fires, so the feed has to be told and load the next page itself.
+describe("a page of rows already on the list", () => {
+  it("is reported once it arrives, and not before", async () => {
+    await loadFirstPage(["a", "b"]);
+    expect(state().duplicatePage, "the first page cannot repeat anything").toBe(false);
+
+    const loading = next();
+    await server.waitForRequests(2);
+    expect(state().duplicatePage, "nothing is claimed while the page is still loading").toBe(false);
+    server.answer(1, ["a", "b"], false);
+    await loading;
+
+    expect(ids()).toEqual(["a", "b"]);
+    expect(state().duplicatePage).toBe(true);
+  });
+
+  it("is not claimed for a page that was simply empty", async () => {
+    await loadFirstPage(["a", "b"]);
+
+    const loading = next();
+    await server.waitForRequests(2);
+    server.answer(1, [], false);
+    await loading;
+
+    expect(state().duplicatePage).toBe(false);
+  });
+
+  it("is not claimed when the page brought even one new row", async () => {
+    await loadFirstPage(["a", "b"]);
+
+    const loading = next();
+    await server.waitForRequests(2);
+    server.answer(1, ["a", "c"], false);
+    await loading;
+
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(state().duplicatePage).toBe(false);
+  });
+
+  it("stops being claimed once the next page brings something new", async () => {
+    await loadFirstPage(["a", "b"]);
+
+    const repeated = next();
+    await server.waitForRequests(2);
+    server.answer(1, ["a", "b"], false);
+    await repeated;
+    expect(state().duplicatePage).toBe(true);
+
+    const loading = next();
+    await server.waitForRequests(3);
+    server.answer(2, ["c"], true);
+    await loading;
+
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(state().duplicatePage).toBe(false);
+  });
+
+  it("a repeated last page is still the last page, so nothing more is asked for", async () => {
+    await loadFirstPage(["a", "b"]);
+
+    const loading = next();
+    await server.waitForRequests(2);
+    server.answer(1, ["a"], true);
+    await loading;
+
+    expect(state().duplicatePage).toBe(true);
+    expect(state().lastPage).toBe(true);
+    await next();
+    expect(server.requests.length, "the last page ends the list whatever it held").toBe(2);
+  });
+});

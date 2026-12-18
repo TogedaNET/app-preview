@@ -43,6 +43,13 @@ export type PagedListState<T> = {
    */
   loadFailed: boolean;
   /**
+   * The newest page had rows, but every one of them was already on the list, so nothing new
+   * appeared and no end-of-list trigger can fire. `TRENDING` reorders events between pages, which
+   * is how a whole page of repeats happens; the events feed loads the next page at once when it
+   * sees this (iOS `PostsViewModel.swift:207-211`, ticket 2.1).
+   */
+  duplicatePage: boolean;
+  /**
    * The status a route refused the first page with, for a screen that must tell one refusal
    * from another — "only friends can see this" is a 403, and saying that after a dropped
    * connection would invent a privacy setting the owner may not have. Null when the failure
@@ -86,17 +93,25 @@ export async function loadNextPage<T>(result: PagedResult<T>): Promise<void> {
 }
 
 export function pagedListState<T>(result: PagedResult<T>, id: (item: T) => string): PagedListState<T> {
+  const pages = result.data?.pages ?? [];
   const seen = new Set<string>();
-  const items = (result.data?.pages ?? [])
-    .flatMap((page) => page.items)
-    .filter((item) => {
+  const items: T[] = [];
+  let duplicatePage = false;
+  pages.forEach((page, index) => {
+    let added = 0;
+    for (const item of page.items) {
       const key = id(item);
-      if (seen.has(key)) return false;
+      if (seen.has(key)) continue;
       seen.add(key);
-      return true;
-    });
+      items.push(item);
+      added += 1;
+    }
+    // Only the newest page is worth reporting: an older one's repeats were answered when it arrived.
+    if (index === pages.length - 1) duplicatePage = page.items.length > 0 && added === 0;
+  });
   return {
     items,
+    duplicatePage,
     hasLoaded: !result.isPending,
     lastPage: !result.hasNextPage,
     isLoadingPage: result.isFetchingNextPage,

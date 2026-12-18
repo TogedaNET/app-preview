@@ -1,6 +1,7 @@
 // Every query key, so a read and the writes that change it name the same data (ARCHITECTURE §5).
 // Keys start with the domain and the id: invalidating `eventKeys.event(id)` reaches all of one event.
 import type { TicketCartItem } from "~/lib/api/types";
+import type { FeedSearch } from "~/lib/app-api/feed";
 
 export const eventKeys = {
   all: ["events"] as const,
@@ -54,6 +55,25 @@ export const userKeys = {
   userClubs: (id: string) => [...userKeys.user(id), "clubs"] as const,
   userEventsPaged: (id: string) => [...userKeys.user(id), "events", "paged"] as const,
   userClubsPaged: (id: string) => [...userKeys.user(id), "clubs", "paged"] as const,
+};
+
+/**
+ * The three Home feeds (ticket 2.1). The two that search are keyed by what they searched for, so a
+ * different city, distance or sort is a different list rather than a refresh of this one — and the
+ * rows a person scrolled to stay where they were when they come back to them.
+ *
+ * All three are infinite queries and nothing plain lives under `["feed"]`: a plain query and an
+ * infinite one must never share a key (see keys.test.ts).
+ */
+export const feedKeys = {
+  all: ["feed"] as const,
+  /** Every events feed, whatever it searched for: one optimistic save reaches all of them. */
+  eventsAll: () => [...feedKeys.all, "events"] as const,
+  clubsAll: () => [...feedKeys.all, "clubs"] as const,
+  events: (search: FeedSearch) => [...feedKeys.eventsAll(), search] as const,
+  clubs: (search: FeedSearch) => [...feedKeys.clubsAll(), search] as const,
+  /** No search: it is this person's own friends, wherever they are. */
+  activity: () => [...feedKeys.all, "activity"] as const,
 };
 
 export const blockKeys = {

@@ -81,18 +81,40 @@ async function loadMembership(client: QueryClient, clubId: string): Promise<Club
 /**
  * Loads what a join needs. Other pages (host, leave, cancel, …) open from the fresh event alone.
  * `waitForTier`: back from a tier payment, so give the webhook up to 4 tries a second apart.
+ *
+ * `known` is the copy to fall back on when the fresh read fails. The event page always has one, so
+ * it always gets a sheet; a feed card (ticket 2.1) has nothing but an id — its row is deliberately
+ * too narrow to build a sheet from — so it passes null and gets null when the read fails, and shows
+ * a message instead of a sheet about an event it could not read.
  */
 export async function prepareJoin(
   client: QueryClient,
   postId: string,
   known: EventViewer,
+  opts?: { waitForTier?: boolean },
+): Promise<Prepared>;
+export async function prepareJoin(
+  client: QueryClient,
+  postId: string,
+  known: EventViewer | null,
+  opts?: { waitForTier?: boolean },
+): Promise<Prepared | null>;
+export async function prepareJoin(
+  client: QueryClient,
+  postId: string,
+  known: EventViewer | null,
   opts: { waitForTier?: boolean } = {},
-): Promise<Prepared> {
+): Promise<Prepared | null> {
   // Every sheet prices its own cart: a quote from an earlier sheet may be for other prices.
   client.removeQueries({ queryKey: eventKeys.cartQuotes(postId) });
   const fresh = await fetchEvent(client, postId);
-  if (fresh === "blocked") return { event: known, membership: null, tickets: null, ticketsError: null, blocked: true };
+  if (fresh === "blocked") {
+    // With no copy to show, there is no sheet to open: `call()` has already raised the block, and
+    // BlockGate takes this person to /blocked.
+    return known === null ? null : { event: known, membership: null, tickets: null, ticketsError: null, blocked: true };
+  }
   const event = fresh ?? known;
+  if (event === null) return null;
   const now = new Date();
   if (sheetEntry(event, event.isOwner, event.clubBannedForCurrentUser, now)) {
     return { event, membership: null, tickets: null, ticketsError: null, blocked: false };

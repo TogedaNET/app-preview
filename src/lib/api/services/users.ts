@@ -136,4 +136,10 @@ export const usersService = (client: ApiClient) => ({
       "getMutualFriendsWithUser",
       client.GET("/users/mutualFriends/user/{userId}", { params: { path: { userId }, query } }),
     ),
+
+  // --- The friends feed (ticket 2.1) ---
+
+  /** What the signed-in person's friends have joined and created lately. */
+  getActivityFeed: (query: OperationQuery<"getActivityFeed">) =>
+    unwrap("getActivityFeed", client.GET("/users/friends/activity", { params: { query } })),
 });

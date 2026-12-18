@@ -133,4 +133,10 @@ export const clubsService = (client: ApiClient) => ({
         { params: { path: { clubId, tierId } } },
       ),
     ),
+
+  // --- The clubs feed (ticket 2.1) ---
+
+  /** The feed's page of clubs around a point. No date range, unlike the events feed. */
+  getAllClubs: (query: OperationQuery<"getAllClubs">) =>
+    unwrap("getAllClubs", client.GET("/clubs", { params: { query } })),
 });

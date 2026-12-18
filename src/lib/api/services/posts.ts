@@ -93,4 +93,17 @@ export const postsService = (client: ApiClient) => ({
         body,
       }),
     ),
+
+  // --- The events feed (ticket 2.1) ---
+
+  /** The feed's page of events around a point. `sortBy`, the centre and the distance are required. */
+  getAllPosts: (query: OperationQuery<"getAllPosts">) =>
+    unwrap("getAllPosts", client.GET("/posts", { params: { query } })),
+
+  /** Saves or unsaves the event for the signed-in person (the card's bookmark). */
+  saveOrUnsavePost: (postId: string, query: OperationQuery<"saveOrUnsavePost">) =>
+    unwrap(
+      "saveOrUnsavePost",
+      client.POST("/posts/{postId}/save", { params: { path: { postId }, query } }),
+    ),
 });

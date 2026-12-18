@@ -24,6 +24,9 @@ export type Accessibility = Post["accessibility"];
 export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
 export type ClubPermissions = Club["permissions"];
 export type UserRole = MiniUser["userRole"];
+export type Activity = Schemas["ActivityDto"]; // one row of the friends feed
+export type ActivityType = Activity["activityType"];
+export type PostSort = NonNullable<OperationQuery<"getAllPosts">["sortBy"]>;
 
 // Badges (profile).
 export type Badge = Schemas["Badge"];

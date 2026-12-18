@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { directionsUrl } from "~/lib/links/maps";
 import { useSession } from "~/lib/session/SessionProvider";
 import { clubStatusQuery } from "~/lib/query/clubs";
 import { eventStatusQuery } from "~/lib/query/events";
@@ -33,7 +34,7 @@ export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: P
     : `https://www.google.com/maps/embed/v1/view?key=${apiKey}&center=${lat},${lon}&zoom=13`;
 
   // Directions: coordinates pin the exact spot; Google Maps reverse-geocodes to show the street name
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+  const directions = directionsUrl(lat, lon);
 
   const iframe = (
     <iframe
@@ -48,7 +49,7 @@ export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: P
   if (showExact) {
     return (
       <a
-        href={directionsUrl}
+        href={directions}
         target="_blank"
         rel="noopener noreferrer"
         className="block cursor-pointer overflow-hidden rounded-xl"

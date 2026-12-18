@@ -435,9 +435,9 @@ These are the "bigger classes": generic pieces each feature configures instead o
 | `defineRoute` | `lib/http` | rate limit, auth, schemas, error policy | every route handler |
 | query key factory + `usePagedList` | `lib/query`, `hooks` | key, `fetchPage`, page size | every list |
 | `usePageStack` | `hooks` | the page and step types | the event and club join sheets |
-| `InfiniteList` | `components/lists` | items, row renderer, skeleton, empty state | feeds, search, people lists, notifications, inbox, chat history (reversed), saved, profile and club lists |
+| `InfiniteList` (2.1) | `components/lists` | rows, row renderer, the `pagedListState` of the list, skeleton, empty state | feeds, search, people lists, notifications, inbox, chat history (reversed), saved, profile and club lists |
 | `PeopleList` + `PersonRow` | `components/lists` | tabs (All/Mutual/No-tier), search, row actions or menu | participants, join requests, waitlist, members, club requests, friends, friend requests, bans, chat participants, message likes, poll voters, rate participants, new-group picker |
-| `EventCard` / `ClubCard` (full and compact) | `features/feed/components` | variant | feed, search, profile tabs, club events, saved, map preview, chat post previews |
+| `EventCard` / `ClubCard` (compact, 1.7) and `FeedEventCard` / `FeedClubCard` on the `FeedCardShell` (full, 2.1) | `features/feed/components` | the card's data, an optional node above it, the menu's own rows | feed, search, profile tabs, club events, saved, map preview, chat post previews |
 | entity pieces (`ImageGallery`, `HostRow`, `InfoRow`, `ParticipantScroller`, `LocationMap`, `ExpandableText`) | `components/entity` | data | event, club and user pages |
 | paging `Sheet` shell (progress bar, `CTABar`, `PageHeader`, `NoticeList`) | `components/ui` | pages | event join, club join, membership, location-off, rating flow |
 | `StripeCheckout` | `features/payments` | intent source | ticket cart, flat-price events, club tiers, card update |
