@@ -79,6 +79,13 @@ export const postsService = (client: ApiClient) => ({
       }),
     ),
 
+  /** The events inside one map region: a centre and a span in degrees, paged (ticket 2.7). */
+  findPostsInVisibleRegion: (query: OperationQuery<"findPostsInVisibleRegion">) =>
+    unwrap(
+      "findPostsInVisibleRegion",
+      client.GET("/posts/search/map", { params: { query } }),
+    ),
+
   deletePost: (postId: string) =>
     unwrap(
       "deletePost",

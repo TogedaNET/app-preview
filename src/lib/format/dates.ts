@@ -2,6 +2,8 @@
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** The same calendar day, in the time zone this runs in (iOS `Calendar.isDate(_:inSameDayAs:)`). */
@@ -29,6 +31,11 @@ export function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** "Monday" in the viewer's time zone (iOS's "EEEE"). English, like the months above. */
+export function weekdayName(date: Date): string {
+  return WEEKDAYS[date.getDay()] ?? "";
 }
 
 /** "1 Dec 2026" in the viewer's time zone (iOS "d MMM yyyy"). English months, so never "Sept". */

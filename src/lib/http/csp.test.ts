@@ -43,15 +43,26 @@ describe("contentSecurityPolicy", () => {
     }
   });
 
-  it("lets the browser reach no map or geocoding service", () => {
-    // Ticket 1.4: city and place lookups go through /api/places/*, so no Google Maps JS and no
-    // nominatim. The map iframe on event and club pages is frame-src only.
-    for (const [directive, sources] of Object.entries(policy)) {
-      if (directive === "frame-src") continue;
-      expect(sources).not.toContain("https://maps.googleapis.com");
-      expect(sources).not.toContain("https://nominatim.openstreetmap.org");
-    }
+  it("lets the browser draw a map, and nothing more", () => {
+    // Ticket 2.7 added the Maps JS hosts back for the Map tab. Only the hosts that *draw* a map:
+    // city and place lookups still go through /api/places/*, so Google's key stays on the server
+    // (ticket 1.4) and no geocoding host is reachable from the browser.
+    expect(policy["script-src"]).toContain("https://maps.googleapis.com");
+    expect(policy["connect-src"]).toContain("https://maps.googleapis.com");
+    expect(policy["img-src"]).toContain("https://maps.gstatic.com");
+    expect(policy["font-src"]).toContain("https://fonts.gstatic.com");
+    // The library renders tiles in workers it creates from blobs.
+    expect(policy["worker-src"]).toContain("blob:");
+    // The iframe map on event and club pages is still frame-src only.
     expect(policy["frame-src"]).toContain("https://www.google.com/maps/embed/");
+  });
+
+  it("reaches no geocoding service from the browser", () => {
+    for (const sources of Object.values(policy)) {
+      expect(sources).not.toContain("https://nominatim.openstreetmap.org");
+      expect(sources).not.toContain("https://places.googleapis.com");
+      expect(sources).not.toContain("https://geocode.googleapis.com");
+    }
   });
 
   it("allows photos only from the three S3 buckets", () => {

@@ -13,9 +13,22 @@ const STRIPE_FONT_CSS = "https://fonts.googleapis.com";
 const GOOGLE_SIGN_IN = "https://accounts.google.com/gsi/";
 /** The map on event and club pages (`LocationMap`), an iframe. */
 const GOOGLE_MAPS_EMBED = "https://www.google.com/maps/embed/";
-// No Google Maps JS and no nominatim here (ticket 1.4): city and place lookups go through
-// /api/places/*, so the browser calls no map or geocoding service. Ticket 2.7 adds Maps JS back,
-// with the hosts from Google's Maps CSP guide, when the map tab first renders a map.
+/**
+ * The Maps JavaScript API, which draws the Map tab (ticket 2.7): the loader script and the tile,
+ * style and marker-library requests it makes. The hosts come from Google's Maps CSP guide.
+ *
+ * There is still no geocoding host here, and no nominatim (ticket 1.4): city and place lookups go
+ * through /api/places/*, so the browser asks our own origin for them and Google's key stays on the
+ * server. This list is only what it takes to *draw* a map.
+ *
+ * `'unsafe-eval'`, which Google's guide also lists, is deliberately left out: our policy forbids it
+ * outside development. The map is QA'd without it.
+ */
+const GOOGLE_MAPS_JS = "https://maps.googleapis.com";
+/** The map's own sprites, tiles and labels (Google's Maps CSP guide). */
+const GOOGLE_MAPS_IMAGES = ["https://maps.gstatic.com", "https://*.googleapis.com", "https://*.gstatic.com"];
+/** The font files the map's labels are set in. */
+const GOOGLE_FONT_FILES = "https://fonts.gstatic.com";
 /** Every user, event and club photo: the S3 buckets iOS uploads to. */
 const PHOTO_BUCKETS = ["togeda-profile-photos", "togeda-post-photos", "togeda-club-photos"].map(
   (bucket) => `https://${bucket}.s3.eu-central-1.amazonaws.com`,
@@ -41,19 +54,24 @@ export function contentSecurityPolicy(nonce: string, { dev = false }: { dev?: bo
       "'strict-dynamic'",
       ...STRIPE_JS,
       `${GOOGLE_SIGN_IN}client`,
+      GOOGLE_MAPS_JS,
       ...(dev ? ["'unsafe-eval'"] : []),
     ],
     // A nonce can't cover style="…" attributes, which many components render (decided 2026-12-03).
-    "style-src": ["'self'", "'unsafe-inline'", `${GOOGLE_SIGN_IN}style`],
-    "img-src": ["'self'", "data:", "blob:", ...PHOTO_BUCKETS, "https://*.link.com"],
-    "font-src": ["'self'"],
+    "style-src": ["'self'", "'unsafe-inline'", `${GOOGLE_SIGN_IN}style`, STRIPE_FONT_CSS],
+    "img-src": ["'self'", "data:", "blob:", ...PHOTO_BUCKETS, "https://*.link.com", ...GOOGLE_MAPS_IMAGES],
+    "font-src": ["'self'", GOOGLE_FONT_FILES],
     "connect-src": [
       "'self'",
       "https://api.stripe.com",
       ...STRIPE_LINK,
       STRIPE_FONT_CSS,
       GOOGLE_SIGN_IN,
+      GOOGLE_MAPS_JS,
     ],
+    // The Maps library renders its tiles in workers it creates from blobs. Without this the
+    // directive falls back to default-src 'self' and the map draws nothing.
+    "worker-src": ["'self'", "blob:"],
     "frame-src": [...STRIPE_JS, "https://hooks.stripe.com", ...STRIPE_LINK, GOOGLE_SIGN_IN, GOOGLE_MAPS_EMBED],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
