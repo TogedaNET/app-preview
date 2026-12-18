@@ -13,6 +13,19 @@ export const eventKeys = {
   cartQuotes: (eventId: string) => [...eventKeys.event(eventId), "cart-quote"] as const,
   cartQuote: (eventId: string, items: readonly TicketCartItem[], promoCode: string | null) =>
     [...eventKeys.cartQuotes(eventId), items, promoCode] as const,
+
+  // The event's people (ticket 3.3). All three screens read these keys, so the entry row at the top
+  // of the participants list and the page it leads to share one cache — which is what iOS gets from
+  // passing one EventViewModel between them (`UserJoinRequestsView.swift:97-100`).
+  people: (eventId: string) => [...eventKeys.event(eventId), "people"] as const,
+  /** Every participants list at once, so one change can be applied to all of them. */
+  participants: (eventId: string) => [...eventKeys.people(eventId), "participants"] as const,
+  participantsTab: (eventId: string, tab: "all" | "mutual") =>
+    [...eventKeys.participants(eventId), tab] as const,
+  participantsSearch: (eventId: string, query: string) =>
+    [...eventKeys.participants(eventId), "search", query] as const,
+  joinRequests: (eventId: string) => [...eventKeys.people(eventId), "requests"] as const,
+  waitlist: (eventId: string) => [...eventKeys.people(eventId), "waitlist"] as const,
 };
 
 export const clubKeys = {

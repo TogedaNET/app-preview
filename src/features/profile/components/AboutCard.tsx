@@ -9,7 +9,7 @@ import { Tag, tagClasses } from "~/components/ui/Tag";
 import type { Badge, UserInfo } from "~/lib/api/types";
 import { type AboutChip, type AboutSource, aboutChips } from "../logic/about";
 import { BadgeSheet } from "./BadgeSheet";
-import { RoleSeal } from "./RoleSeal";
+import { RoleSeal } from "~/components/ui/RoleSeal";
 
 const INTERACTIVE = "transition-colors hover:bg-fill-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 

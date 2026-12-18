@@ -136,4 +136,14 @@ export const usersService = (client: ApiClient) => ({
       "getMutualFriendsWithUser",
       client.GET("/users/mutualFriends/user/{userId}", { params: { path: { userId }, query } }),
     ),
+
+  /**
+   * Friends you have in common with the people going to one event: the participants list's
+   * Mutual tab (`UsersListView.swift:273-320`).
+   */
+  getMutualFriendsInPost: (postId: string, query: OperationQuery<"getMutualFriendsInPost">) =>
+    unwrap(
+      "getMutualFriendsInPost",
+      client.GET("/users/mutualFriends/post/{postId}", { params: { path: { postId }, query } }),
+    ),
 });
