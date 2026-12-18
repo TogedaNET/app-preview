@@ -9,6 +9,7 @@ import { eventsApi } from "~/lib/app-api/events";
 import { mediaApi } from "~/lib/app-api/media";
 import { participationApi } from "~/lib/app-api/participation";
 import { placesApi } from "~/lib/app-api/places";
+import { reportsApi } from "~/lib/app-api/reports";
 import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
 import { userProfileApi } from "~/lib/app-api/user-profile";
@@ -129,6 +130,9 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["userProfileApi.friendship", () => userProfileApi.friendship("US1", "send"), "users/[userId]/friendship", "POST", { action: "send" }],
   ["userProfileApi.unfriend", () => userProfileApi.unfriend("US1", "friendship"), "users/[userId]/friendship", "DELETE"],
   ["userProfileApi.block", () => userProfileApi.block("US1"), "users/[userId]/block", "POST", {}],
+  // Reports (ticket 2.5)
+  ["reportsApi.send", () => reportsApi.send({ kind: "user", id: "US1", reason: "in-person", option: "hurt", comment: "pushed me" }), "reports/[kind]/[id]", "POST", { reason: "in-person", option: "hurt", comment: "pushed me" }],
+  ["eventsApi.hideEvent", () => eventsApi.hideEvent("EV1", true), "events/[eventId]/hide", "POST", { hide: true }],
   ["usersApi.updateBirthday", () => usersApi.updateBirthday({ birthDate: "1990-03-05" }), "users/me/birthday", "PATCH", { birthDate: "1990-03-05" }],
 ];
 
@@ -145,6 +149,7 @@ async function sent(call: () => Promise<unknown>) {
     .replace(/^clubs\/CL1/, "clubs/[clubId]")
     .replace("/tiers/TI1", "/tiers/[tierId]")
     .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]")
+    .replace(/^reports\/(event|club|user)\/[^/]+$/, "reports/[kind]/[id]")
     // `me` is a static segment, so it is never this one: only a real id reaches [userId].
     .replace(/^users\/US1/, "users/[userId]");
   const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;

@@ -19,6 +19,7 @@ import { getEventStatus } from "~/features/event-join/server/getEventStatus";
 import { getEvent, getEventPage } from "~/features/events/server/getEventPage";
 import { ClubEventCard } from "~/features/events/components/ClubEventCard";
 import { EventDetailCard } from "~/features/events/components/EventDetailCard";
+import { EventOptionsMenu } from "~/features/events/components/EventOptionsMenu";
 import { EventParticipantsCard } from "~/features/events/components/EventParticipantsCard";
 import { Icon } from "~/components/ui/Icon";
 
@@ -119,7 +120,7 @@ export default async function EventPage({
             <div className="absolute inset-0 bg-canvas/80" />
           </div>
         )}
-        <TopBar back="/" />
+        <TopBar back="/" actions={<EventOptionsMenu eventId={id} />} />
 
         {/* Two-column sticky layout */}
         <div className="mx-auto w-full max-w-300">

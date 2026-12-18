@@ -75,6 +75,12 @@ export type EventStatusResponse = {
   event: EventViewer;
 };
 
+/**
+ * Hiding or revealing an event. The backend's own flag is forwarded rather than assumed: iOS acts
+ * only when it is true (`EventView.swift:623, 296`).
+ */
+export type HideEventResponse = { success: boolean };
+
 /** confirmed: the arrival was sent. tooFar: more than 50 m from the event (nothing sent). */
 export type ConfirmArrivalResponse = { success: boolean; result: "confirmed" | "tooFar"; meters?: number };
 
