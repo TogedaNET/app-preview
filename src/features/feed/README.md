@@ -4,15 +4,15 @@ Home: the Events, Clubs and Friends feeds, the cards they draw, and the sheets a
 
 - **Routes:** `/` (signed in; signed-out visitors get the welcome page)
 - **iOS:** `Core/Home/View/HomeView.swift`, `EventsFeedView`, `ClubsFeedView`, `FriendsFeedView`, `PostCell`, `ClubCell`, `Managers/PostsViewModel.swift`, `ClubsViewModel.swift`, `ActivityViewModel.swift`
-- **Tickets:** 2.1 (done), 2.2 (feed location, done), 2.3 (filters) (`docs/web-app/ROADMAP.md`)
+- **Tickets:** 2.1 (done), 2.2 (feed location, done), 2.3 (filters, done) (`docs/web-app/ROADMAP.md`)
 - **Shared building blocks it owns:** `EventCard`, `ClubCard` (the compact photo card the profile
   strips use, from 1.7), `FeedEventCard`, `FeedClubCard` (the full feed card, from 2.1), and
   `LocationOffBubble` (from 2.2 — the check-in ticket is its other caller)
 
 ## What 2.1 built
 
-- `components/Home.tsx` — the three tabs, the sort control (Events only), the feed centre line and
-  the right rail at ≥ 1280 px. `HomeRail.tsx` lists the viewer's next three events and asks for them
+- `components/Home.tsx` — the three tabs, the feed centre line and the right rail at ≥ 1280 px
+  (the inline sort pills it had were replaced by 2.3's sheet). `HomeRail.tsx` lists the viewer's next three events and asks for them
   only when that width is really on screen (`matchMedia`), so a phone never fetches the rail.
 - `components/FeedCard.tsx` — the shell every feed card is built from: header with the owner and the
   ⋯ menu, the square photo, the action row, the chips. `FeedEventCard` and `FeedClubCard` are the two
@@ -48,6 +48,29 @@ Home: the Events, Clubs and Friends feeds, the cards they draw, and the sheets a
   re-name rule, the button's label and the storage round trip. `FeedLocationStoreTests.swift` is
   ported into `feed-location.test.ts` (four of its cases live in `features/places/logic/place.test.ts`,
   where 1.4 ported them).
+
+## What 2.3 built: what the feeds are filtered by
+
+- `components/FeedFilterButton.tsx` — the top bar's button (`HomeTopBar` takes it as `actions`, for
+  the same import reason as `leading`) and its **dot**, which says the *applied* filters of the
+  *open* feed differ from the defaults. The Friends feed has none, so it has no button.
+- `components/FeedFilterSheet.tsx` and `components/FilterSections.tsx` — Cancel · "<Type> Filters" ·
+  Reset, then Sort, Time (events only), Distance, Categories and "Remember these filters", with one
+  Submit. Everything in the sheet is a **draft**: Cancel, Escape and the backdrop throw it away, and
+  only Submit applies it. The city is **not** repeated here, though iOS has it in both places.
+- `hooks/useFeedFilters.ts` — what each feed is filtered by, read from storage on mount and on every
+  session change. Submit **fixes the time window to two instants there and then**, the way
+  `applyFilter` stores `from` and `to` on the iOS view model: a `FeedSearch` recomputed from
+  `new Date()` on each render would change the query key every render and fetch for ever.
+- `logic/filters.ts` — every rule, pure: the two wire mappings (Newest is `NEARBY_NEWEST` on events
+  and `CREATED_AT` on clubs), the seven windows, the 15-minute custom range, the 3 000 000 "Any
+  distance" sentinel, the dot, the caption, and the three ways a saved filter is cut down on read.
+  `FeedSortTests.swift` and `FeedFilterStoreTests.swift` are ported case for case into
+  `filters.test.ts`.
+
+The remembered filters are two `localStorage` keys through `lib/storage/local.ts`, so sign-out
+forgets them with everything else under `togeda.`. **The location is not in them** — 2.2 keeps that
+separately, as iOS does.
 
 **A position is asked for only on the Current location press** — or, on a later load, when
 `navigator.permissions` already reports `granted`, which shows nobody a prompt. **A city never

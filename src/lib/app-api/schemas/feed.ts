@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PostSort } from "~/lib/api/types";
+import { CATEGORY_QUERY_NAMES } from "~/lib/catalog/categories";
 
 // What the three feed routes accept. The person always comes from the session; these values only
 // bound the search — where to look, how far, how to sort and which page.
@@ -33,11 +34,33 @@ const around = {
   distance: z.coerce.number().int().min(1).max(ANY_DISTANCE).default(ANY_DISTANCE),
 };
 
+/**
+ * The filter sheet's categories (ticket 2.3), comma-joined because `defineRoute` reads the query
+ * with `Object.fromEntries(searchParams)` and a repeated parameter would collapse to its last
+ * value. **An allowlist, not a passthrough**: every name must be one of the nine, so no free string
+ * reaches the backend's `categories`.
+ */
+const categories = {
+  categories: z
+    .string()
+    .optional()
+    .transform((value) => (value ? value.split(",") : undefined))
+    .pipe(z.array(z.enum(CATEGORY_QUERY_NAMES)).min(1).max(CATEGORY_QUERY_NAMES.length).optional()),
+};
+
+/** The filter sheet's time window (ticket 2.3). Events only: `/clubs` takes no dates on the spec. */
+const dateWindow = {
+  fromDate: z.string().datetime().optional(),
+  toDate: z.string().datetime().optional(),
+};
+
 export const eventsFeedQuery = z.object({
   ...page,
   size: z.coerce.number().int().min(1).max(CLUBS_PAGE_SIZE).default(EVENTS_PAGE_SIZE),
   sortBy: sortBy.default(EVENTS_DEFAULT_SORT),
   ...around,
+  ...dateWindow,
+  ...categories,
 });
 
 export const clubsFeedQuery = z.object({
@@ -45,6 +68,7 @@ export const clubsFeedQuery = z.object({
   size: z.coerce.number().int().min(1).max(CLUBS_PAGE_SIZE).default(CLUBS_PAGE_SIZE),
   sortBy: sortBy.default(CLUBS_DEFAULT_SORT),
   ...around,
+  ...categories,
 });
 
 /** The friends feed searches nowhere: it is this person's own friends, wherever they are. */

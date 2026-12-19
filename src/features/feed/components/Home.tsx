@@ -5,20 +5,18 @@ import { HomeTopBar } from "~/components/layout/HomeTopBar";
 import { PageContainer } from "~/components/layout/PageContainer";
 import { Tabs } from "~/components/ui/Tabs";
 import { useSession } from "~/lib/session/SessionProvider";
-import {
-  ANY_DISTANCE,
-  CLUBS_DEFAULT_SORT,
-  EVENTS_DEFAULT_SORT,
-} from "~/lib/app-api/schemas/feed";
 import type { FeedSearch } from "~/lib/app-api/feed";
 import { EmptyState } from "~/components/ui/EmptyState";
 import Link from "next/link";
 import { buttonClasses } from "~/components/ui/Button";
 import type { CityPlace } from "~/lib/app-api/types/places";
 import { effectiveSelection, feedCentre } from "../logic/feed-location";
+import { filterSearch } from "../logic/filters";
+import { FeedFilterButton } from "./FeedFilterButton";
 import { FeedLocationButton } from "./FeedLocationButton";
 import { FeedLocationSheet } from "./FeedLocationSheet";
 import { useFeedLocation } from "./FeedLocationProvider";
+import { useFeedFilters } from "../hooks/useFeedFilters";
 import { useFeedSheets } from "../hooks/useFeedSheets";
 import { useSaveEvent } from "../hooks/useSaveEvent";
 import { ClubsFeed } from "./ClubsFeed";
@@ -33,13 +31,6 @@ const FEEDS = [
   { id: "friends", label: "Friends" },
 ] as const;
 type FeedId = (typeof FEEDS)[number]["id"];
-
-/** The events feed's two orders (CLAUDE.md § Feed sorts); clubs and friends have one each. */
-const SORTS = [
-  { id: EVENTS_DEFAULT_SORT, label: "Newest" },
-  { id: "TRENDING", label: "Trending" },
-] as const;
-type SortId = (typeof SORTS)[number]["id"];
 
 const PANEL = "home-feed";
 
@@ -62,25 +53,29 @@ export function Home({
   viewerId: string;
 }) {
   const [feed, setFeed] = useState<FeedId>("events");
-  const [sort, setSort] = useState<SortId>(EVENTS_DEFAULT_SORT);
   const { signOut } = useSession();
-  const { ready, saved, fix } = useFeedLocation();
+  const { ready: locationReady, saved, fix } = useFeedLocation();
+  const filters = useFeedFilters();
   const [pickingCity, setPickingCity] = useState(false);
 
+  // Nothing is asked for until both the picked city and the remembered filters have been read
+  // (SPEC D4 and rule 11): a first page fetched with the defaults would be thrown away.
+  const ready = locationReady && filters.ready;
   const selection = effectiveSelection(saved, profileCity);
   const centre = feedCentre(selection, fix, profileCity);
   const around = selection.kind === "place" ? selection.place.city : (profileCity?.city ?? "you");
 
-
   const latitude = centre?.latitude ?? 0;
   const longitude = centre?.longitude ?? 0;
+  const appliedEvents = filters.events;
+  const appliedClubs = filters.clubs;
   const eventsWhere = useMemo<FeedSearch>(
-    () => ({ latitude, longitude, distance: ANY_DISTANCE, sortBy: sort }),
-    [latitude, longitude, sort],
+    () => filterSearch("events", appliedEvents, { latitude, longitude }),
+    [latitude, longitude, appliedEvents],
   );
   const clubsWhere = useMemo<FeedSearch>(
-    () => ({ latitude, longitude, distance: ANY_DISTANCE, sortBy: CLUBS_DEFAULT_SORT }),
-    [latitude, longitude],
+    () => filterSearch("clubs", appliedClubs, { latitude, longitude }),
+    [latitude, longitude, appliedClubs],
   );
 
   const sheets = useFeedSheets({ where: eventsWhere, onSignOut: () => void signOut() });
@@ -89,30 +84,30 @@ export function Home({
 
   return (
     <>
-      <HomeTopBar leading={<FeedLocationButton profileCity={profileCity} />} />
+      <HomeTopBar
+        leading={<FeedLocationButton profileCity={profileCity} />}
+        actions={
+          // The friends feed has no filters at all, so it gets no button (SPEC D7).
+          feed === "friends" ? null : (
+            <FeedFilterButton
+              kind={feed}
+              applied={(feed === "events" ? appliedEvents : appliedClubs).filters}
+              onApply={(next) => filters.apply(feed, next)}
+              onSaveChange={(change) =>
+                setToast(
+                  change === "saved"
+                    ? { message: "Filters saved until you change them", tone: "success" }
+                    : { message: "Saved filters removed", tone: "info" },
+                )
+              }
+            />
+          )
+        }
+      />
       <PageContainer width="wide">
         <div className="flex gap-8 py-4">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Tabs items={FEEDS} value={feed} onChange={setFeed} label="Feeds" panelId={PANEL} />
-              {feed === "events" && (
-                <div role="group" aria-label="Order events by" className="flex items-center gap-1 text-xs font-semibold">
-                  {SORTS.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={sort === option.id}
-                      onClick={() => setSort(option.id)}
-                      className={`rounded-full px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                        sort === option.id ? "bg-fill-strong text-fg" : "text-fg-muted hover:bg-fill hover:text-fg"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <Tabs items={FEEDS} value={feed} onChange={setFeed} label="Feeds" panelId={PANEL} />
 
             {/* Nothing is "around" anywhere until there is a centre to be around. */}
             {(feed === "friends" || centre !== null) && (

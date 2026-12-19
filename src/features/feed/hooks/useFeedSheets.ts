@@ -36,7 +36,9 @@ export function useFeedSheets({ where, onSignOut }: { where: FeedSearch; onSignO
   const router = useRouter();
   const [sheet, setSheet] = useState<FeedSheet | null>(null);
   const [busyEventId, setBusyEventId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  // "info" is what the filter sheet reports a removed save with (ticket 2.3); the page has one
+  // toast, so its message comes through here rather than a second one of its own.
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" | "info" } | null>(null);
 
   const close = useCallback(() => setSheet(null), []);
 

@@ -2,14 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
-type Tone = "success" | "error" | "warning";
+type Tone = "success" | "error" | "warning" | "info";
 
-const STYLES: Record<Tone, { box: string; icon: "check-circle" | "exclamation-circle" | "exclamation-triangle" }> = {
+const STYLES: Record<Tone, { box: string; icon: IconName }> = {
   success: { box: "border-emerald-500/35 text-emerald-200", icon: "check-circle" },
   error: { box: "border-red-500/35 text-red-200", icon: "exclamation-circle" },
   warning: { box: "border-amber-500/35 text-amber-200", icon: "exclamation-triangle" },
+  // Something was undone rather than achieved — "Saved filters removed" (ticket 2.3). A green tick
+  // over that reads as a success it is not.
+  info: { box: "border-blue-500/35 text-blue-200", icon: "information-circle" },
 };
 
 /**

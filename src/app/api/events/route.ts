@@ -11,6 +11,9 @@ import type { EventsFeedResponse } from "~/lib/app-api/types/feed";
  * Every row is cut down to what a card draws (`toFeedEvent`), which is also where an ask-to-join
  * event's coordinates are withheld from someone who has not joined it.
  *
+ * The window and the categories come from the filter sheet (2.3); the names are checked against
+ * the nine before they go anywhere, so the backend never sees a string the sheet cannot produce.
+ *
  * `userCurrentLocationLat/Long` are not sent: iOS fills them from GPS, and the web asks for a
  * position only after a user action (2.2 builds the control that asks).
  */
@@ -26,6 +29,9 @@ export const GET = defineRoute({
       latitude: query.latitude,
       longitude: query.longitude,
       distance: query.distance,
+      fromDate: query.fromDate,
+      toDate: query.toDate,
+      categories: query.categories,
     });
 
     return NextResponse.json<EventsFeedResponse>({

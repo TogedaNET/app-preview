@@ -78,6 +78,11 @@ export function parseCalendarDate(value: string): Date | null {
   return date.getMonth() === Number(m) - 1 ? date : null;
 }
 
+/** The inverse: a date as `<input type="date">` wants it, "2026-12-15", in the viewer's time zone. */
+export function calendarDateValue(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
 /**
  * Whole years from a backend birth date ("1990-06-15") in the viewer's time zone, or null when it
  * can't be read (iOS `calculateAge`, `Helpers/DateHelpers.swift:124-141`, which builds the date

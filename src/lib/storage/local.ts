@@ -17,6 +17,9 @@ export const STORAGE_KEYS = {
   feedLocation: `${PREFIX}feed-location`,
   /** The last five cities picked for the feeds (ticket 2.2). */
   feedRecents: `${PREFIX}feed-recents`,
+  /** "Remember these filters": one feed's sort, time, distance and categories (ticket 2.3). */
+  feedFiltersEvents: `${PREFIX}feed-filters.events`,
+  feedFiltersClubs: `${PREFIX}feed-filters.clubs`,
   /** The last ten searches opened in each segment (ticket 2.6). */
   searchRecentsEvents: `${PREFIX}recentSearches.events`,
   searchRecentsPeople: `${PREFIX}recentSearches.people`,
