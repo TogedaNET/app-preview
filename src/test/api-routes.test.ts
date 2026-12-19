@@ -8,6 +8,7 @@ import { clubsApi } from "~/lib/app-api/clubs";
 import { eventPeopleApi } from "~/lib/app-api/event-people";
 import { eventsApi } from "~/lib/app-api/events";
 import { mediaApi } from "~/lib/app-api/media";
+import { bansApi } from "~/lib/app-api/moderation";
 import { participationApi } from "~/lib/app-api/participation";
 import { placesApi } from "~/lib/app-api/places";
 import { blockedApi } from "~/lib/app-api/blocked";
@@ -145,6 +146,12 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["eventPeopleApi.refund", () => eventPeopleApi.refund("EV1", "US1", true), "events/[eventId]/participants/[userId]/refund", "POST", { ban: true }],
   ["eventPeopleApi.decideRequest", () => eventPeopleApi.decideRequest("EV1", "US1", "ACCEPT"), "events/[eventId]/requests/[userId]", "POST", { action: "ACCEPT" }],
   ["eventPeopleApi.applyNoShows", () => eventPeopleApi.applyNoShows("EV1"), "events/[eventId]/no-shows", "POST"],
+
+  // The banned lists (ticket 3.4). One client serves both scopes, so each is listed once per scope.
+  ["bansApi.list (event)", () => bansApi.list("event", "EV1", 0, 20), "events/[eventId]/bans", "GET"],
+  ["bansApi.unban (event)", () => bansApi.unban("event", "EV1", "US1"), "events/[eventId]/bans/[userId]", "DELETE"],
+  ["bansApi.list (club)", () => bansApi.list("club", "CL1", 0, 20), "clubs/[clubId]/bans", "GET"],
+  ["bansApi.unban (club)", () => bansApi.unban("club", "CL1", "US1"), "clubs/[clubId]/bans/[userId]", "DELETE"],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */
@@ -157,8 +164,8 @@ async function sent(call: () => Promise<unknown>) {
   const route = path
     .replace(/^\/api\//, "")
     .replace(/^events\/EV1/, "events/[eventId]")
-    // A person inside an event: /participants/US1 and /requests/US1 (ticket 3.3).
-    .replace(/\/(participants|requests)\/US1/, "/$1/[userId]")
+    // A person inside an event: /participants/US1 and /requests/US1 (3.3), /bans/US1 (3.4).
+    .replace(/\/(participants|requests|bans)\/US1/, "/$1/[userId]")
     .replace(/^clubs\/CL1/, "clubs/[clubId]")
     .replace("/tiers/TI1", "/tiers/[tierId]")
     .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]")

@@ -27,8 +27,12 @@ class FakeServer {
     expect(this.requests.length, `expected ${count} requests`).toBe(count);
   }
 
-  answer(index: number, rows: string[], lastPage: boolean) {
-    this.requests[index]?.resolve({ items: rows.map((id) => ({ id })), lastPage });
+  answer(index: number, rows: string[], lastPage: boolean, total?: number) {
+    this.requests[index]?.resolve({
+      items: rows.map((id) => ({ id })),
+      lastPage,
+      ...(total === undefined ? {} : { total }),
+    });
   }
 
   fail(index: number) {
@@ -212,6 +216,33 @@ describe("refresh", () => {
 
     expect(ids()).toEqual(["new"]);
     expect(state().lastPage).toBe(true);
+  });
+});
+
+// Ticket 3.4: the server's own count, for a screen that prints it ("N banned").
+describe("the total", () => {
+  it("is null for a list whose pages don't carry one", async () => {
+    await loadFirstPage(["a", "b"]);
+    expect(state().total).toBeNull();
+  });
+
+  it("is the newest page's, so a corrected count wins over an older one", async () => {
+    mount();
+    await server.waitForRequests(1);
+    server.answer(0, ["a", "b"], false, 5);
+    await settle();
+    expect(state().total).toBe(5);
+
+    const loading = next();
+    await server.waitForRequests(2);
+    server.answer(1, ["c"], true, 4);
+    await loading;
+    expect(state().total).toBe(4);
+  });
+
+  it("is null before the first page arrives", () => {
+    mount();
+    expect(state().total).toBeNull();
   });
 });
 

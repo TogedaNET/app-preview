@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { refreshBans } from "~/features/moderation/hooks/useBannedPeople";
 import type { AppApiResult } from "~/lib/app-api/core";
 import { eventPeopleApi } from "~/lib/app-api/event-people";
 import { failureMessage } from "~/lib/app-api/errors";
@@ -84,6 +85,17 @@ export function useParticipantActions({
     editLists((data) => prependToList(data, rows));
   }, [client, editLists, eventId, isAskToJoin, needsLocationalConfirmation]);
 
+  /**
+   * A removal that banned: the banned list is read again, so the entry row above this one appears
+   * (`UsersListView.swift:759-762`). A removal that didn't ban changes nothing there.
+   */
+  const banned = useCallback(
+    async (ban: boolean) => {
+      if (ban) await refreshBans(client, "event", eventId);
+    },
+    [client, eventId],
+  );
+
   /** Runs one row's action, keeping the row busy and turning a refusal into a message. */
   const run = useCallback(
     async function <T>(
@@ -161,6 +173,7 @@ export function useParticipantActions({
         async () => {
           editLists((data) => removeFromList(data, row.id));
           await pullInWaitlisted();
+          await banned(ban);
         },
         "Couldn't remove them. Please try again.",
       ),
@@ -174,6 +187,7 @@ export function useParticipantActions({
         async () => {
           editLists((data) => removeFromList(data, row.id));
           await pullInWaitlisted();
+          await banned(ban);
         },
         "Couldn't refund them. Please try again.",
       ),

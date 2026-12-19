@@ -18,7 +18,7 @@ import { useParticipantActions } from "../../hooks/useParticipantActions";
 import { ApplyNoShowButton } from "./ApplyNoShowButton";
 import { ParticipantRowView } from "./ParticipantRowView";
 import { ParticipantTicketsSheet } from "./ParticipantTicketsSheet";
-import { RequestsEntry, WaitlistEntry } from "./PeopleEntries";
+import { BansEntry, RequestsEntry, WaitlistEntry } from "./PeopleEntries";
 import { RemoveDialog } from "./RemoveDialog";
 
 const TABS = [
@@ -116,6 +116,9 @@ export function EventParticipants({ context, noShowsApplied }: { context: People
       )}
 
       {canSeeEntries && (askToJoin ? <RequestsEntry eventId={eventId} /> : <WaitlistEntry eventId={eventId} />)}
+      {/* The banned row draws nothing while nobody is banned, so it needs no condition of its own
+          beyond rule 12's: a live event, seen by its host or a co-host. */}
+      {canSeeEntries && <BansEntry eventId={eventId} />}
 
       <PeopleList
         list={list}

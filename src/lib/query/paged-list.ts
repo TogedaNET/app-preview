@@ -11,8 +11,12 @@ import {
 } from "@tanstack/react-query";
 import { AppApiError } from "~/lib/app-api/errors";
 
-/** One page as the backend answers it. */
-export type Page<T> = { items: T[]; lastPage: boolean };
+/**
+ * One page as the backend answers it. `total` is the server's own count of the whole list
+ * (`ListResponseDto.listCount`), which only a screen that prints it needs — iOS's banned list says
+ * "N banned" (`BannedUsersView.swift:38`). A route that sends none leaves `total` null everywhere.
+ */
+export type Page<T> = { items: T[]; lastPage: boolean; total?: number };
 
 export type PagedListConfig<T> = {
   /** From `lib/query/keys.ts`. */
@@ -42,6 +46,11 @@ export type PagedListState<T> = {
    * with a retry (CLAUDE.md § Design). Ticket 2.1's feeds need the same thing.
    */
   loadFailed: boolean;
+  /**
+   * How many the server says there are in all, not how many are loaded. Null unless the route sends
+   * it; the newest page that did wins, so an edit to the cache can correct it (ticket 3.4).
+   */
+  total: number | null;
   /**
    * The status a route refused the first page with, for a screen that must tell one refusal
    * from another — "only friends can see this" is a 403, and saying that after a dropped
@@ -87,7 +96,8 @@ export async function loadNextPage<T>(result: PagedResult<T>): Promise<void> {
 
 export function pagedListState<T>(result: PagedResult<T>, id: (item: T) => string): PagedListState<T> {
   const seen = new Set<string>();
-  const items = (result.data?.pages ?? [])
+  const pages = result.data?.pages ?? [];
+  const items = pages
     .flatMap((page) => page.items)
     .filter((item) => {
       const key = id(item);
@@ -95,8 +105,10 @@ export function pagedListState<T>(result: PagedResult<T>, id: (item: T) => strin
       seen.add(key);
       return true;
     });
+  const counted = pages.filter((page) => page.total !== undefined);
   return {
     items,
+    total: counted.length > 0 ? (counted[counted.length - 1]?.total ?? null) : null,
     hasLoaded: !result.isPending,
     lastPage: !result.hasNextPage,
     isLoadingPage: result.isFetchingNextPage,

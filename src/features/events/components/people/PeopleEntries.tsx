@@ -1,5 +1,7 @@
 "use client";
 
+import { useBannedList } from "~/features/moderation/hooks/useBannedPeople";
+import { BANNED_ENTRY } from "~/features/moderation/logic/banned-list";
 import { eventPath } from "~/lib/links/urls";
 import { REQUESTS_ENTRY, WAITLIST_ENTRY } from "../../logic/join-request";
 import { useEventJoinRequests, useEventWaitlist } from "../../hooks/usePeopleLists";
@@ -21,4 +23,13 @@ export function RequestsEntry({ eventId }: { eventId: string }) {
 export function WaitlistEntry({ eventId }: { eventId: string }) {
   const waitlist = useEventWaitlist(eventId);
   return <PeopleEntryRow href={`${eventPath(eventId)}/waitlist`} people={waitlist.items} wording={WAITLIST_ENTRY} />;
+}
+
+/**
+ * The third entry row, into the banned list (`UserBannedTab.swift`, ticket 3.4). Its read is also
+ * what a Remove-and-Ban refreshes, so the row appears the moment somebody is banned.
+ */
+export function BansEntry({ eventId }: { eventId: string }) {
+  const bans = useBannedList("event", eventId);
+  return <PeopleEntryRow href={`${eventPath(eventId)}/bans`} people={bans.items} wording={BANNED_ENTRY} />;
 }
