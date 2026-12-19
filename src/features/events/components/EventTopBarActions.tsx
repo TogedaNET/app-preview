@@ -16,7 +16,8 @@ import { useEventJoin } from "~/features/event-join/components/EventJoinProvider
 import { useSession } from "~/lib/session/SessionProvider";
 import { HiddenEventCover } from "./HiddenEventCover";
 
-const PILL = `${buttonClasses({ variant: "secondary", size: "sm" })} border-hairline bg-glass backdrop-blur-md`;
+/** The top bar's pill. Exported for the Review entry, which the page puts beside these. */
+export const PILL = `${buttonClasses({ variant: "secondary", size: "sm" })} border-hairline bg-glass backdrop-blur-md`;
 
 /**
  * The event's own top-bar actions (iOS `EventView.navbar`): the chat, the owner's Edit or Recreate,
@@ -24,6 +25,10 @@ const PILL = `${buttonClasses({ variant: "secondary", size: "sm" })} border-hair
  * without a reload.
  *
  * Chat is Stage 7 on the web: both chat buttons keep iOS's labels and open the app instead.
+ *
+ * The Review entry (ticket 3.6) is `ReviewEntryLink`, which the page renders beside these: a feature
+ * may not import the feature that imports it, and the review screens are built on this one's people
+ * list.
  */
 export function EventTopBarActions({ eventId, hasChatRoom }: { eventId: string; hasChatRoom: boolean }) {
   const { event } = useEventJoin();

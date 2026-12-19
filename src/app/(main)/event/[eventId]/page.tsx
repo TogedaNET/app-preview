@@ -28,6 +28,7 @@ import { EventPageSkeleton } from "~/features/events/components/EventPageSkeleto
 import { EventTopBarActions } from "~/features/events/components/EventTopBarActions";
 import { getEvent, getEventPage } from "~/features/events/server/getEventPage";
 import { GuardedText } from "~/features/links/components/GuardedText";
+import { ReviewEntryLink } from "~/features/reviews/components/ReviewEntryLink";
 import { guardedText } from "~/features/links/server/guarded-text";
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -140,6 +141,15 @@ async function EventBody({
   const loc = event.location;
   const hasPoint = loc.latitude !== 0 || loc.longitude !== 0;
   const description = await guardedText(event.description);
+  // Ticket 3.6's Review entry. The role comes from the viewer's own status read, so a co-host is one.
+  const reviewSubject = status
+    ? {
+        role: status.currentUserRole,
+        status: event.status,
+        participating: status.currentUserStatus === "PARTICIPATING",
+        participantsCount: event.participantsCount,
+      }
+    : null;
 
   return (
     <Prefetched>
@@ -166,7 +176,15 @@ async function EventBody({
             <div className="absolute inset-0 bg-canvas/80" />
           </div>
         )}
-        <TopBar back="/" actions={<EventTopBarActions eventId={id} hasChatRoom={event.chatRoomId != null} />} />
+        <TopBar
+          back="/"
+          actions={
+            <>
+              <ReviewEntryLink eventId={id} subject={reviewSubject} />
+              <EventTopBarActions eventId={id} hasChatRoom={event.chatRoomId != null} />
+            </>
+          }
+        />
 
         {/* Two-column sticky layout */}
         <div className="mx-auto w-full max-w-300">

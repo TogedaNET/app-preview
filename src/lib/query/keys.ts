@@ -71,6 +71,13 @@ export const userKeys = {
   userClubs: (id: string) => [...userKeys.user(id), "clubs"] as const,
   userEventsPaged: (id: string) => [...userKeys.user(id), "events", "paged"] as const,
   userClubsPaged: (id: string) => [...userKeys.user(id), "clubs", "paged"] as const,
+
+  // The reputation screen (ticket 3.6). All three sit under `user(id)`, so invalidating a profile
+  // clears them with it. The two lists are separate keys because iOS keeps two arrays and loads the
+  // ratings only when their tab is first opened — switching back must not throw a page away.
+  reputation: (id: string) => [...userKeys.user(id), "reputation"] as const,
+  likesReceived: (id: string) => [...userKeys.user(id), "likes-received"] as const,
+  ratingsReceived: (id: string) => [...userKeys.user(id), "ratings-received"] as const,
 };
 
 export const blockKeys = {
