@@ -4,13 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "~/components/ui/EmptyState";
+import { useFeedLocation } from "~/features/feed/components/FeedLocationProvider";
 import type { ResolvedPlace } from "~/lib/app-api/types/places";
 import { meQuery } from "~/lib/query/users";
 import { placeView, startingView } from "../logic/camera";
 import { carouselOrder, listOrder } from "../logic/previews";
 import { useGoogleMaps } from "../hooks/useGoogleMaps";
 import { useMapEvents } from "../hooks/useMapEvents";
-import { useMyLocation } from "../hooks/useMyLocation";
+import { useMyLocation } from "~/hooks/useMyLocation";
 import type { CameraCommand } from "./MapCanvas";
 import { MapControls } from "./MapControls";
 import { MapTopBar } from "./MapTopBar";
@@ -24,15 +25,18 @@ const MapCanvas = dynamic(() => import("./MapCanvas"), { ssr: false });
  * The Map tab (iOS `MapView`). The map fills the page; the events in view are previewed in a strip
  * over it on phones and in a list beside it on desktops.
  *
- * The camera opens on the person's profile city: a browser may not be asked for a position without
- * a press, so GPS is what the Locate button is for. `startingView` takes the feed city first, which
- * ticket 2.2 will fill in.
+ * The camera opens on the city the feeds are centred on, and otherwise on the person's profile city:
+ * a browser may not be asked for a position without a press, so GPS is what the Locate button is
+ * for. The feed's own location store fills `startingView`'s first argument (ticket 2.2).
  */
 export function MapScreen({ apiKey, mapId }: { apiKey: string | undefined; mapId: string | undefined }) {
   const status = useGoogleMaps(apiKey);
   const { events, region, loading, failed, settle, refresh, retry } = useMapEvents();
   const location = useMyLocation();
   const me = useQuery(meQuery());
+  // iOS opens the map on `pickedPlace ?? GPS` (`MapView.swift:294-296`); the feed's store holds both.
+  const feed = useFeedLocation();
+  const feedCity = feed.saved?.kind === "place" ? feed.saved.place : feed.fix;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [command, setCommand] = useState<CameraCommand | null>(null);
@@ -42,8 +46,8 @@ export function MapScreen({ apiKey, mapId }: { apiKey: string | undefined; mapId
   const profileCity = me.data?.location;
   /** Read once: the opening camera is the map's own, and every later move is a command. */
   const opening = useRef<ReturnType<typeof startingView> | null>(null);
-  if (opening.current === null && (me.isSuccess || me.isError)) {
-    opening.current = startingView(null, profileCity);
+  if (opening.current === null && feed.ready && (me.isSuccess || me.isError)) {
+    opening.current = startingView(feedCity, profileCity);
   }
 
   const visible = useMemo(() => (region ? listOrder(events, region) : []), [events, region]);

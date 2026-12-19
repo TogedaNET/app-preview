@@ -2,7 +2,7 @@
 
 import { Icon } from "~/components/ui/Icon";
 import { Spinner } from "~/components/ui/Spinner";
-import type { LocationAccess } from "../hooks/useMyLocation";
+import type { LocationAccess } from "~/hooks/useMyLocation";
 
 const CONTROL =
   "rounded-full border border-hairline bg-surface/90 p-3 text-fg backdrop-blur transition-colors hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";

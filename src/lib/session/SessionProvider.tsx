@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { authApi } from "~/lib/app-api/auth";
+import { clearStored } from "~/lib/storage/local";
 import { SESSION_ENDED_EVENT } from "~/lib/app-api/core";
 import type { SessionUser } from "~/lib/app-api/types/auth";
 
@@ -26,6 +27,16 @@ function removeRetiredKeys() {
   } catch {
     // storage unavailable
   }
+}
+
+/**
+ * Everything this browser remembered for the person who was signed in — the feeds’ city and its
+ * recents (ticket 2.2) — goes when their session does, whether they signed out or a route answered
+ * 401. Nothing here is needed by the next person, and some of it says where they were looking.
+ */
+function forgetThisPerson() {
+  removeRetiredKeys();
+  clearStored();
 }
 
 type SessionValue = {
@@ -65,12 +76,13 @@ export function SessionProvider({ initialUser, children }: { initialUser: Sessio
   );
 
   const endLocally = useCallback(() => {
+    if (signedInRef.current) forgetThisPerson();
     setState((s) => (s.user ? { user: null, version: s.version + 1 } : s));
   }, []);
 
   const signOut = useCallback(async () => {
     endLocally();
-    removeRetiredKeys();
+    forgetThisPerson();
     try {
       await authApi.logout();
     } catch {

@@ -81,3 +81,10 @@ export const blockKeys = {
   /** The blocked person's own case (`/api/blocked/case`). No id: it comes from their cookie. */
   case: () => [...blockKeys.all, "case"] as const,
 };
+
+export const placeKeys = {
+  all: ["places"] as const,
+  /** The city at a point (`/api/places/reverse`), keyed on the point it was looked up for. */
+  city: (point: { latitude: number; longitude: number } | null) =>
+    [...placeKeys.all, "city", point?.latitude ?? null, point?.longitude ?? null] as const,
+};

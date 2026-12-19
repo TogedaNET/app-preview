@@ -6,7 +6,8 @@ a centre pin.
 - **iOS:** `Components/FeedLocation/LocationSearchSheet.swift`, `LocationSearchViewModel.swift`,
   `FeedLocationStore.swift`, `Components/LocationPicker/*`
 - **Tickets:** 1.4 (search, reverse geocoding), 2.7 (the map and its loader), 5.2 (the picker)
-  (`docs/web-app/ROADMAP.md`)
+  (`docs/web-app/ROADMAP.md`). `FeedPlace` itself — `CityPlace`, `placeTitle`, `isSameCity`,
+  `cityPlaceFromLocation` — is ported here; the store around it is `features/feed` (ticket 2.2).
 - **Shared building blocks it owns:** `PlaceSearch`, and later `LocationPicker` and `loadGoogleMaps`
 
 **The lookups run on our server.** The browser never calls Google: it calls
@@ -19,6 +20,7 @@ abuse expensive rather than impossible, so what actually caps the bill is a dail
 Google Cloud.
 
 - `components/PlaceSearch.tsx`: the field, its suggestions, every state and the keyboard
+  (`focusOnOpen` lets the sheet it sits in open with the field focused)
 - `hooks/usePlaceSearch.ts`: the 300 ms debounce, the newest-answer-wins rule, the pick, the
   20-answer memory and the Google session token
 - `logic/`: `place.ts` (titles, the same-city test, the backend mapping, the bias rectangle),

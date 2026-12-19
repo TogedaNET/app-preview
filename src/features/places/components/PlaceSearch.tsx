@@ -26,6 +26,12 @@ type Props = {
   disabled?: boolean;
   /** The caller's input classes, so the field matches the form it sits in. */
   inputClassName?: string;
+  /**
+   * The sheet or dialog this field sits in should move focus here when it opens (`Sheet` looks for
+   * `data-autofocus`). iOS focuses the feed location sheet's field the same way, unless a row is one
+   * press away (`LocationSearchSheet.swift:81`).
+   */
+  focusOnOpen?: boolean;
 };
 
 /**
@@ -43,6 +49,7 @@ export function PlaceSearch({
   initialQuery,
   disabled = false,
   inputClassName = "",
+  focusOnOpen = false,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState(initialQuery !== undefined && initialQuery !== "");
@@ -93,6 +100,9 @@ export function PlaceSearch({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // Escape keeps the text and closes the list; Tab leaves the field, so the list closes too.
     if (event.key === "Escape" || event.key === "Tab") {
+      // An open list is what Escape closes first: the sheet this field sits in must not take the
+      // same press and close itself (ticket 2.2's QA found it).
+      if (event.key === "Escape" && open) event.stopPropagation();
       setDismissed(true);
       return;
     }
@@ -132,6 +142,7 @@ export function PlaceSearch({
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
+        data-autofocus={focusOnOpen ? "" : undefined}
         className={`${inputClassName} ${picked ? "ring-1 ring-emerald-500/50" : ""} ${query ? "pr-10" : ""}`}
       />
       {query && !disabled && (

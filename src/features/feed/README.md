@@ -4,9 +4,10 @@ Home: the Events, Clubs and Friends feeds, the cards they draw, and the sheets a
 
 - **Routes:** `/` (signed in; signed-out visitors get the welcome page)
 - **iOS:** `Core/Home/View/HomeView.swift`, `EventsFeedView`, `ClubsFeedView`, `FriendsFeedView`, `PostCell`, `ClubCell`, `Managers/PostsViewModel.swift`, `ClubsViewModel.swift`, `ActivityViewModel.swift`
-- **Tickets:** 2.1 (done), 2.2 (feed location and filters), 2.3 (`docs/web-app/ROADMAP.md`)
+- **Tickets:** 2.1 (done), 2.2 (feed location, done), 2.3 (filters) (`docs/web-app/ROADMAP.md`)
 - **Shared building blocks it owns:** `EventCard`, `ClubCard` (the compact photo card the profile
-  strips use, from 1.7) and `FeedEventCard`, `FeedClubCard` (the full feed card, from 2.1)
+  strips use, from 1.7), `FeedEventCard`, `FeedClubCard` (the full feed card, from 2.1), and
+  `LocationOffBubble` (from 2.2 — the check-in ticket is its other caller)
 
 ## What 2.1 built
 
@@ -26,8 +27,31 @@ Home: the Events, Clubs and Friends feeds, the cards they draw, and the sheets a
   (join icon, directions, member counts), `open` (whether a card opens a sheet or the page), `dto`
   (the server's shaping, including the `given()` null guard), `rows` (how a change rewrites a cached
   row), `activity`, `away`, `rail`.
-- `server/feed-centre.ts` — the city the feed is centred on, read from the viewer's profile until 2.2
-  gives them a picker.
+- `server/profile-city.ts` — the city on the viewer's profile, where the feeds start before anybody
+  picks anything (named `feed-centre.ts` until 2.2).
+
+## What 2.2 built: where the feeds look
+
+- `components/FeedLocationProvider.tsx` — the store (iOS `FeedLocationStore`), mounted around the
+  app shell in `(main)/layout.tsx` so the choice survives a move from the feed to the map. It holds
+  the selection, the five recents, the latest position and the city it was named as. **The selection
+  and the recents are in `localStorage`; a position never is**, and `SessionProvider` forgets both
+  when a session ends.
+- `components/FeedLocationButton.tsx` — the page's `h1`: the city, "Locating…", "Near you", or
+  "Choose a city" when there is no city anywhere. `HomeTopBar` takes it as `leading`, because
+  `components/layout` may not import a feature.
+- `components/FeedLocationSheet.tsx` — the sheet: Current location, the profile city, the recents
+  with Clear and a × each, and 1.4's `PlaceSearch` in cities mode for anywhere else.
+- `components/LocationOffBubble.tsx` — "Location is off" and the four things it costs. It belongs
+  here and on a check-in event's page, nowhere else.
+- `logic/feed-location.ts` — the rules: the two modes, the centre, the name, the recents, the 1 km
+  re-name rule, the button's label and the storage round trip. `FeedLocationStoreTests.swift` is
+  ported into `feed-location.test.ts` (four of its cases live in `features/places/logic/place.test.ts`,
+  where 1.4 ported them).
+
+**A position is asked for only on the Current location press** — or, on a later load, when
+`navigator.permissions` already reports `granted`, which shows nobody a prompt. **A city never
+stands in for GPS**: check-in and travel mode read the browser themselves.
 
 **The duplicate-page rule** (iOS `PostsViewModel.swift:207-211`): events are de-duplicated across
 pages, and a page that is entirely rows we already hold means the feed asks for the next one at once.
