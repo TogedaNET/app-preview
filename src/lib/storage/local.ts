@@ -17,6 +17,10 @@ export const STORAGE_KEYS = {
   feedLocation: `${PREFIX}feed-location`,
   /** The last five cities picked for the feeds (ticket 2.2). */
   feedRecents: `${PREFIX}feed-recents`,
+  /** The last ten searches opened in each segment (ticket 2.6). */
+  searchRecentsEvents: `${PREFIX}recentSearches.events`,
+  searchRecentsPeople: `${PREFIX}recentSearches.people`,
+  searchRecentsClubs: `${PREFIX}recentSearches.clubs`,
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
@@ -27,7 +31,10 @@ export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
  * value that fails the schema is deleted: it was written by a version that is gone, or by hand, and
  * leaving it there would fail the same way on every load.
  */
-export function readStored<T>(key: StorageKey, schema: z.ZodType<T>): T | null {
+// The input type is `unknown`, not `T`: a schema may parse a looser shape than it yields — the
+// search recents use `.catch([])` and two `.transform()`s — and a two-parameter `ZodType<T>` would
+// infer `{}` for those (ticket 2.6's schema found this).
+export function readStored<T>(key: StorageKey, schema: z.ZodType<T, z.ZodTypeDef, unknown>): T | null {
   let raw: string | null;
   try {
     raw = localStorage.getItem(key);

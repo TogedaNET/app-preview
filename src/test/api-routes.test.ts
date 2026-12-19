@@ -12,6 +12,7 @@ import { participationApi } from "~/lib/app-api/participation";
 import { mapApi } from "~/lib/app-api/map";
 import { placesApi } from "~/lib/app-api/places";
 import { reportsApi } from "~/lib/app-api/reports";
+import { searchApi } from "~/lib/app-api/search";
 import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
 import { userProfileApi } from "~/lib/app-api/user-profile";
@@ -150,6 +151,11 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["feedApi.clubs", () => feedApi.clubs(0, 30, where), "clubs", "GET"],
   ["feedApi.activity", () => feedApi.activity(0, 30), "users/me/activity", "GET"],
   ["eventsApi.saveEvent", () => eventsApi.saveEvent("EV1", true), "events/[eventId]/save", "POST", { save: true }],
+  // Search (ticket 2.6)
+  ["searchApi.events", () => searchApi.events("ada", 0, 15), "search/events", "GET"],
+  ["searchApi.people", () => searchApi.people("ada", 0, 15), "search/people", "GET"],
+  ["searchApi.clubs", () => searchApi.clubs("ada", 0, 15), "search/clubs", "GET"],
+  ["searchApi.recent", () => searchApi.recent("event", "EV1"), "search/recents/[kind]/[id]", "GET"],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */
@@ -166,6 +172,7 @@ async function sent(call: () => Promise<unknown>) {
     .replace("/tiers/TI1", "/tiers/[tierId]")
     .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]")
     .replace(/^reports\/(event|club|user)\/[^/]+$/, "reports/[kind]/[id]")
+    .replace(/^search\/recents\/(event|club|user)\/[^/]+$/, "search/recents/[kind]/[id]")
     // `me` is a static segment, so it is never this one: only a real id reaches [userId].
     .replace(/^users\/US1/, "users/[userId]");
   const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;

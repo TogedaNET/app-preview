@@ -31,8 +31,10 @@ function removeRetiredKeys() {
 
 /**
  * Everything this browser remembered for the person who was signed in — the feeds’ city and its
- * recents (ticket 2.2) — goes when their session does, whether they signed out or a route answered
- * 401. Nothing here is needed by the next person, and some of it says where they were looking.
+ * recents (ticket 2.2) and the search recents (ticket 2.6) — goes when their session does, whether
+ * they signed out or a route answered 401. It is cleared here rather than in `signOut` because a
+ * 401 and a block end a session too, and whoever signs in next may not be the same person. Nothing
+ * here is needed by them, and some of it says where the last person was looking.
  */
 function forgetThisPerson() {
   removeRetiredKeys();

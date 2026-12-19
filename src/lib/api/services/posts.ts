@@ -122,4 +122,10 @@ export const postsService = (client: ApiClient) => ({
       "saveOrUnsavePost",
       client.POST("/posts/{postId}/save", { params: { path: { postId }, query } }),
     ),
+
+  // --- Search (ticket 2.6) ---
+
+  /** Events whose title matches `query`. `askToJoin` is left unset, as iOS leaves it nil. */
+  searchPosts: (query: OperationQuery<"searchPosts">) =>
+    unwrap("searchPosts", client.GET("/posts/search", { params: { query } })),
 });

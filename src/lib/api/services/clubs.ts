@@ -139,4 +139,10 @@ export const clubsService = (client: ApiClient) => ({
   /** The feed's page of clubs around a point. No date range, unlike the events feed. */
   getAllClubs: (query: OperationQuery<"getAllClubs">) =>
     unwrap("getAllClubs", client.GET("/clubs", { params: { query } })),
+
+  // --- Search (ticket 2.6) ---
+
+  /** Clubs whose title matches `query`. */
+  searchClubs: (query: OperationQuery<"searchClubs">) =>
+    unwrap("searchClubs", client.GET("/clubs/search", { params: { query } })),
 });
