@@ -67,6 +67,11 @@ export type EventViewer = Pick<
    */
   venue: { name: string; address: string | null } | null;
   requiredTierIds: string[];
+  /**
+   * The host's first name, for the notices that tell a participant to ask them to mark an arrival.
+   * Already public: the page's host row shows the full name.
+   */
+  hostFirstName: string;
   /** The viewer owns the event (owner.id is the token's username). */
   isOwner: boolean;
   /** The event's club banned the viewer. Looked up only when the event itself is banned. */

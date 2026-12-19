@@ -1,34 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLocationDenied } from "~/hooks/useLocationDenied";
 import { InfoRow } from "~/components/entity/InfoRow";
 import { checkInRow, checkInWithoutLocation } from "../logic/rows";
 
 /**
  * The check-in notice on an event that needs one. A participant whose browser has location blocked
  * can't check themselves in, so they're told to ask the host instead (iOS `LocationOffBubble`).
- *
- * The permission is only read, never asked for: `permissions.query` doesn't prompt, and the page
- * must not (ARCHITECTURE: geolocation only after a user action). Until the answer comes back — or
- * where the browser can't answer — the ordinary notice shows, which is what iOS does while the
- * status is undetermined.
+ * A host or co-host marks other people as arrived, so they are never asked.
  */
 export function EventCheckInRow({ hostFirstName, marksOthers }: { hostFirstName: string; marksOthers: boolean }) {
-  const [denied, setDenied] = useState(false);
-
-  useEffect(() => {
-    if (marksOthers || !navigator.permissions?.query) return;
-    let live = true;
-    navigator.permissions
-      .query({ name: "geolocation" })
-      .then((status) => {
-        if (live) setDenied(status.state === "denied");
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [marksOthers]);
+  const denied = useLocationDenied(!marksOthers);
 
   if (denied) {
     const [before, name, after] = checkInWithoutLocation(hostFirstName);

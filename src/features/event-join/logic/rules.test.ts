@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { EventTicket, TicketFeeResponse, TicketOrderLine } from "~/lib/api/types";
 import type { GateClub } from "~/features/club-membership/logic/gate";
+import { HOLD_MINUTES } from "~/features/tickets/logic/hold";
 import {
+  type CheckInLocation,
   type JoinFacts,
   type JoinPage,
   activeTickets,
@@ -148,9 +150,9 @@ describe("progress, compact and titles (R15–R17)", () => {
     expect(progress(journey, stack)).toEqual({ step: 2, count: 2 });
     expect(progress(journey, [{ kind: "tickets" }])).toEqual({ step: 1, count: 2 });
   });
-  it("fills on a result, hides on the club request result", () => {
+  it("fills on a result, which ends the journey", () => {
     expect(progress(journey, [{ kind: "result", outcome: "requestedPaid" }])).toEqual({ step: 2, count: 2 });
-    expect(progress(journey, [{ kind: "result", outcome: "clubRequested" }])).toBeNull();
+    expect(progress(journey, [{ kind: "result", outcome: "waitlisted" }])).toEqual({ step: 2, count: 2 });
   });
   it("is compact only on one-page sheets", () => {
     expect(isCompactSheet({ kind: "details" }, ["details"])).toBe(true);
@@ -213,6 +215,50 @@ describe("joinNotices (R26)", () => {
     expect(joinNotices(event({ maximumPeople: 4 }), false, now)[0]?.title).toBe("Only 1 spot left");
     expect(joinNotices(event({ maximumPeople: 8 }), false, now)[0]?.title).toBe("Only 5 spots left");
     expect(ids(event({ maximumPeople: 9 }), false)).toEqual([]);
+  });
+  it("names the hold's length once", () => {
+    const hold = joinNotices(event({ toPayment: 20 }), true, now).find((n) => n.id === "hold");
+    expect(hold?.message).toBe(`Selecting Pay holds your tickets for ${HOLD_MINUTES} minutes while you pay.`);
+  });
+});
+
+// iOS passes `locationOff` only from EventJoinDetailsPage, so only a free join shows this variant.
+// iOS has no unit tests here; these cases come from EventJoinRules.notices(for:orderIsPaid:locationOff:).
+describe("the check-in notice when location is off (iOS locationOff)", () => {
+  const checkIn = event({ needsLocationalConfirmation: true });
+  const off = { locationOff: true, hostFirstName: "Boris" };
+  const checkin = (f: JoinFacts, paid: boolean, at?: CheckInLocation) =>
+    joinNotices(f, paid, now, at).find((n) => n.id === "checkin");
+
+  it("asks the host to mark the arrival, naming them in bold", () => {
+    expect(checkin(checkIn, false, off)).toEqual({
+      id: "checkin",
+      tint: "amber",
+      title: "Check-in at the venue",
+      message:
+        "Your location is off, so you can't check in yourself. At the event, ask **Boris** or a co-host to mark you as arrived, or you may be marked as a no-show.",
+    });
+  });
+  it("keeps the ordinary notice while location is allowed, or not read yet", () => {
+    const ordinary = {
+      id: "checkin",
+      tint: "emerald",
+      title: "Check-in at the venue",
+      message:
+        "When the event starts, confirm your arrival from the event page within 50 m of the location. This needs location access.",
+    };
+    expect(checkin(checkIn, false, { locationOff: false, hostFirstName: "Boris" })).toEqual(ordinary);
+    expect(checkin(checkIn, false)).toEqual(ordinary);
+  });
+  it("keeps its id, so it stays in iOS's order either way", () => {
+    const f = event({ askToJoin: true, needsLocationalConfirmation: true });
+    expect(joinNotices(f, false, now, off).map((n) => n.id)).toEqual(["approval", "checkin", "location"]);
+  });
+  it("says nothing when the event doesn't ask for a check-in", () => {
+    expect(checkin(event(), false, off)).toBeUndefined();
+  });
+  it("is the paid order's wording too, since a priced order never passes locationOff", () => {
+    expect(checkin(event({ needsLocationalConfirmation: true, toPayment: 20 }), true)?.tint).toBe("emerald");
   });
 });
 

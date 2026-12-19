@@ -33,6 +33,7 @@ export function toEventViewer(post: Post, username: string, clubBannedForCurrent
     place: locationCityAndCountry(post.location),
     venue: showsVenue ? { name: post.location.name, address: post.location.address ?? null } : null,
     requiredTierIds: [...(post.requiredTiers ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).map((t) => t.id),
+    hostFirstName: post.owner.firstName,
     isOwner,
     clubBannedForCurrentUser,
   };

@@ -17,8 +17,8 @@ import {
   assumeStartedOrEnded,
   blockedReason,
   eventSteps,
-  isTicketedEvent,
 } from "../logic/rules";
+import { isTicketed } from "~/features/tickets/logic/ticketing";
 import { fetchEvent, loadTickets, refreshAfterPayment } from "./prepare";
 import type { CartLine } from "./useTicketCheckout";
 import type { AnyFailure, EventSheetFlow } from "./useEventSheetFlow";
@@ -127,7 +127,7 @@ export function useEventActions(
     flow.setFlatFees(null);
     flow.setFlatFeesFailed(false);
     let list: EventTicket[] | null = null;
-    if (isTicketedEvent(next)) {
+    if (isTicketed(next)) {
       const result = await loadTickets(queryClient, postId);
       list = result.tickets;
       flow.setTickets(result.tickets);

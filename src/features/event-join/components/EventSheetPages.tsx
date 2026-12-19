@@ -2,7 +2,7 @@
 
 import { eventPath } from "~/lib/links/urls";
 import { BlockedPage, RemovedPage } from "~/features/club-membership/components/SimplePages";
-import { isTicketedEvent } from "../logic/rules";
+import { isTicketed } from "~/features/tickets/logic/ticketing";
 import type { EventActions } from "../hooks/useEventActions";
 import type { EventPayment } from "../hooks/useEventPayment";
 import type { EventSheetFlow } from "../hooks/useEventSheetFlow";
@@ -55,7 +55,7 @@ export function EventSheetPage({
     case "tickets":
       return ticketsPage;
     case "checkout":
-      if (isTicketedEvent(event)) {
+      if (isTicketed(event)) {
         // No cart yet: back to picking tickets. Ticketed events never use the flat payment sheet (R41).
         if (checkout.cart.length === 0) return ticketsPage;
         return (

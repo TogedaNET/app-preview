@@ -10,11 +10,11 @@ import { clubMembershipQuery } from "~/lib/query/clubs";
 import { eventStatusQuery, eventTicketsQuery } from "~/lib/query/events";
 import { eventKeys } from "~/lib/query/keys";
 import { gateClubFromMembership, needsTier } from "~/features/club-membership/logic/gate";
+import { isTicketed } from "~/features/tickets/logic/ticketing";
 import {
   activeTickets,
   blockedReason,
   hasTierGate,
-  isTicketedEvent,
   sheetEntry,
 } from "../logic/rules";
 import { ticketsErrorMessage } from "../logic/tickets-error";
@@ -112,7 +112,7 @@ export async function prepareJoin(
 
   let tickets: EventTicket[] | null = null;
   let ticketsError: string | null = null;
-  if (isTicketedEvent(event) && !blockedReason(event, now)) {
+  if (isTicketed(event) && !blockedReason(event, now)) {
     ({ tickets, error: ticketsError } = await loadTickets(client, postId));
   }
   const stillActivating =
