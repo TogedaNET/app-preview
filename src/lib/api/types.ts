@@ -48,6 +48,9 @@ export type MiniEventTicket = Schemas["MiniEventTicketDto"];
 export type EventJoinRequest = Schemas["JoinRequestDto"];
 export type ParticipantArrivals = Schemas["UpdateParticipantArrivalsDto"];
 
+/** Someone removed and banned from one event or club, with when it happened (ticket 3.4). */
+export type BannedUser = Schemas["BannedUserDto"];
+
 // Multi-ticketing.
 export type EventTicket = Schemas["EventTicketDto"];
 export type TicketCart = Schemas["TicketCartDto"];

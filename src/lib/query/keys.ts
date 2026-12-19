@@ -26,6 +26,8 @@ export const eventKeys = {
     [...eventKeys.participants(eventId), "search", query] as const,
   joinRequests: (eventId: string) => [...eventKeys.people(eventId), "requests"] as const,
   waitlist: (eventId: string) => [...eventKeys.people(eventId), "waitlist"] as const,
+  /** Who the host removed and banned (ticket 3.4). The entry row and the list share it. */
+  bans: (eventId: string) => [...eventKeys.people(eventId), "bans"] as const,
 };
 
 export const clubKeys = {
@@ -36,6 +38,8 @@ export const clubKeys = {
   /** The club, its tiers, the viewer's subscription and any price change (`/membership`). */
   membership: (clubId: string) => [...clubKeys.club(clubId), "membership"] as const,
   tierFees: (clubId: string, tierId: string) => [...clubKeys.club(clubId), "tiers", tierId, "fees"] as const,
+  /** Who an admin removed and banned (ticket 3.4). 4.2's members screen reads the same key. */
+  bans: (clubId: string) => [...clubKeys.club(clubId), "bans"] as const,
 };
 
 export const userKeys = {

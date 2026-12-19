@@ -218,4 +218,22 @@ export const postsService = (client: ApiClient) => ({
         params: { path: { postId } },
       }),
     ),
+
+  /** The people a host or co-host removed and banned from this event (iOS `getEventBans`). */
+  getBannedUsers: (postId: string, query: OperationQuery<"getBannedUsers">) =>
+    unwrap(
+      "getBannedUsers",
+      client.GET("/posts/{postId}/bans", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /** Lets them join again (iOS `unbanEventUser`). */
+  unbanUser: (postId: string, userId: string) =>
+    unwrap(
+      "unbanUser",
+      client.DELETE("/posts/{postId}/bans/{userId}", {
+        params: { path: { postId, userId } },
+      }),
+    ),
 });

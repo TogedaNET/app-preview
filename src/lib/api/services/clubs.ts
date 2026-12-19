@@ -133,4 +133,26 @@ export const clubsService = (client: ApiClient) => ({
         { params: { path: { clubId, tierId } } },
       ),
     ),
+
+  // The club's own ban pair. The spec's operationIds are suffixed because the post-controller owns
+  // the unsuffixed names; CLAUDE.md § Backend API rule 3 keeps a service function named after its
+  // operationId, so the suffix stays here too — `api.clubs` already says which entity it is.
+
+  /** The people a club admin removed and banned from this club (iOS `getClubBans`). */
+  getBannedUsers_1: (clubId: string, query: OperationQuery<"getBannedUsers_1">) =>
+    unwrap(
+      "getBannedUsers_1",
+      client.GET("/clubs/{clubId}/bans", {
+        params: { path: { clubId }, query },
+      }),
+    ),
+
+  /** Lets them join again (iOS `unbanClubUser`). */
+  unbanUser_1: (clubId: string, userId: string) =>
+    unwrap(
+      "unbanUser_1",
+      client.DELETE("/clubs/{clubId}/bans/{userId}", {
+        params: { path: { clubId, userId } },
+      }),
+    ),
 });

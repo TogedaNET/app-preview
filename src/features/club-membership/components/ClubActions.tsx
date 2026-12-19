@@ -3,6 +3,7 @@
 import { Button } from "~/components/ui/Button";
 import { Icon } from "~/components/ui/Icon";
 import { Skeleton } from "~/components/ui/Skeleton";
+import { RemovedNotice } from "~/features/moderation/components/RemovedNotice";
 import { CLUB_REMOVED_MESSAGE } from "../logic/entry";
 import { useClubMembership } from "./ClubMembershipProvider";
 
@@ -87,7 +88,9 @@ export function ClubActions() {
   return (
     <div className="flex flex-col gap-3">
       <ActionButton action={action} size="lg" />
-      {action.kind === "removed" && <p className="text-center text-sm text-fg-muted">{CLUB_REMOVED_MESSAGE}</p>}
+      {/* iOS writes this as a bare caption under the button; 3.4 made it the shared removed notice,
+          which says what happened as well as what to do about it. */}
+      {action.kind === "removed" && <RemovedNotice message={CLUB_REMOVED_MESSAGE} />}
       {joinError && (
         <p role="alert" className="rounded-xl bg-red-500/15 px-4 py-3 text-center text-sm text-red-300">
           {joinError}
