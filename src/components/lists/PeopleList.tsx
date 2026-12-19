@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/EmptyState";
 import type { IconName } from "~/components/ui/Icon";
 import type { PagedListState } from "~/lib/query/paged-list";
-import { PersonRowSkeleton } from "./PersonRowSkeleton";
+import { PersonRowSkeleton, type RowSkeletonStyle } from "./PersonRowSkeleton";
 
 export type PagedList<T> = PagedListState<T> & {
   loadNextPage: () => Promise<void>;
@@ -31,7 +31,7 @@ export function PeopleList<T>({
   children,
 }: {
   list: PagedList<T>;
-  skeleton?: "row" | "request";
+  skeleton?: RowSkeletonStyle;
   emptyIcon: IconName;
   emptyTitle: string;
   emptyMessage?: string;

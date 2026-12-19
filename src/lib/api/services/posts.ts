@@ -218,4 +218,35 @@ export const postsService = (client: ApiClient) => ({
         params: { path: { postId } },
       }),
     ),
+
+  // --- Rating an ended event and its people (ticket 3.6) ---
+
+  /**
+   * A like for one participant, with an optional comment. `liked: false` is never sent: iOS only
+   * ever adds or removes the whole entry (`RateParticipantsView.swift:302-335`).
+   */
+  ratePostParticipant: (postId: string, userId: string, body: Schemas["ParticipationRatingDto"]) =>
+    unwrap(
+      "ratePostParticipant",
+      client.POST("/posts/{postId}/{userId}/rate", {
+        params: { path: { postId, userId } },
+        body,
+      }),
+    ),
+
+  /** The event's own 1-5 stars and comment. The host never calls it (`RateParticipantsView.swift:118`). */
+  ratePost: (postId: string, body: Schemas["RatingDto"]) =>
+    unwrap(
+      "ratePost",
+      client.POST("/posts/{postId}/rate", { params: { path: { postId } }, body }),
+    ),
+
+  /** Clears this person's "review the event" notification; the last step of Finish. */
+  removeNotificationForRatePost: (postId: string) =>
+    unwrap(
+      "removeNotificationForRatePost",
+      client.POST("/posts/{postId}/rate/remove-notification", {
+        params: { path: { postId } },
+      }),
+    ),
 });

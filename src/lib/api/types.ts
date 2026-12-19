@@ -48,6 +48,12 @@ export type MiniEventTicket = Schemas["MiniEventTicketDto"];
 export type EventJoinRequest = Schemas["JoinRequestDto"];
 export type ParticipantArrivals = Schemas["UpdateParticipantArrivalsDto"];
 
+// Reviews: the rating flow after an event, and a person's reputation (ticket 3.6).
+export type EventRating = Schemas["RatingDto"];
+export type ParticipationRating = Schemas["ParticipationRatingDto"];
+export type ReceivedEventRating = Schemas["RatingResponseDto"];
+export type ReceivedParticipationRating = Schemas["ParticipationRatingResponseDto"];
+
 // Multi-ticketing.
 export type EventTicket = Schemas["EventTicketDto"];
 export type TicketCart = Schemas["TicketCartDto"];

@@ -9,8 +9,12 @@ import { isEventStaff } from "../../logic/participant-row";
 import { guestsLabel, showsArrivals, ticketPillLabel } from "../../logic/participant-tickets";
 import { ParticipantMenu } from "./ParticipantMenu";
 
-/** Host and Co-Host, then Arrived and Not Shown: one badge, as iOS shows one (`UsersListView.swift:789-830`). */
-function StatusBadge({ row }: { row: ParticipantRow }) {
+/**
+ * Host and Co-Host, then Arrived and Not Shown: one badge, as iOS shows one
+ * (`UsersListView.swift:789-830`, and the same four on the rating screen,
+ * `RateParticipantsView.swift:268-285`). Exported for ticket 3.6's like row.
+ */
+export function StatusBadge({ row }: { row: ParticipantRow }) {
   if (row.type === "HOST") return <Pill tone="blue">Host</Pill>;
   if (row.type === "CO_HOST") return <Pill tone="blue">Co-Host</Pill>;
   if (row.locationStatus === "ARRIVED") return <Pill tone="emerald">Arrived</Pill>;

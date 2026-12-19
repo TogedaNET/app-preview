@@ -13,6 +13,7 @@ import { placesApi } from "~/lib/app-api/places";
 import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
 import { userProfileApi } from "~/lib/app-api/user-profile";
+import { reviewsApi } from "~/lib/app-api/reviews";
 import { usersApi } from "~/lib/app-api/users";
 
 const API = resolve(__dirname, "../app/api");
@@ -145,6 +146,12 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["eventPeopleApi.refund", () => eventPeopleApi.refund("EV1", "US1", true), "events/[eventId]/participants/[userId]/refund", "POST", { ban: true }],
   ["eventPeopleApi.decideRequest", () => eventPeopleApi.decideRequest("EV1", "US1", "ACCEPT"), "events/[eventId]/requests/[userId]", "POST", { action: "ACCEPT" }],
   ["eventPeopleApi.applyNoShows", () => eventPeopleApi.applyNoShows("EV1"), "events/[eventId]/no-shows", "POST"],
+
+  // Reviews (ticket 3.6)
+  ["reviewsApi.finish", () => reviewsApi.finish("EV1", { value: 4, likes: [] }), "events/[eventId]/review", "POST", { value: 4, likes: [] }],
+  ["reviewsApi.reputation", () => reviewsApi.reputation("US1"), "users/[userId]/reputation", "GET"],
+  ["reviewsApi.likes", () => reviewsApi.likes("US1", 0, 15), "users/[userId]/likes", "GET"],
+  ["reviewsApi.ratings", () => reviewsApi.ratings("US1", 0, 15), "users/[userId]/ratings", "GET"],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */
