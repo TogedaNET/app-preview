@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Icon } from "~/components/ui/Icon";
+import { RadioGroup } from "~/components/ui/RadioGroup";
 import { Toast } from "~/components/ui/Toast";
 import { eventsApi } from "~/lib/app-api/events";
 import {
@@ -19,47 +20,6 @@ import {
 
 /** iOS's own words for a save that didn't go through (`EventChatPermissionView.swift:236`). */
 const SAVE_FAILED = "Couldn't save the chat permissions. Please try again.";
-
-function Group<T extends string>({
-  legend,
-  options,
-  labels,
-  descriptions,
-  value,
-  onChange,
-}: {
-  legend: string;
-  options: readonly T[];
-  labels: Record<T, string>;
-  descriptions: Record<T, string>;
-  value: T;
-  onChange: (next: T) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset>
-      <legend className="mb-3 text-base font-semibold text-fg">{legend}</legend>
-      <div className="space-y-3">
-        {options.map((option) => (
-          <label key={option} className="flex cursor-pointer items-start gap-3">
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-fg">{labels[option]}</span>
-              <span className="mt-0.5 block text-sm text-fg-muted">{descriptions[option]}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 /**
  * The ended event's chat permissions (iOS `EndedEventChatPermissionView`): who may write in the chat
@@ -90,9 +50,10 @@ export function ChatPermissionsForm({ eventId, saved }: { eventId: string; saved
         setBaseline(choices);
         setConfirmed(true);
       } else {
-        // The route never forwards the backend's words, so whatever it sent is our own copy: the
-        // share-approval sentence (R11) or this fallback.
-        setFailure(res.data.error ?? SAVE_FAILED);
+        // Only the 503 carries words written for this person: the route's own share-approval
+        // sentence (R11). Every other refusal is `defineRoute`'s — "Unauthorized" for an expired
+        // session, the rate-limit line — which is not copy to show a host.
+        setFailure(res.status === 503 ? (res.data.error ?? SAVE_FAILED) : SAVE_FAILED);
       }
     } catch {
       setFailure(SAVE_FAILED);
@@ -103,22 +64,24 @@ export function ChatPermissionsForm({ eventId, saved }: { eventId: string; saved
 
   return (
     <div className="space-y-8">
-      <Group
+      <RadioGroup
         legend="Who can write in the chat:"
         options={WRITE_OPTIONS}
         labels={WRITE_LABEL}
         descriptions={WRITE_DESCRIPTION}
         value={choices.write}
         onChange={(write) => setChoices((c) => ({ ...c, write }))}
+        disabled={busy}
       />
       <hr className="border-hairline" />
-      <Group
+      <RadioGroup
         legend="Who can share events and clubs:"
         options={SHARE_OPTIONS}
         labels={SHARE_LABEL}
         descriptions={SHARE_DESCRIPTION}
         value={choices.share}
         onChange={(share) => setChoices((c) => ({ ...c, share }))}
+        disabled={busy}
       />
 
       <p className="text-xs leading-relaxed text-fg-muted">

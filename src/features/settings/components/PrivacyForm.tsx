@@ -1,9 +1,10 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Icon } from "~/components/ui/Icon";
+import { RadioGroup } from "~/components/ui/RadioGroup";
 import { Toast } from "~/components/ui/Toast";
 import { usersApi } from "~/lib/app-api/users";
 import { userKeys } from "~/lib/query/keys";
@@ -22,43 +23,6 @@ const DESCRIPTIONS: Record<"events" | "clubs", Record<Visibility, string>> = {
 };
 
 const OPTIONS: readonly Visibility[] = ["everyone", "friendsOnly"];
-
-function Group({
-  kind,
-  legend,
-  value,
-  onChange,
-}: {
-  kind: "events" | "clubs";
-  legend: string;
-  value: Visibility;
-  onChange: (next: Visibility) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset>
-      <legend className="mb-3 text-base font-semibold text-fg">{legend}</legend>
-      <div className="space-y-3">
-        {OPTIONS.map((option) => (
-          <label key={option} className="flex cursor-pointer items-start gap-3">
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-fg">{VISIBILITY_LABEL[option]}</span>
-              <span className="mt-0.5 block text-sm text-fg-muted">{DESCRIPTIONS[kind][option]}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 /**
  * User Privacy (iOS `UserPrivacyView.swift`): two choices and a Save that is disabled until
@@ -101,18 +65,24 @@ export function PrivacyForm({ saved }: { saved: PrivacyChoices }) {
 
   return (
     <div className="space-y-8">
-      <Group
-        kind="events"
+      <RadioGroup
         legend="Who can see your events:"
+        options={OPTIONS}
+        labels={VISIBILITY_LABEL}
+        descriptions={DESCRIPTIONS.events}
         value={choices.events}
         onChange={(events) => setChoices((c) => ({ ...c, events }))}
+        disabled={busy}
       />
       <hr className="border-hairline" />
-      <Group
-        kind="clubs"
+      <RadioGroup
         legend="Who can see your clubs:"
+        options={OPTIONS}
+        labels={VISIBILITY_LABEL}
+        descriptions={DESCRIPTIONS.clubs}
         value={choices.clubs}
         onChange={(clubs) => setChoices((c) => ({ ...c, clubs }))}
+        disabled={busy}
       />
 
       <div aria-live="polite">
