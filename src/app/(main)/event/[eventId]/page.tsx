@@ -181,7 +181,11 @@ async function EventBody({
           actions={
             <>
               <ReviewEntryLink eventId={id} subject={reviewSubject} />
-              <EventTopBarActions eventId={id} hasChatRoom={event.chatRoomId != null} />
+              <EventTopBarActions
+                eventId={id}
+                hasChatRoom={event.chatRoomId != null}
+                viewerRole={status?.currentUserRole ?? null}
+              />
             </>
           }
         />

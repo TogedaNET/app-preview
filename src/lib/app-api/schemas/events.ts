@@ -48,6 +48,21 @@ export const eventHostSchema = z.object({
 /** Hide or reveal: the one thing the browser says, and the session says for whom. */
 export const hideEventSchema = z.object({ hide: z.boolean() });
 
+/**
+ * The ended event's chat permissions (updateChatPermission, ticket 3.5). Both fields are optional
+ * because the backend leaves a missing one as it is, and the form sends only what changed (R9) — but
+ * a body with neither would be a call that does nothing, so it is refused here.
+ */
+export const chatPermissionsSchema = z
+  .object({
+    isRestricted: z.boolean().optional(),
+    chatSharePermission: z.enum(["ALL", "ADMINS_ONLY", "REQUIRES_APPROVAL"]).optional(),
+  })
+  .refine(
+    (body) => body.isRestricted !== undefined || body.chatSharePermission !== undefined,
+    "Nothing to change",
+  ) satisfies z.ZodType<Schemas["PatchChatPermissionDto"], z.ZodTypeDef, unknown>;
+
 // ── Event people (ticket 3.3) ─────────────────────────────────────────────────
 // The person acted on is a path segment, never a body field: the viewer comes from the session and
 // the target from the URL (web-rules rule 3).

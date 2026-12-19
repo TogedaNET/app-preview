@@ -18,6 +18,7 @@ import type {
   UserRole,
 } from "~/lib/api/types";
 import type {
+  chatPermissionsSchema,
   checkInSchema,
   confirmArrivalSchema,
   eventHostSchema,
@@ -31,6 +32,9 @@ export type ConfirmArrivalRequest = { postId: string } & z.input<typeof confirmA
 export type TicketCartRequest = { postId: string } & z.input<typeof ticketCartSchema>;
 
 export type EventHostRequest = { postId: string } & z.input<typeof eventHostSchema>;
+
+/** The ended event's chat permissions: only the fields that changed (ticket 3.5, R9). */
+export type ChatPermissionsRequest = { postId: string } & z.input<typeof chatPermissionsSchema>;
 
 /**
  * The event as the signed-in viewer sees it: what the join sheet decides with (iOS reloads the

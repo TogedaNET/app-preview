@@ -85,6 +85,16 @@ export const postsService = (client: ApiClient) => ({
       client.DELETE("/posts/{postId}", { params: { path: { postId } } }),
     ),
 
+  /** Who may write in the event's chat, and who may share into it. Only the fields sent change. */
+  updateChatPermission: (postId: string, body: Schemas["PatchChatPermissionDto"]) =>
+    unwrap(
+      "updateChatPermission",
+      client.PATCH("/posts/{postId}/chat-permission", {
+        params: { path: { postId } },
+        body,
+      }),
+    ),
+
   joinWithTicketCart: (postId: string, body: Schemas["TicketCartDto"]) =>
     unwrap(
       "joinWithTicketCart",

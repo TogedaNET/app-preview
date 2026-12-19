@@ -89,6 +89,7 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["eventsApi.startOrEndEvent", () => eventsApi.startOrEndEvent({ postId: "EV1", action: "START" }), "events/[eventId]/start-or-end", "POST", { action: "START" }],
   ["eventsApi.deleteEvent", () => eventsApi.deleteEvent("EV1"), "events/[eventId]", "DELETE"],
   ["eventsApi.hideEvent", () => eventsApi.hideEvent("EV1", true), "events/[eventId]/hide", "POST", { hide: true }],
+  ["eventsApi.updateChatPermissions", () => eventsApi.updateChatPermissions({ postId: "EV1", isRestricted: true }), "events/[eventId]/chat-permissions", "PATCH", { isRestricted: true }],
 
   ["participationApi.join event", () => participationApi.join({ type: "event", id: "EV1" }), "events/[eventId]/join", "POST"],
   ["participationApi.leave event", () => participationApi.leave({ type: "event", id: "EV1" }), "events/[eventId]/leave", "POST"],

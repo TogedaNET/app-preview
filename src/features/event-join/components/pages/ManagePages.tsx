@@ -171,9 +171,13 @@ export function HostActionPage({
         tint="red"
         title="Delete this event?"
         subtitle={
-          event.participantsCount > 1
-            ? `**${event.participantsCount} people** have already joined. This can't be undone.`
-            : "This can't be undone."
+          // An ended event is deleted from the ⋯ menu, where iOS warns about the chat instead of the
+          // participant count (`DeleteEventSheet.swift:13`; ticket 3.5, D1).
+          event.status === "HAS_ENDED"
+            ? "All of the information including the chat will be deleted!"
+            : event.participantsCount > 1
+              ? `**${event.participantsCount} people** have already joined. This can't be undone.`
+              : "This can't be undone."
         }
       />
     );

@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 import { StoreModal, useOpenInApp } from "~/components/app-store/StoreModal";
 import { ICON_BUTTON } from "~/components/layout/BackButton";
+import { CREATE_EVENT_PATH } from "~/components/layout/nav";
 import { buttonClasses } from "~/components/ui/Button";
 import { Icon } from "~/components/ui/Icon";
 import { Menu, type MenuItem } from "~/components/ui/Menu";
 import { Toast } from "~/components/ui/Toast";
+import type { ParticipantRole } from "~/lib/api/types";
 import { eventsApi } from "~/lib/app-api/events";
 import { failureMessage } from "~/lib/app-api/errors";
 import { ShareSheet } from "~/features/sharing/components/ShareSheet";
 import { eventPath, shareUrl } from "~/lib/links/urls";
 import { useEventJoin } from "~/features/event-join/components/EventJoinProvider";
 import { useSession } from "~/lib/session/SessionProvider";
+import { managesChatPermissions } from "../logic/chat-permissions";
 import { HiddenEventCover } from "./HiddenEventCover";
 
 /** The top bar's pill. Exported for the Review entry, which the page puts beside these. */
@@ -21,8 +24,9 @@ export const PILL = `${buttonClasses({ variant: "secondary", size: "sm" })} bord
 
 /**
  * The event's own top-bar actions (iOS `EventView.navbar`): the chat, the owner's Edit or Recreate,
- * and the menu. The viewer's own state comes from the page's join context, so a join updates them
- * without a reload.
+ * and the menu — Share via, the host's Chat Permissions and the owner's Delete once the event has
+ * ended, and Hide for everyone else. The viewer's own state comes from the page's join context, so a
+ * join (or stopping the event) updates them without a reload.
  *
  * Chat is Stage 7 on the web: both chat buttons keep iOS's labels and open the app instead.
  *
@@ -30,8 +34,17 @@ export const PILL = `${buttonClasses({ variant: "secondary", size: "sm" })} bord
  * may not import the feature that imports it, and the review screens are built on this one's people
  * list.
  */
-export function EventTopBarActions({ eventId, hasChatRoom }: { eventId: string; hasChatRoom: boolean }) {
-  const { event } = useEventJoin();
+export function EventTopBarActions({
+  eventId,
+  hasChatRoom,
+  viewerRole,
+}: {
+  eventId: string;
+  hasChatRoom: boolean;
+  /** This viewer's role in the event, from the server; null when nobody is signed in. */
+  viewerRole: ParticipantRole | null;
+}) {
+  const { event, openHostDelete } = useEventJoin();
   const signedIn = useSession().status === "signedIn";
   const { openInApp, showStore, closeStore } = useOpenInApp("event", eventId);
   const [sharing, setSharing] = useState(false);
@@ -51,11 +64,21 @@ export function EventTopBarActions({ eventId, hasChatRoom }: { eventId: string; 
 
   const items: readonly MenuItem[] = [
     { label: "Share via", icon: "share", onSelect: () => setSharing(true) },
+    // The chat's permissions are the one thing a host can still change once the event is over
+    // (ticket 3.5, R6). The role is the server's; the status follows the page, so stopping an event
+    // makes the row appear without a reload.
+    ...(managesChatPermissions({ status: event.status, hasChatRoom, isOwner: event.isOwner, role: viewerRole })
+      ? [{ label: "Chat Permissions", icon: "lock-closed" as const, href: `${eventPath(eventId)}/chat-permissions` }]
+      : []),
     // Report is ticket 2.5; Hide is here because the hidden page is part of this one. Hiding is per
     // person, so it needs a session — a signed-out visitor is left with Share alone.
     ...(!signedIn || event.isOwner || participating
       ? []
       : [{ label: "Hide", icon: "eye-slash" as const, onSelect: () => void hide() }]),
+    // The owner's Delete, ended events only: until then the bottom bar carries it (R5).
+    ...(event.isOwner && ended
+      ? [{ label: "Delete", icon: "trash" as const, tone: "danger" as const, onSelect: openHostDelete }]
+      : []),
   ];
 
   return (
@@ -68,7 +91,7 @@ export function EventTopBarActions({ eventId, hasChatRoom }: { eventId: string; 
 
       {event.isOwner &&
         (ended ? (
-          <Link href="/create/event" className={PILL}>
+          <Link href={`${CREATE_EVENT_PATH}?recreate=${encodeURIComponent(eventId)}`} className={PILL}>
             Recreate
           </Link>
         ) : (

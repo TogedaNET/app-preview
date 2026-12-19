@@ -23,6 +23,8 @@ export type EventStatus = Post["status"];
 export type Accessibility = Post["accessibility"];
 export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
 export type ClubPermissions = Club["permissions"];
+/** Who may share events and clubs into an entity's chat (ticket 3.5). */
+export type ChatSharePermission = NonNullable<Post["chatSharePermission"]>;
 export type UserRole = MiniUser["userRole"];
 
 // Badges (profile).
