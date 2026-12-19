@@ -975,3 +975,24 @@ and keeps the guard.
 embed with the real map. Nothing here orphaned them, so per the working rules they are
 reported rather than deleted. They are the only new lint warnings on the Stage 2
 integration.
+
+## 21 · Stage 3 closed — 19 December
+
+**21.1 · Three routes trust the backend for host-only, and nobody has confirmed it.**
+`PATCH /api/events/[eventId]/chat-permissions` (3.5), `POST /api/events/[eventId]/start-or-end`
+(3.1) and `DELETE /api/events/[eventId]` (3.1) each carry a comment saying the backend checks
+that the caller owns the event, and none has a gate of its own. That follows CLAUDE.md's rule —
+the UI may hide an action, but the backend decides — and the prod spec does document a **403
+Forbidden** on `updateChatPermission`, which is what a non-host should get.
+
+What is missing is evidence. Confirming it means calling the endpoint as a signed-in non-host,
+which changes a real event's settings, so QA could not do it: every run went to a stand-in
+backend. **If the backend does not enforce it, all three need a gate, not just the new one.**
+The reads in those routes already fetch the event, so a host check would cost nothing extra.
+For the owner to confirm against the backend, or a backend ticket.
+
+**21.2 · The last conflict of the stage never came.** 3.5 expected `Menu.tsx`'s `ITEM` constant
+to collide with 2.5 and 3.1. It did not: both were already in the branch it was cut from, so its
+`MenuItem.tone` landed on top of them. **A ticket cut from the integration branch, rather than
+from the stage's base, mostly merges clean** — which is the argument for integrating as each
+ticket lands instead of at the end of a stage.
