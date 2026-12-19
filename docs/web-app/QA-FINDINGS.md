@@ -896,3 +896,32 @@ The three tickets that fill these pages must add the guard as part of that work:
 confidence that the gates, routes and links are right; it says nothing about whether the
 screens behind them work. 1.8 and 1.9 in particular have never been opened by a signed-in
 account. That still needs two test accounts and one pass.
+
+## 20 · What integrating 2.2 and 2.6 turned up — 19 December
+
+**20.1 · Two tickets built the same module.** 2.2 and 2.6 each wrote `src/lib/storage/local.ts`
+from the same brief — same `togeda.` prefix, same try/catch-and-zod shape, different function
+names — and each wired its own clear into `SessionProvider`. Neither was wrong; both specs
+called for safe localStorage and neither could see the other. **Whenever two parallel tickets
+are told "wrap every localStorage access", expect one module per ticket.** The next stage should
+name the owner of a shared `lib/` module in the brief, the way `Icon.tsx` is now called out.
+
+**20.2 · A duplicated clear that git did not flag.** `SessionProvider.tsx` auto-merged
+*cleanly* into calling both `forgetThisPerson()` and `clearViewerStorage()` in `endLocally`.
+There was no conflict, no test failure and no type error — storage was simply cleared twice.
+Only reading the merged file showed it. A clean auto-merge of a file both branches edited is
+not evidence that the result is right.
+
+**20.3 · `next lint`'s cache keeps phantom errors after a parse error is fixed.** The first
+check run had a real parse error in `keys.ts` (see 20.4). Every run after the fix reported three
+`no-unsafe-member-access` errors in `src/lib/query/search.ts`, a file that was never broken,
+saying `searchKeys` "cannot be resolved". `tsc` was clean, and `npx eslint src/` reported zero
+errors; only `next lint` disagreed. `rm -rf .next tsconfig.tsbuildinfo node_modules/.cache`
+cleared it. **A lint error that names a file the change never touched, and that plain `eslint`
+cannot reproduce, is a stale cache — clear it before hunting the code.**
+
+**20.4 · A conflict region can cut an object or a function in half.** Resolving `keys.ts` by
+stripping the markers left `placeKeys` without its closing brace, because the shared `};` after
+the region belonged to `searchKeys`. The same shape of hazard hit `posts.ts` twice on the Stage
+3 branch (`hideOrRevealPost`, then `unbanUser`). **Where both sides of a conflict end mid-block,
+rebuild the region; never just pick a side or drop the markers.**
