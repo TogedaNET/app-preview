@@ -81,3 +81,17 @@ export const blockKeys = {
   /** The blocked person's own case (`/api/blocked/case`). No id: it comes from their cookie. */
   case: () => [...blockKeys.all, "case"] as const,
 };
+
+/**
+ * The three searches (ticket 2.6), each keyed by the query it searched for. That is what makes a
+ * stale reply harmless: it lands under its own query and is never drawn beneath a newer one, so
+ * the web needs no equivalent of iOS's `searchGeneration` counter.
+ *
+ * All three are infinite queries; nothing plain lives under `["search"]` (see keys.test.ts).
+ */
+export const searchKeys = {
+  all: ["search"] as const,
+  events: (query: string) => [...searchKeys.all, "events", query] as const,
+  people: (query: string) => [...searchKeys.all, "people", query] as const,
+  clubs: (query: string) => [...searchKeys.all, "clubs", query] as const,
+};

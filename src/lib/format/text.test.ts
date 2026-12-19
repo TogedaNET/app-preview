@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinNames, locationCityAndCountry, truncatedText } from "./text";
+import { joinNames, locationCityAndCountry, trimAndLimitWhitespace, truncatedText } from "./text";
 
 describe("locationCityAndCountry (iOS)", () => {
   const base = { name: "Venue", city: undefined, state: undefined, country: undefined };
@@ -27,5 +27,28 @@ describe("joinNames", () => {
     expect(joinNames(["VIP"])).toBe("VIP");
     expect(joinNames(["VIP", "Standard"])).toBe("VIP and Standard");
     expect(joinNames(["A", "B", "C"])).toBe("A, B and C");
+  });
+});
+
+describe("trimAndLimitWhitespace", () => {
+  it("trims whitespace and newlines from both ends", () => {
+    expect(trimAndLimitWhitespace("  ada  ")).toBe("ada");
+    expect(trimAndLimitWhitespace("\n\tada\n")).toBe("ada");
+  });
+
+  it("reads whitespace-only text as empty", () => {
+    expect(trimAndLimitWhitespace("   ")).toBe("");
+    expect(trimAndLimitWhitespace("\n\n")).toBe("");
+    expect(trimAndLimitWhitespace("")).toBe("");
+  });
+
+  it("collapses four or more newlines to three and leaves fewer alone", () => {
+    expect(trimAndLimitWhitespace("a\n\n\n\n\n\nb")).toBe("a\n\n\nb");
+    expect(trimAndLimitWhitespace("a\n\n\nb")).toBe("a\n\n\nb");
+    expect(trimAndLimitWhitespace("a\nb")).toBe("a\nb");
+  });
+
+  it("leaves inner spacing alone", () => {
+    expect(trimAndLimitWhitespace(" book   club ")).toBe("book   club");
   });
 });

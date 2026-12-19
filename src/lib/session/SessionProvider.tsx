@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { authApi } from "~/lib/app-api/auth";
 import { SESSION_ENDED_EVENT } from "~/lib/app-api/core";
 import type { SessionUser } from "~/lib/app-api/types/auth";
+import { clearViewerStorage } from "~/lib/storage/local";
 
 /**
  * Keys the pre-0.2 site kept in localStorage: the access token and its helpers, all retired. They
@@ -66,6 +67,11 @@ export function SessionProvider({ initialUser, children }: { initialUser: Sessio
 
   const endLocally = useCallback(() => {
     setState((s) => (s.user ? { user: null, version: s.version + 1 } : s));
+    // Recents, and every later per-viewer preference, so nothing this person kept is shown to the
+    // next one who signs in on this device (iOS `AuthService.clearSession`, ticket 2.6). Here
+    // rather than in `signOut`, because a 401 and a block end the session too — and whoever signs
+    // in next may not be the same person.
+    clearViewerStorage();
   }, []);
 
   const signOut = useCallback(async () => {
