@@ -4,6 +4,7 @@ import { defineRoute } from "~/lib/http/defineRoute";
 import { eventIdParams } from "~/lib/validation/params";
 import { chatPermissionsSchema } from "~/lib/app-api/schemas/events";
 import type { ErrorResponse, SuccessResponse } from "~/lib/app-api/types/common";
+import { viewerManagesChatPermissions } from "~/features/events/server/host-gate";
 
 /**
  * Asking for "Needs approval" while the backend has share approval switched off answers 503
@@ -17,16 +18,24 @@ const SHARE_APPROVAL_UNAVAILABLE = "Share approval isn't available yet. Choose a
  * the event has ended (iOS `EndedEventChatPermissionView`).
  *
  * The body carries **only what changed**: the backend leaves a missing field as it is, and the schema
- * refuses a body with neither, so a Save that changed nothing cannot reach it. Who may do this is the
- * backend's decision — the answer carries nothing about the event or anyone in it, so there is no
- * reason for this route to read the event first.
+ * refuses a body with neither, so a Save that changed nothing cannot reach it.
+ *
+ * The answer carries nothing about the event, so nothing leaks here — but the call *writes*, and
+ * who may make it was left to the backend on an assumption nobody has checked (QA-FINDINGS 21.1),
+ * so the route now reads the event and decides for itself.
  */
 export const PATCH = defineRoute({
   rateLimit: { key: "events:chat-permissions", perMinute: 20 },
   auth: "user",
   params: eventIdParams,
   body: chatPermissionsSchema,
-  async handler({ api, params, body }) {
+  async handler({ api, params, body, user }) {
+    // The backend is expected to refuse a non-owner too, but that is unconfirmed (QA-FINDINGS
+    // 21.1), and this call cannot be taken back. 404, not 403: a stranger guessing ids learns
+    // nothing about which events exist.
+    if (!(await viewerManagesChatPermissions(api, params.eventId, user.username))) {
+      return NextResponse.json<ErrorResponse>({ error: "Not found" }, { status: 404 });
+    }
     try {
       await api.posts.updateChatPermission(params.eventId, body);
     } catch (err) {

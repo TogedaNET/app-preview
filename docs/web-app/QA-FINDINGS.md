@@ -985,11 +985,28 @@ that the caller owns the event, and none has a gate of its own. That follows CLA
 the UI may hide an action, but the backend decides — and the prod spec does document a **403
 Forbidden** on `updateChatPermission`, which is what a non-host should get.
 
-What is missing is evidence. Confirming it means calling the endpoint as a signed-in non-host,
-which changes a real event's settings, so QA could not do it: every run went to a stand-in
-backend. **If the backend does not enforce it, all three need a gate, not just the new one.**
-The reads in those routes already fetch the event, so a host check would cost nothing extra.
-For the owner to confirm against the backend, or a backend ticket.
+The 403 in the spec is **not** evidence, as an earlier note here implied: 238 of the spec's 242
+operations carry the identical response set, `getAllPosts` included, so it is generator
+boilerplate and says nothing about any one endpoint.
+
+Confirming it empirically needs a signed-in **non-host** call, and there is no test account —
+the `verify-jwt` QA patch only fools our own middleware, and the real backend would refuse a
+forged token. So this cannot be settled from here; it needs two test accounts or a word from
+whoever owns the backend.
+
+**Gated anyway (19 December), and `features/events/server/host-gate.ts` is the gate.** Delete
+and start/stop are **owner only** — iOS gates both on `isOwner` alone
+(`EventJoinRules.swift:199`), and a co-host falls through to the ordinary participant path, so a
+stricter or looser gate would both be wrong. Chat permissions reuses 3.5's
+`managesChatPermissions`, so the server and the ⋯ menu cannot disagree. A refusal is 404.
+
+Proven at runtime against a stub that answered **200 to every write**, so only the gate could
+refuse: a non-owner got 404 from all three and **the backend received no write at all**, the
+owner got 200 from all three and the writes arrived, and a co-host got 404 from delete.
+
+This protects our `/api` only — the backend stays reachable by the iOS app and by anyone holding
+a token — so the backend's own check still matters and 21.1 stays open until someone confirms
+it.
 
 **21.2 · The last conflict of the stage never came.** 3.5 expected `Menu.tsx`'s `ITEM` constant
 to collide with 2.5 and 3.1. It did not: both were already in the branch it was cut from, so its
