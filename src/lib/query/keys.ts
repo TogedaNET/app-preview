@@ -1,6 +1,7 @@
 // Every query key, so a read and the writes that change it name the same data (ARCHITECTURE §5).
 // Keys start with the domain and the id: invalidating `eventKeys.event(id)` reaches all of one event.
 import type { TicketCartItem } from "~/lib/api/types";
+import type { MemberTab } from "~/lib/app-api/types/clubs";
 
 export const eventKeys = {
   all: ["events"] as const,
@@ -40,6 +41,16 @@ export const clubKeys = {
   tierFees: (clubId: string, tierId: string) => [...clubKeys.club(clubId), "tiers", tierId, "fees"] as const,
   /** Who an admin removed and banned (ticket 3.4). 4.2's members screen reads the same key. */
   bans: (clubId: string) => [...clubKeys.club(clubId), "bans"] as const,
+
+  // The club's people (ticket 4.2). The members screen's Join Requests entry row and the page it
+  // leads to share one key, as the event side's pair do — which is what iOS gets from handing one
+  // ClubViewModel to both screens (`ClubJoinRequestsView.swift:12`).
+  people: (clubId: string) => [...clubKeys.club(clubId), "people"] as const,
+  /** Every members list at once, so one change can be applied to all of them. */
+  members: (clubId: string) => [...clubKeys.people(clubId), "members"] as const,
+  membersTab: (clubId: string, tab: MemberTab) => [...clubKeys.members(clubId), tab] as const,
+  membersSearch: (clubId: string, query: string) => [...clubKeys.members(clubId), "search", query] as const,
+  requests: (clubId: string) => [...clubKeys.people(clubId), "requests"] as const,
 };
 
 export const userKeys = {
