@@ -58,6 +58,13 @@ export const clubsService = (client: ApiClient) => ({
       }),
     ),
 
+  /** Every club subscription of the viewer, paged (iOS `MyMembershipsViewModel`). Takes no user id. */
+  getMySubscriptions: (query: OperationQuery<"getMySubscriptions">) =>
+    unwrap(
+      "getMySubscriptions",
+      client.GET("/clubs/my-subscriptions", { params: { query } }),
+    ),
+
   /** Server-computed checkout prices for the viewer, credit included. */
   getClubTierFees: (clubId: string, tierId: string) =>
     unwrap(

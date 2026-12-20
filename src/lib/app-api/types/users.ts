@@ -1,5 +1,15 @@
 import type { z } from "zod";
-import type { Badge, BadgeSupply, BadgeTask, BaseLocation, Club, MiniUser, Post, UserInfo } from "~/lib/api/types";
+import type {
+  Badge,
+  BadgeSupply,
+  BadgeTask,
+  BaseLocation,
+  Club,
+  ClubSubscriptionStatus,
+  MiniUser,
+  Post,
+  UserInfo,
+} from "~/lib/api/types";
 import type { changePasswordSchema, deleteAccountSchema, patchProfileSchema, privacySchema } from "../schemas/users";
 
 // Our own /api/users/me routes for the profile: the types both sides check against.
@@ -89,6 +99,30 @@ export type SavedEvent = Pick<Post, "id" | "title" | "status" | "participantsCou
 };
 
 export type SavedEventsResponse = PageResponse<SavedEvent>;
+
+/**
+ * One of the signed-in person's club subscriptions, cut to what the My Memberships row draws (iOS
+ * `MembershipRowView`): the club it belongs to and the five subscription fields the status pill
+ * reads. `id` is the subscription's own id — the row's key, and iOS's de-dup key, because the
+ * backend can answer with the same subscription twice (`MyMembershipsViewModel.appendPage`).
+ *
+ * `ClubSubscriptionDto`'s `tierId`, `creditBalance`, `creditCurrency` and `priceChangeStatus` stay
+ * on the server: the row shows none of them, and a credit balance is money.
+ */
+export type MyMembership = {
+  id: string;
+  clubId: string;
+  clubTitle: string;
+  clubImage?: string;
+  tierName: string;
+  status: ClubSubscriptionStatus;
+  cancelAtPeriodEnd?: boolean;
+  currentPeriodEnd?: string;
+  pendingTierId?: string;
+  pendingTierStartDate?: string;
+};
+
+export type MembershipsResponse = PageResponse<MyMembership>;
 
 // --- Edit profile (ticket 1.8) ---
 

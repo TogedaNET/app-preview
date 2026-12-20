@@ -123,6 +123,7 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["usersApi.getBlockedUsers", () => usersApi.getBlockedUsers(0, 15), "users/me/blocked", "GET"],
   ["usersApi.unblockUser", () => usersApi.unblockUser("US1"), "users/me/blocked/[userId]", "DELETE"],
   ["usersApi.getSavedEvents", () => usersApi.getSavedEvents(0, 15), "users/me/saved", "GET"],
+  ["usersApi.getMemberships", () => usersApi.getMemberships(0, 30), "users/me/memberships", "GET"],
   ["usersApi.deleteAccount", () => usersApi.deleteAccount({ confirmation: "Martin Delete", feedback: "" }), "users/me/delete", "POST", { confirmation: "Martin Delete", feedback: "" }],
   ["usersApi.saveProfileEdits", () => usersApi.saveProfileEdits(profileEdits), "users/me", "PATCH", profileEdits],
   // Somebody else's profile (ticket 1.9)
