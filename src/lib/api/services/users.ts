@@ -148,6 +148,17 @@ export const usersService = (client: ApiClient) => ({
       client.GET("/users/mutualFriends/post/{postId}", { params: { path: { postId }, query } }),
     ),
 
+  /**
+   * Friends you have in common with a club's members. The club page wants only the number, from
+   * `listCount` on page 0 at size 1 (iOS `ClubViewModel.fetchMutualClubMembersCount`); 4.2's
+   * Mutual tab reads the rows.
+   */
+  getMutualFriendsInClub: (clubId: string, query: OperationQuery<"getMutualFriendsInClub">) =>
+    unwrap(
+      "getMutualFriendsInClub",
+      client.GET("/users/mutualFriends/club/{clubId}", { params: { path: { clubId }, query } }),
+    ),
+
   // --- Reputation: the reviews a person received (ticket 3.6) ---
 
   /**
