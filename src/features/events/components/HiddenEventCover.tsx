@@ -25,8 +25,12 @@ export function HiddenEventCover({ eventId, onRevealed }: { eventId: string; onR
     setBusy(true);
     const answer = await eventsApi.hideEvent(eventId, false);
     setBusy(false);
-    if (answer.ok) onRevealed();
-    else setFailed(failureMessage(answer, "Couldn't bring the event back."));
+    // The cover comes down only on a true answer, for the same reason it went up on one.
+    if (answer.ok && answer.data.success) onRevealed();
+    else
+      setFailed(
+        answer.ok ? "Couldn't bring the event back." : failureMessage(answer, "Couldn't bring the event back."),
+      );
   }
 
   if (!mounted) return null;

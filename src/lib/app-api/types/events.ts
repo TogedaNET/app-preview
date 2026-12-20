@@ -145,6 +145,13 @@ export type EventParticipantsResponse = { items: ParticipantRow[]; lastPage: boo
 export type EventJoinRequestsResponse = { items: JoinRequestRow[]; lastPage: boolean };
 export type EventWaitlistResponse = { items: PersonRowData[]; lastPage: boolean };
 
+/**
+ * Hiding or revealing an event. The backend's own flag is forwarded rather than assumed: iOS acts
+ * only when it is true (`EventView.swift:623, 296`). `SuccessResponse` cannot carry it — its
+ * `success` is the literal `true`.
+ */
+export type HideEventResponse = { success: boolean };
+
 /** What a check-in answers: that participant's row as the server now has it. */
 export type ParticipantRowResponse = ParticipantRow;
 

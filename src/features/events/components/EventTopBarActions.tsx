@@ -53,8 +53,10 @@ export function EventTopBarActions({
 
   async function hide() {
     const answer = await eventsApi.hideEvent(eventId, true);
-    if (answer.ok) setHidden(true);
-    else setFailed(failureMessage(answer, "Couldn't hide the event."));
+    // Only a true answer raises the cover, as iOS does: a 200 can carry `success: false`, and a
+    // cover over an event that is still in the feed would be a lie.
+    if (answer.ok && answer.data.success) setHidden(true);
+    else setFailed(answer.ok ? "Couldn't hide the event." : failureMessage(answer, "Couldn't hide the event."));
   }
 
   const participating = event.currentUserStatus === "PARTICIPATING";

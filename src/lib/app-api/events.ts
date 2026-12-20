@@ -1,7 +1,7 @@
 // The viewer's status in an event, tickets, payment and host actions. One function per route; safe for client components.
 import { call, postJson, q } from "./core";
 import type { SuccessResponse } from "./types/common";
-import type { ChatPermissionsRequest, ConfirmArrivalRequest, ConfirmArrivalResponse, EventHostRequest, EventStatusResponse, EventTicketsResponse, PaymentSheetResponse, PostFeesResponse, ReleaseHoldResponse, TicketCartFeesResponse, TicketCartRequest } from "./types/events";
+import type { ChatPermissionsRequest, ConfirmArrivalRequest, ConfirmArrivalResponse, EventHostRequest, EventStatusResponse, EventTicketsResponse, HideEventResponse, PaymentSheetResponse, PostFeesResponse, ReleaseHoldResponse, TicketCartFeesResponse, TicketCartRequest } from "./types/events";
 
 const event = (postId: string) => `/api/events/${q(postId)}`;
 
@@ -51,7 +51,7 @@ export const eventsApi = {
 
   /** Keeps the event out of this person's feed, or puts it back (iOS's Hide and its Undo). */
   hideEvent: (postId: string, hide: boolean) =>
-    call<SuccessResponse>(`${event(postId)}/hide`, postJson({ hide })),
+    call<HideEventResponse>(`${event(postId)}/hide`, postJson({ hide })),
 
   /** The ended event's chat permissions. Send only the fields that changed (ticket 3.5, R9). */
   updateChatPermissions: ({ postId, ...body }: ChatPermissionsRequest) =>

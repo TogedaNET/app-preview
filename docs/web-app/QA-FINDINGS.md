@@ -1013,3 +1013,55 @@ to collide with 2.5 and 3.1. It did not: both were already in the branch it was 
 `MenuItem.tone` landed on top of them. **A ticket cut from the integration branch, rather than
 from the stage's base, mostly merges clean** — which is the argument for integrating as each
 ticket lands instead of at the end of a stage.
+
+## 22 · The bug sweep after Stage 3 — 20 December
+
+**22.1 · `POST /api/events/[eventId]/hide` threw away the backend's answer and always said it
+worked.** The route called `hideOrRevealPost` and returned `NextResponse.json<SuccessResponse>({
+success: true })` without looking at what came back — and `SuccessResponse` is `{ success: true }`,
+the literal, so the type made the mistake structural rather than catching it. The spec answers this
+operation with `SuccessDto`, whose `success` is an ordinary boolean, so a 200 may well carry
+`false`. Both callers (`EventTopBarActions`, `HiddenEventCover`) checked only `answer.ok`, so a
+refused hide raised the hidden cover over an event that was still in the feed, and a refused undo
+left the cover up with no way to tell.
+
+iOS acts only on a true answer (`EventView.swift:623, 296`). **2.5 built the same route on the
+Stage 2 branch and got this right** — it forwards `result.success` and `useHideEvent` checks it —
+so the two branches disagreed on the same file, and the one with the event page had the bug.
+
+Fixed here: `HideEventResponse = { success: boolean }`, the route forwards the flag, and both
+callers move the cover only on a true answer. Proven against a stub answering `success: false` to
+`isHide=true` and `success: true` to the undo: the route now answers `{"success":false}` where it
+used to answer `{"success":true}`.
+
+**22.2 · Four shared files where Stage 3's version silently drops what Stage 2 needs.** Both stages
+were cut from the same base and both changed 30 of the same files. In four of them, taking Stage 3's
+side at merge time would delete working Stage 2 behaviour, and nothing would fail to compile:
+
+| File | Stage 2 has | Stage 3 has | A merge must |
+|---|---|---|---|
+| `lib/query/paged-list.ts` | `duplicatePage`, which `useFeeds` reads twice — `TRENDING` reorders events between pages, so a whole page of repeats is normal and the feed must chase the next one (2.1) | `total`, for the banned list's "N banned" (3.4) | keep **both** fields |
+| `features/event-join/hooks/prepare.ts` | a nullable overload, so a feed card — which has only an id — gets `null` instead of a sheet built from nothing (2.1) | the non-null signature only | keep the overload |
+| `components/ui/RadioGroup.tsx` | `{id, label}` options, an error line, a hideable legend (2.5) | generic `T`, `labels`/`descriptions` records, `disabled` (3.5) | one component covering both |
+| `app/api/events/[eventId]/hide/route.ts` | the correct flag forwarding | 22.1, now fixed | keep either, they now agree |
+
+`paged-list.ts` and `prepare.ts` are the dangerous pair: both are a **silent loss of behaviour**, in
+the class that `local.ts` (20.1) and the duplicated storage clear (20.2) already belong to. Three
+occurrences now, so it is the stage-integration failure mode, not bad luck: **when two tickets touch
+one shared file, the second one's merge needs the first one's callers read, not just a clean
+`git merge`.**
+
+**22.3 · `/notifications` is the last signed-in page that does not turn a visitor away.** Every other
+destination in `(main)` now redirects — `/search`, `/messages`, `/profile`, `/settings/*`, the event
+and club sub-pages all answer 307 to `/login?returnTo=…`. `/notifications` answers 200 with its
+"coming to the web" stub on both stage branches. It shows no data, so nothing leaks today; the point
+is that **6.2 will build on a page that has no guard**, which is how 17.1 happened. One line of
+`requireSession("/notifications")` closes it, and it belongs to whichever ticket next touches that
+file.
+
+**22.4 · The lint cache ghost is reproducible.** 20.3 recorded that `next lint` keeps reporting
+"cannot be resolved" errors after the real parse error is fixed. It happened again here, from a
+genuine missing import in `lib/app-api/events.ts`: after the import was added, `tsc --noEmit` and
+plain `eslint` on the two files were both clean while `npm run check` still failed on them.
+`rm -rf .next tsconfig.tsbuildinfo node_modules/.cache` cleared it. **Treat a `next lint` error that
+`npx eslint <file>` does not reproduce as a stale cache, not as a real finding.**
