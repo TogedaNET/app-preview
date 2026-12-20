@@ -98,6 +98,7 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["participationApi.leave club", () => participationApi.leave({ type: "club", id: "CL1" }), "clubs/[clubId]/leave", "POST"],
   ["participationApi.cancelJoin club", () => participationApi.cancelJoin({ type: "club", id: "CL1" }), "clubs/[clubId]/cancel-join", "POST"],
 
+  ["clubsApi.getClubEvents", () => clubsApi.getClubEvents("CL1", 0, 15), "clubs/[clubId]/events", "GET"],
   ["clubsApi.getClubStatus", () => clubsApi.getClubStatus("CL1"), "clubs/[clubId]/status", "GET"],
   ["clubsApi.getClubMembership", () => clubsApi.getClubMembership("CL1"), "clubs/[clubId]/membership", "GET"],
   ["clubsApi.getClubTierFees", () => clubsApi.getClubTierFees("CL1", "TI1"), "clubs/[clubId]/tiers/[tierId]/fees", "GET"],

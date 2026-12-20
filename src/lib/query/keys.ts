@@ -40,6 +40,8 @@ export const clubKeys = {
   tierFees: (clubId: string, tierId: string) => [...clubKeys.club(clubId), "tiers", tierId, "fees"] as const,
   /** Who an admin removed and banned (ticket 3.4). 4.2's members screen reads the same key. */
   bans: (clubId: string) => [...clubKeys.club(clubId), "bans"] as const,
+  /** The club's own events, paged (ticket 4.4). The club page's strip is a server read, not a query. */
+  eventsPaged: (clubId: string) => [...clubKeys.club(clubId), "events", "paged"] as const,
 };
 
 export const userKeys = {
