@@ -1065,3 +1065,48 @@ genuine missing import in `lib/app-api/events.ts`: after the import was added, `
 plain `eslint` on the two files were both clean while `npm run check` still failed on them.
 `rm -rf .next tsconfig.tsbuildinfo node_modules/.cache` cleared it. **Treat a `next lint` error that
 `npx eslint <file>` does not reproduce as a stale cache, not as a real finding.**
+
+## 23 · The `success` flag, measured — 20 December
+
+Ticket 4.1 found `POST /api/clubs/[clubId]/join` ending in a hardcoded `{ success: true }`, the same
+shape as 22.1, and asked whoever closes Stage 4 to fix it. It is worth more than a one-line fix,
+because the pattern is systemic and the interesting part is **which instances matter**.
+
+**The count.** 34 route handlers answer `{ success: true }` while calling a backend operation whose
+200 is `SuccessDto` — a schema whose `success` is an ordinary boolean. Every one of them tells the
+browser the action worked without reading what came back. The list is reproducible: map each
+route's `api.<tag>.<fn>()` call to the `unwrap("<operationId>", …)` in `src/lib/api/services/`, then
+look that operationId's 200 schema up in `openapi/openapi.yaml`.
+
+**The contract allowing `false` is not evidence that `false` happens** — that was the mistake 21.1
+made with the boilerplate 403. iOS is the evidence, and it is specific: `APIClient` unwraps the flag
+with `processResponse { try $0.ok.body.json.success }` into a `Bool?` in **80** functions, and the
+view layer then branches on it with `if response { … }`. A flag that were always true would not be
+worth 80 unwraps.
+
+But only about **11** of those 80 have a call site that actually branches on the result.
+`hideorRevealEvent` is one of them, with two call sites — `EventView.swift:620-626` for the hide and
+`:296-300` for the undo — which is what makes 22.1 a real bug and not a theoretical one.
+
+**So the actionable set is small.** Of the 11, these have a web route today that ignores the flag:
+
+| Route | Operation | iOS branches in |
+|---|---|---|
+| `events/[eventId]/no-shows/route.ts` | `applyNoShows` | the no-show sheet |
+| `users/[userId]/block/route.ts` | `blockUser` | the block action |
+| `users/me/delete/route.ts` | `deleteUser` | delete account |
+| `events/[eventId]/participants/[userId]/status/route.ts` | `updateParticipantLocationStatus` | arrival status |
+
+The rest of the 11 are not reachable here: `giveUserRole` and `sendEmailToUser` are staff tools,
+`editMessage`, `patchGroupChat` and `leaveGroupPostClubChatRoom` wait for Stage 7, and `report` is
+2.5's, on the Stage 2 branch.
+
+**Club join is not in that set.** iOS's `joinClub` unwraps the flag and its caller does *not* branch
+on it, so the web matches iOS today. 4.1 is right that it is the same shape, and right that it is
+mild: the page's own re-read puts the button back to **Join**, so a refused join reads as a button
+that did nothing rather than as a wrong state. Worth fixing with the four above, not before them.
+
+**Where the fix belongs.** All 34 routes are on the Stage 1 base, so they are identical on all four
+stage branches. Fixing them on one stage branch would make 22.2's divergence problem worse — four
+copies of a shared file, diverging. **This is a pass to run once on the Stage 1 base, before the
+stages are combined**, not a repair to fold into a club ticket.
