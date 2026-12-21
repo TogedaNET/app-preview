@@ -52,7 +52,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | 1.3 | `media` | M | 0.3 | | Photo picker, cropper, resize and re-encode, presigned upload, image viewer |
 | 1.4 | `places` | M | 0.4 | | Google Maps/Places loader, city search, reverse geocode |
 | 1.5 | `onboarding` | L | 1.1, 1.3, 1.4, B4 | | Profile completion steps → `addBasicInfo` |
-| 1.6 | `account-block` | M | 1.1, 0.9 | | Blocked cover, case status, appeal |
+| 1.6 | `account-block` | M | 0.9 | | Blocked cover, case status, appeal |
 | 1.7 | `my-profile` | M | 1.5 | | The Profile tab |
 | 1.8 | `edit-profile` | M | 1.7 | | Edit profile, birthday once, socials, email updates |
 | 1.9 | `user-profile` | M | 1.7 | | `/user/[id]` with friendship actions, privacy states, block and report entry |
@@ -116,7 +116,7 @@ Tickets marked *delta* start from that code and port what iOS does differently.
 | B3 | Web push | Store web-push subscriptions per user and device, and send with VAPID next to APNs and FCM. |
 | B4 | A WEB platform value | `deviceType` (`UserDto`, `addDeviceTokenForUser`) and `/app/config?platform` accept only `IOS` and `ANDROID`. |
 | B5 | Stripe Connect from the web | `getOnboardingLink` takes only `accountId`, so the backend picks the return and refresh URLs. Web onboarding needs them to point back to `app.togeda.net/settings/wallet`. |
-| B6 | Device blocking on the web | iOS proves the device with DeviceCheck and Android with Play Integrity. Define what a web client sends, or confirm it's exempt while `deviceBlocking.enabled` is on. |
+| B6 | Device blocking on the web | iOS proves the device with DeviceCheck and Android with Play Integrity. **Decided 2026-12-21: option A.** The web is exempt from the device wall, and account bans apply as everywhere. The web's server sends `X-Togeda-Web-Key` (a server-only env var) and the visitor's IP in `X-Forwarded-For` (only the address its host sets) on every backend call, as soon as the backend hands over the key. The backend ships the key check before 1.1. |
 | B7 | Sign-in endpoints the web can use | So the web can sign in and refresh through the backend as iOS does, with its ban checks: `/cognito/login` and `/cognito/refreshToken` take the password and refresh token in a POST body instead of the query string (URLs land in access logs), and an unconfirmed account answers with an error code instead of only the text "user is not confirmed" (iOS matches the text, `LoginView.swift:157`). Until then the web signs in with Cognito directly (decided 2026-12-03, ticket 0.2). |
 
 ## Not on the web
@@ -445,7 +445,7 @@ The `/onboarding` steps, in iOS order. Each step is a page of one flow with a pr
   - refresh status with a countdown
   - it leaves only when the case is active again
 - The case is kept in an httpOnly cookie, so it survives sign-out, as iOS keeps it in the keychain.
-- **Endpoints:** `fetchBlockCase`, `appeal`; `submitDeviceCheckToken` depends on B6.
+- **Endpoints:** `fetchBlockCase`, `appeal`. Never `submitDeviceCheckToken`: the web is exempt from the device wall (B6, decided 2026-12-21), so 1.6 doesn't wait for 1.1.
 - **iOS:** `Components/Sheets/BlockedDeviceView.swift`, `AuthService.handleBlock`, `android-handoff/device-block/`.
 
 ### 1.7 · My profile · `my-profile`

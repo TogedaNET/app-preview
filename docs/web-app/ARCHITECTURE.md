@@ -256,6 +256,7 @@ Built in Stage 0.2, `session-cookies` (spec and decisions: `ios-port/session-coo
 - Any backend 403 with a `caseId` and an `errorCode` other than `BANNED_FROM_EVENT`/`BANNED_FROM_CLUB` is an account or device block.
 - The route answers `{ code, caseId }`. The client signs out and goes to `/blocked`, which shows the case and the appeal form, as iOS's `BlockedDeviceView` does.
 - Event and club bans show the Removed state in place.
+- **The device wall (B6, decided 2026-12-21):** the web takes no part in it and never sends device headers; account bans reach it as everywhere. The web's server sends `X-Togeda-Web-Key` (a server-only env var, never logged) and the visitor's IP in `X-Forwarded-For` on every backend call, so the backend can tell web traffic apart and keep its per-IP limits per visitor. The IP is only the address the host sets, never a chain the browser sent.
 
 ## 5. Data layer
 

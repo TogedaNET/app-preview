@@ -81,8 +81,9 @@ Without Claude Code, follow the same steps by hand. The skill's checklists are i
 | 1.1 `auth-pages` | when backend ticket B7 is on prod. If it isn't, ask the owner whether to wait or build on today's sign-in. |
 | 1.2 `apple-sign-in` | after 1.1, once B1 is done and there's an Apple Services ID |
 | 1.5 `onboarding` | after 1.1, 1.3 and 1.4 (only the device type waits on B4) |
-| 1.6 `account-block` | after 1.1 |
+| 1.6 `account-block` | now: backend ticket B6 is decided, and it needs only `fetchBlockCase` and `appeal`, already on prod |
 | 1.7 `my-profile` | after 1.5 |
+| B6: the web key and the visitor's IP (a small change, not a ticket) | as soon as the owner passes on the key from the backend. First check how the host reports the visitor's real IP (ARCHITECTURE §4, Blocks). |
 | 1.8 `edit-profile`, 1.9 `user-profile`, 1.10 `settings` | after 1.7; these three can run side by side |
 
 **Working on tickets in parallel:**
