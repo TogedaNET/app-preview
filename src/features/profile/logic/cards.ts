@@ -5,7 +5,7 @@
 // Every optional field goes through `given`, because the backend sends an explicit `null` where the
 // spec says the field may be absent: `=== undefined` let a null through and the strips on /profile
 // drew "3/null" where a participant count belongs.
-import { given } from "~/features/feed/logic/dto";
+import { given } from "~/lib/dto/given";
 import type { Club, Post } from "~/lib/api/types";
 import type { ClubCardData, EventCardData } from "~/lib/app-api/types/users";
 

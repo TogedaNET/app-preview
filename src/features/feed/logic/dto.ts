@@ -1,23 +1,13 @@
 // Shaping a backend event, club or activity down to what a feed card draws, so the rest of the DTO
 // never leaves the server (web-rules rule 6). Pure, and tested: the privacy rules below are the
 // reason this file exists, and a rule only a route enforces is a rule nobody can check.
+import { given } from "~/lib/dto/given";
 import type { Activity, Club, MiniUser, Post } from "~/lib/api/types";
 import type { ClubStatusResponse } from "~/lib/app-api/types/clubs";
 import type { FeedActivity, FeedClub, FeedEvent, FeedPerson } from "~/lib/app-api/types/feed";
 import { currencySymbol, formatPriceRange } from "~/lib/format/money";
 import { locationCityAndCountry } from "~/lib/format/text";
 import { directionsAllowed, memberCountLabel } from "./cards";
-
-/**
- * Whether the backend really sent this field. The spec marks `maximumPeople`, `fromDate` and
- * `toDate` optional, but the backend sends an explicit `null` for each of them — four of five
- * events in the test data have `"maximumPeople": null` — and a `null` passed on as if it were a
- * number draws "3/null" on the card and 1 Jan 1970 as the date. Checked against the real answers
- * on 2026-12-18.
- */
-export function given<T>(value: T | null | undefined): value is T {
-  return value !== undefined && value !== null;
-}
 
 /** A person as a card shows them: their name, their first photo, and the role that earns a seal. */
 function toPerson(user: MiniUser, { withRole = false } = {}): FeedPerson {

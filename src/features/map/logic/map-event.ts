@@ -1,6 +1,6 @@
 // Shaping a backend event down to its pin and preview card, so the rest of the DTO never leaves the
 // server (web-rules rule 6), and so an ask-to-join event's exact spot never leaves it at all.
-import { given } from "~/features/feed/logic/dto";
+import { given } from "~/lib/dto/given";
 import type { Post } from "~/lib/api/types";
 import type { MapEvent } from "~/lib/app-api/types/map";
 import { currencySymbol } from "~/lib/format/money";

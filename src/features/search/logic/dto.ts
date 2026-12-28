@@ -1,7 +1,7 @@
 // Shaping a backend person, event or club down to what search sends the browser, so the rest of the
 // DTO never leaves the server (web-rules rule 6). Pure, and tested: the narrowing below is the
 // reason this file exists, and a rule only a route enforces is a rule nobody can check.
-import { given } from "~/features/feed/logic/dto";
+import { given } from "~/lib/dto/given";
 import type { Club, MiniUser, Post, UserInfo } from "~/lib/api/types";
 import type { RecentSnapshot, SearchPerson } from "~/lib/app-api/types/search";
 
