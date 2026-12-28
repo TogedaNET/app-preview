@@ -12,6 +12,7 @@ import { type FeedSearch, feedApi } from "~/lib/app-api/feed";
 import { mediaApi } from "~/lib/app-api/media";
 import { bansApi } from "~/lib/app-api/moderation";
 import { participationApi } from "~/lib/app-api/participation";
+import { linksApi } from "~/lib/app-api/links";
 import { mapApi } from "~/lib/app-api/map";
 import { placesApi } from "~/lib/app-api/places";
 import { reportsApi } from "~/lib/app-api/reports";
@@ -125,6 +126,15 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
 
   // The map's region search (ticket 2.7).
   ["mapApi.events", () => mapApi.events({ region: REGION, page: 0, size: 30 }), "map/events", "GET"],
+
+  // Which of an author's links lead off Togeda (ticket 5.3).
+  [
+    "linksApi.checkOffPlatform",
+    () => linksApi.checkOffPlatform({ links: ["https://t.me/abc"] }),
+    "links/off-platform",
+    "POST",
+    { links: ["https://t.me/abc"] },
+  ],
 
   ["uploadsApi.uploadPhoto", () => uploadsApi.uploadPhoto(new FormData()), "uploads/presign", "POST"],
   ["mediaApi.photo", () => mediaApi.photo(PHOTO_URL), "media/photo", "GET"],

@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Button } from "~/components/ui/Button";
-import { Card } from "~/components/ui/Card";
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { Icon } from "~/components/ui/Icon";
 import { type Notice, NoticeList } from "~/components/ui/NoticeList";
 import { PageHeader } from "~/components/ui/PageHeader";
 import { Sheet } from "~/components/ui/Sheet";
 import { type OffPlatformCategory, categorySubtitle } from "../logic/off-platform";
+import { TeamNote } from "./TeamNote";
 
 /** iOS OffPlatformLinkSheet.notices, verbatim. */
 const NOTICES: readonly Notice[] = [
@@ -41,30 +41,6 @@ const NOTICES: readonly Notice[] = [
     message: "If something goes wrong there, we can't help.",
   },
 ];
-
-/** iOS OffPlatformTeamNote, the visitor's ending. */
-function TeamNote() {
-  return (
-    <Card padding="md" className="flex flex-col gap-2.5">
-      <p className="text-sm font-semibold text-fg">A note from us</p>
-      <div className="flex flex-col gap-2 text-sm text-fg-muted">
-        <p>We&apos;re not trying to keep you online. We&apos;re trying to get you out there.</p>
-        <p>
-          Togeda is for finding people who love what you love, and actually meeting them: on a morning
-          run, over a board game, at a dinner for six.
-        </p>
-        <p>
-          When a group moves to an outside chat, it often becomes one more feed to scroll. If you do go,
-          we hope it still ends with real people, face to face. That&apos;s the part that matters to us.
-        </p>
-      </div>
-      <p className="flex items-center gap-1.5 pt-0.5 text-xs font-semibold text-fg">
-        <Icon name="heart" className="h-4 w-4 text-pink-400" />
-        The Togeda team
-      </p>
-    </Card>
-  );
-}
 
 /**
  * What a flagged link opens instead of the link: where it leads, why that is risky, and a way to go
@@ -105,7 +81,7 @@ export function OffPlatformLinkSheet({
           <p className="text-center text-sm text-fg-muted">{categorySubtitle(category)}</p>
         </div>
         <NoticeList notices={NOTICES} />
-        <TeamNote />
+        <TeamNote reader="visitor" />
         {/*
           A button, not a link: a link here would be caught by the guard again and reopen this sheet.
         */}

@@ -129,27 +129,99 @@ export function linkMatches(text: string): LinkMatch[] {
 }
 
 /**
- * The flagged links in free text (a description, a bio, a chat message), once per domain, in text
- * order. Covers bare URLs and `[label](url)` targets, custom schemes included
- * (iOS `offPlatformLinks(in:)`).
+ * Everything in free text that might be a link, in text order: bare URLs and `[label](url)` targets,
+ * custom schemes included (iOS `offPlatformLinks(in:)`, which reads `detectLinks` and
+ * `markdownLinkTargetRegex`). Needs no rules, so the browser can work out what to ask about
+ * without the list (ticket 5.3).
+ *
+ * Deliberately not the same scan as `textSpans`: iOS has two of these too, and this one is the
+ * looser of the pair — it catches a `](url)` with no `[label]` in front of it, which a reader's
+ * markdown parser would never pair up.
  */
-export function offPlatformLinks(text: string, links: OffPlatformLinks): OffPlatformMatch[] {
+export function linkCandidates(text: string): { at: number; raw: string }[] {
   if (text === "") return [];
   const candidates: { at: number; raw: string }[] = linkMatches(text).map((m) => ({ at: m.at, raw: m.raw }));
   for (const m of [...text.matchAll(MARKDOWN_TARGET)]) {
     const target = m[1];
     if (target !== undefined) candidates.push({ at: m.index + 2, raw: target });
   }
+  return candidates.sort((a, b) => a.at - b.at);
+}
 
+/**
+ * The matches, each domain once, in the order they first appear (iOS `offPlatformLinks(in:)`'s
+ * `seen` filter). The author's note and a reader's text share it, so the two cannot drift apart.
+ */
+export function uniqueByDomain(matches: readonly (OffPlatformMatch | null)[]): OffPlatformMatch[] {
   const seen = new Set<string>();
-  return candidates
-    .sort((a, b) => a.at - b.at)
-    .flatMap((candidate) => {
-      const match = offPlatformLink(candidate.raw, links);
-      if (!match || seen.has(match.domain)) return [];
-      seen.add(match.domain);
-      return [match];
-    });
+  return matches.flatMap((match) => {
+    if (!match || seen.has(match.domain)) return [];
+    seen.add(match.domain);
+    return [match];
+  });
+}
+
+/**
+ * The flagged links in free text (a description, a bio, a chat message), once per domain, in text
+ * order. Covers bare URLs and `[label](url)` targets, custom schemes included
+ * (iOS `offPlatformLinks(in:)`).
+ */
+export function offPlatformLinks(text: string, links: OffPlatformLinks): OffPlatformMatch[] {
+  return uniqueByDomain(linkCandidates(text).map((candidate) => offPlatformLink(candidate.raw, links)));
+}
+
+/** A markdown link: the label a reader sees, and the target it really goes to. */
+const MARKDOWN_LINK_PARTS = /\[([^\]]*)\]\(([^)\s]+)\)/g;
+
+/**
+ * One piece of free text that stands for a link: where it sits in the source, the text a reader
+ * sees, and the address it claims to go to (iOS `attributedDescription`'s
+ * `markdownLinkParseRegex` plus `detectLinks`).
+ *
+ * A reader turns these into segments and an author into rows, so both read one text the same way.
+ */
+export type TextSpan = {
+  at: number;
+  end: number;
+  /** What a reader sees: a markdown link's label, or the URL exactly as it is written. */
+  text: string;
+  /** Where it claims to go: a markdown link's target, or the URL exactly as it is written. */
+  target: string;
+  /** `[label](target)`, rather than a URL sitting on its own in the text. */
+  markdown: boolean;
+};
+
+/**
+ * The link-shaped pieces of `source`, in text order, with overlaps resolved the way a reader walks
+ * them: a span that starts inside one already taken is dropped.
+ */
+export function textSpans(source: string): TextSpan[] {
+  if (source === "") return [];
+
+  const all: TextSpan[] = [
+    ...[...source.matchAll(MARKDOWN_LINK_PARTS)].flatMap<TextSpan>((m) => {
+      const [whole, label, target] = m;
+      return label === undefined || target === undefined
+        ? []
+        : [{ at: m.index, end: m.index + whole.length, text: label, target, markdown: true }];
+    }),
+    ...linkMatches(source).map<TextSpan>((m) => ({
+      at: m.at,
+      end: m.end,
+      text: m.raw,
+      target: m.raw,
+      markdown: false,
+    })),
+  ].sort((a, b) => a.at - b.at);
+
+  const spans: TextSpan[] = [];
+  let cursor = 0;
+  for (const span of all) {
+    if (span.at < cursor) continue;
+    spans.push(span);
+    cursor = span.end;
+  }
+  return spans;
 }
 
 /** The kind of link, listed under "In your text" in the author's Details sheet. */

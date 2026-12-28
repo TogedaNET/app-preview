@@ -1,5 +1,6 @@
 // Pure rules for the Edit Profile screen (ticket 1.8). No React, no server imports, so every rule
 // below is testable on its own.
+import { unwrapTypedLinks } from "~/features/links/logic/editor";
 import type { Schemas } from "~/lib/api/types";
 import {
   MAX_OCCUPATION_LENGTH,
@@ -182,4 +183,17 @@ export function interestsSummary(interests: ReadonlyArray<{ name: string; icon: 
     .slice(0, 3)
     .map((interest) => `${interest.icon} ${interest.name}`)
     .join(" ");
+}
+
+/**
+ * The profile as the Bio field shows it: a link the author typed appears as the plain URL it is,
+ * not as the markdown that wraps it (`features/links/logic/editor.ts` explains why). The form uses
+ * this for both the draft and the unchanged-text baseline, so opening the screen never looks like
+ * an edit.
+ */
+export function seedBio(profile: EditableProfile): EditableProfile {
+  const bio = profile.details.bio;
+  if (bio === null || bio === undefined) return profile;
+  const unwrapped = unwrapTypedLinks(bio);
+  return unwrapped === bio ? profile : { ...profile, details: { ...profile.details, bio: unwrapped } };
 }

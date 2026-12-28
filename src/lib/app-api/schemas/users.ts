@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_DESCRIPTION } from "~/lib/validation/description";
 import { isAcceptablePassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PASSWORD_RULES_MESSAGE } from "~/lib/validation/password";
 import { isPhotoUrl } from "~/lib/media/photos";
 import {
@@ -128,7 +129,6 @@ const locationText = (max: number) =>
 
 /** The spec gives these no `maxLength`, so the bounds are ours: long enough to be generous, short
  * enough that no field is unbounded (web-rules.md rule 2). */
-export const MAX_BIO_LENGTH = 2000;
 export const MAX_SOCIAL_HANDLE_LENGTH = 100;
 export const MAX_LINKEDIN_URL_LENGTH = 2048;
 export const MAX_ABOUT_FACT_LENGTH = 100;
@@ -156,7 +156,7 @@ export function isHttpUrl(raw: string): boolean {
 
 /** iOS's `UserExtraDetailsDto`. Every field is optional and clearable. */
 const userDetailsSchema = z.object({
-  bio: clearableText(MAX_BIO_LENGTH),
+  bio: clearableText(MAX_DESCRIPTION),
   education: clearableText(MAX_ABOUT_FACT_LENGTH),
   personalityType: clearableText(MAX_ABOUT_FACT_LENGTH),
   workout: clearableText(MAX_ABOUT_FACT_LENGTH),

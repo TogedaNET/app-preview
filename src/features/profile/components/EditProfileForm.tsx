@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { Field } from "~/components/ui/Field";
 import { OccupationField } from "~/components/entity/OccupationField";
-import { TextArea } from "~/components/ui/TextArea";
 import { TopBar } from "~/components/layout/TopBar";
 import { PageContainer } from "~/components/layout/PageContainer";
 import { PhotoPicker } from "~/features/media/components/PhotoPicker";
@@ -20,12 +19,13 @@ import { heightLabel } from "~/lib/format/numbers";
 import { PHOTO_BUCKETS } from "~/lib/media/photos";
 import { linkedinUrlToName } from "../logic/socials";
 import { MAX_PHOTOS } from "~/lib/validation/profile";
-import { MAX_BIO_LENGTH } from "~/lib/app-api/schemas/users";
+import { DescriptionEditor } from "~/features/links/components/DescriptionEditor";
 import {
   canSave,
   fieldIssues,
   interestsSummary,
   sameProfile,
+  seedBio,
   trimOnSave,
   type EditableProfile,
   type FieldIssue,
@@ -87,7 +87,11 @@ export function EditProfileForm({
 }) {
   const router = useRouter();
   const photos = usePhotoSlots(PHOTO_BUCKETS.profile);
-  const [draft, setDraft] = useState(initial);
+  // A link the author typed is shown as the plain URL it is, not as the markdown wrapping it
+  // (`features/links/logic/editor.ts`). Both the draft and the baseline are unwrapped, so a bio
+  // nobody has touched is not dirty.
+  const seeded = useMemo(() => seedBio(initial), [initial]);
+  const [draft, setDraft] = useState(seeded);
   const [showError, setShowError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,8 +111,8 @@ export function EditProfileForm({
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const issues = fieldIssues(draft);
   const has = (issue: FieldIssue) => showError && issues.includes(issue);
-  const dirty = !sameProfile(draft, initial) || photos.changed;
-  const saveable = canSave(draft, initial) || (issues.length === 0 && photos.changed);
+  const dirty = !sameProfile(draft, seeded) || photos.changed;
+  const saveable = canSave(draft, seeded) || (issues.length === 0 && photos.changed);
 
   /**
    * A reload or a tab close is the browser's to confirm, not ours: `beforeunload` is the only hook
@@ -271,15 +275,13 @@ export function EditProfileForm({
             ) : (
               <EditLinkRow label="Birthday" href="/profile/edit/birthday" icon="cake" />
             )}
-            <TextArea
+            <DescriptionEditor
               label="Bio"
               placeholder="Bio"
               rows={4}
-              maxLength={MAX_BIO_LENGTH}
-              showCount
               value={draft.details.bio ?? ""}
               disabled={saving}
-              onChange={(event) => detail({ bio: event.target.value === "" ? null : event.target.value })}
+              onChange={(bio) => detail({ bio: bio === "" ? null : bio })}
             />
           </EditSection>
 

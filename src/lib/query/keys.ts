@@ -142,3 +142,12 @@ export const searchKeys = {
   people: (query: string) => [...searchKeys.all, "people", query] as const,
   clubs: (query: string) => [...searchKeys.all, "clubs", query] as const,
 };
+
+/** Links inside what somebody is writing (ticket 5.3). The key is the set of links asked about: a
+ * candidate list is not a keystroke, so the same text never asks twice, and deleting a link and
+ * typing it back costs nothing. */
+export const linkKeys = {
+  all: ["links"] as const,
+  /** Which of these links lead off Togeda. */
+  offPlatform: (links: readonly string[]) => [...linkKeys.all, "off-platform", links] as const,
+};

@@ -1294,3 +1294,29 @@ and exercised on `/settings/privacy`. What is unverified is this page.
 A populated request row, and with it the `expiration` fix from 25.1, still needs
 a **second** account to ask to join. One account cannot request to join its own
 club.
+
+## 27 · A link holding a `)` arrives broken from the phone — 28 December
+
+Found while building **5.3** (the description editor), which writes the markdown
+the reader already parses.
+
+### 27.1 The reader's parser stops a link's address at the first `)`
+
+`describeText` reads a markdown target as `[^)\s]+` — everything up to the first
+closing bracket. So `[Map](https://example.com/a(b)c)` reaches a reader as a link
+to `https://example.com/a(b`, with `c)` left behind as plain text. iOS's
+`attributedDescription` does the same: its `markdownLinkParseRegex` ends the
+target at `)` too. Neither platform escapes the bracket when it writes one, and
+`)` is legal in a URL path (RFC 3986 § 2.2 — Wikipedia and Maps both produce
+them).
+
+**5.3 closes half of it.** `markdownLink` now writes `)` as `%29`, which is the
+same character to every server, so a link **named on the web** survives. A link
+the **phone** wrote, or one already stored, still breaks — on both platforms,
+exactly as it does today. Nothing regressed; the hole simply did not get smaller
+for existing text.
+
+Fixing the other half means changing the reader's target pattern to balance
+brackets, which changes how every stored description is parsed, on a file that
+Stage 3 shares. That is its own ticket, with its own test corpus, and the owner
+decides whether it is worth one. **5.3 deliberately left the reader alone.**
