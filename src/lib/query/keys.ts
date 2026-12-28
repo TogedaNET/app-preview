@@ -56,6 +56,8 @@ export const userKeys = {
   blocked: () => [...userKeys.all, "me", "blocked"] as const,
   /** Their saved events, paged (`/api/users/me/saved`). */
   saved: () => [...userKeys.all, "me", "saved"] as const,
+  /** Their club subscriptions, paged (`/api/users/me/memberships`, ticket 4.3). */
+  memberships: () => [...userKeys.all, "me", "memberships"] as const,
 
   // Somebody else's profile (ticket 1.9). Keyed by id, so two profiles never share a cache entry.
   user: (id: string) => [...userKeys.all, "profile", id] as const,

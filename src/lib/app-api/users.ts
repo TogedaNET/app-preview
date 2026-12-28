@@ -14,6 +14,7 @@ import type {
   MeBadgesResponse,
   MeClubsResponse,
   MeEventsResponse,
+  MembershipsResponse,
   MeStatsResponse,
   PrivacyRequest,
   SavedEventsResponse,
@@ -62,6 +63,10 @@ export const usersApi = {
 
   getSavedEvents: (pageNumber: number, size: number, signal?: AbortSignal) =>
     call<SavedEventsResponse>(pagePath("/api/users/me/saved", pageNumber, size), { signal }),
+
+  /** The club subscriptions behind My Memberships (ticket 4.3). */
+  getMemberships: (pageNumber: number, size: number, signal?: AbortSignal) =>
+    call<MembershipsResponse>(pagePath("/api/users/me/memberships", pageNumber, size), { signal }),
 
   /**
    * Deletes the account, after the server has re-checked the typed phrase and asked the backend

@@ -107,7 +107,11 @@ export function MembershipPage({ flow, join, manager }: { flow: MembershipFlow; 
             if (signedIn) void flow.load();
           }}
           onReviewPriceChange={() => nav.push({ kind: "priceChange" })}
-          onFixPayment={() => nav.replaceAll({ kind: "manager" }, [])}
+          // iOS opens the manager as a sheet *over* this page and returns to it on dismiss
+          // (`MembershipTiersPage.swift:86-91`), so a members-only event join carries on once the
+          // card is settled. Pushing keeps the journey, the progress bar and Back; replacing threw
+          // all three away and left an event gate with nowhere to go back to.
+          onFixPayment={() => nav.push({ kind: "manager" })}
           onContinueCurrent={() => {
             if (signedIn) void join.finishEventMembership(false);
           }}
