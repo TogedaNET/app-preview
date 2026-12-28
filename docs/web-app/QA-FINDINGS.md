@@ -1093,3 +1093,47 @@ genuine missing import in `lib/app-api/events.ts`: after the import was added, `
 plain `eslint` on the two files were both clean while `npm run check` still failed on them.
 `rm -rf .next tsconfig.tsbuildinfo node_modules/.cache` cleared it. **Treat a `next lint` error that
 `npx eslint <file>` does not reproduce as a stale cache, not as a real finding.**
+
+## 24 · The QA pass over Stages 2 ⊕ 3 merged — 28 December
+
+The first run of the two stages as one app, on `web/stage-23-integration`. No new
+defect in the merged code. Two things are worth recording.
+
+### 24.1 Four of Stage 3's tickets cannot be reached from the web at all — owner
+
+**3.3 (join requests, waitlist, no-shows), 3.4 (bans and its "N banned" count),
+3.5 (chat permissions) and the host half of 3.1 are host-only**, and this account
+hosts nothing. Event creation is still a "coming to the web" stub (5.x), so there
+is no way to make a hosted event from the browser. Their guards are right — a
+non-host gets **404 "This event has slipped away"**, not a 403, so the page never
+confirms the event exists or that you are not its host — but the screens behind
+them have never been drawn with real data.
+
+`total`, the field kept in `pagedListState` through the merge, is read only by
+`BannedList`, so it is in the same position: its unit tests pass and nothing
+exercises it on screen.
+
+**To close this the owner creates one event in the iOS app** on the test backend,
+on this account, with a second account asking to join. That one event unlocks all
+four at once.
+
+### 24.2 The off-platform link guard has no data to act on
+
+None of the test backend's event descriptions contains a URL, so the amber
+flagged-link treatment and its warning sheet were never drawn. The rule itself
+has its 95 ported cases and they pass. An event whose description carries a link
+would settle it.
+
+### What the pass did confirm
+
+- the venue guard holds, and **no venue coordinates reach the page**: on an
+  ask-to-join event the HTML has no `latitude` or `address` key, and the only
+  coordinates in it are the viewer's own Sofia, from their session;
+- Hide → the "Hidden Event!" cover → Undo, both answers 200, the event back in
+  the feed afterwards;
+- Report, Share via and Hide in one menu, which is the 2.5 row folded into 3.1's;
+- "Add to calendar" back on the event page after 3.1's rewrite had orphaned it;
+- Privacy and the event chat-permissions form through the one merged `RadioGroup`;
+- the two null fixes from the Stage 1 base survive: the map side list and Saved
+  Events draw counts, not "14/null";
+- the console, over the whole pass, carries nothing but `RefererNotAllowedMapError`.
