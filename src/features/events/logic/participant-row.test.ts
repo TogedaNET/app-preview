@@ -156,4 +156,10 @@ describe("toJoinRequestRow", () => {
   it("leaves the expiry out when the request has none", () => {
     expect(toJoinRequestRow(request())).not.toHaveProperty("expiration");
   });
+
+  // A null, not an absent field: see `lib/dto/given`. It would read as "0 days left".
+  it("leaves the expiry out when the backend sends null for it", () => {
+    const withNull = { ...request(), expiration: null } as unknown as Parameters<typeof toJoinRequestRow>[0];
+    expect(toJoinRequestRow(withNull)).not.toHaveProperty("expiration");
+  });
 });

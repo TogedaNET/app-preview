@@ -18,6 +18,17 @@ describe("aboutChips", () => {
     expect(aboutChips(source())).toEqual([]);
   });
 
+  // The backend sends an explicit null for a height nobody set, which `!== undefined` let through
+  // and About Me drew as "null cm". Checked against the real answer on 2026-12-28.
+  it("leaves the height out when the backend sends null for it", () => {
+    const details = { referralCode: "REF", height: null } as unknown as AboutSource["details"];
+    expect(keys({ details })).toEqual([]);
+  });
+
+  it("keeps a real height", () => {
+    expect(keys({ details: { referralCode: "REF", height: 180 } })).toEqual(["height"]);
+  });
+
   it("keeps iOS's order", () => {
     expect(
       keys({

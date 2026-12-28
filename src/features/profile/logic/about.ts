@@ -4,6 +4,7 @@
 import type { BrandName } from "~/components/ui/BrandIcon";
 import type { IconName } from "~/components/ui/Icon";
 import { heightLabel } from "~/lib/format/numbers";
+import { given } from "~/lib/dto/given";
 import type { UserInfo } from "~/lib/api/types";
 import { instagramUrl, linkedinUrl, linkedinUrlToName, tiktokUrl, xUrl } from "./socials";
 
@@ -47,7 +48,9 @@ export function aboutChips(user: AboutSource): AboutChip[] {
   const education = filled(details.education);
   if (education) chips.push({ key: "education", kind: "text", label: education, icon: "academic-cap" });
 
-  if (details.height !== undefined) {
+  // `given`, not `!== undefined`: the backend sends an explicit null for a height nobody set, and
+  // a null through this guard drew "null cm" in About Me. The sixth screen to meet this.
+  if (given(details.height)) {
     chips.push({ key: "height", kind: "text", label: heightLabel(details.height), icon: "arrows-up-down" });
   }
 

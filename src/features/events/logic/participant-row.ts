@@ -3,6 +3,7 @@
 // left to the UI — who may see whose tickets.
 import type { EventJoinRequest, ExtendedMiniUser, MiniEventTicket, MiniUser } from "~/lib/api/types";
 import type { JoinRequestRow, ParticipantRow, ParticipantTicket, PersonRowData } from "~/lib/app-api/types/events";
+import { given } from "~/lib/dto/given";
 
 /** Who is looking, as far as the rows are concerned. */
 export type RowViewer = {
@@ -71,7 +72,10 @@ export function toParticipantRow(entry: ExtendedMiniUser, viewer: RowViewer): Pa
 export function toJoinRequestRow(request: EventJoinRequest): JoinRequestRow {
   return {
     ...toPersonRow(request.miniUser),
-    ...(request.expiration === undefined ? {} : { expiration: request.expiration }),
+    // `given`, not `=== undefined`: the spec marks expiration optional and this backend fills an
+    // optional field with an explicit null, which `daysLeftLabel` then reads as "0 days left" —
+    // a request that looks like it expires today when it has no expiry at all.
+    ...(given(request.expiration) ? { expiration: request.expiration } : {}),
     tickets: request.tickets.map(toRowTicket),
   };
 }

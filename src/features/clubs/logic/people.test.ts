@@ -349,4 +349,11 @@ describe("what leaves the server (SPEC § 5)", () => {
     expect("expiration" in result).toBe(false);
     expect("tier" in result).toBe(false);
   });
+
+  // A null, not an absent field: this backend fills an optional field with one, and a null through
+  // here reads as "0 days left" — a request that looks like it expires today.
+  it("leaves the expiry out when the backend sends null for it", () => {
+    const request = { expiration: null } as unknown as ClubJoinRequest;
+    expect("expiration" in toClubRequestRow(user(), request)).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ import type { Club, ClubMemberRole, ClubTier, ExtendedMiniUserForClub, MiniUser 
 import type { ClubJoinRequest } from "~/lib/api/types";
 import { toPersonRow } from "~/features/events/logic/participant-row";
 import type { ClubMemberRow, ClubRequestRow, MemberTab } from "~/lib/app-api/types/clubs";
+import { given } from "~/lib/dto/given";
 
 /**
  * A club's admins are its owner and whoever the owner promoted (`ClubDto.currentUserRole`, which the
@@ -209,7 +210,10 @@ export function toClubMemberRow(entry: ExtendedMiniUserForClub): ClubMemberRow {
 export function toClubRequestRow(user: MiniUser, request: Pick<ClubJoinRequest, "expiration" | "tier">): ClubRequestRow {
   return {
     ...toPersonRow(user),
-    ...(request.expiration === undefined ? {} : { expiration: request.expiration }),
+    // `given`, not `=== undefined`: the spec marks expiration optional and this backend fills an
+    // optional field with an explicit null, which `daysLeftLabel` then reads as "0 days left" —
+    // a request that looks like it expires today when it has no expiry at all.
+    ...(given(request.expiration) ? { expiration: request.expiration } : {}),
     ...(request.tier ? { tier: { id: request.tier.id, name: request.tier.name, colour: request.tier.colour } } : {}),
   };
 }
