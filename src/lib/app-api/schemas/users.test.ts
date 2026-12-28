@@ -27,6 +27,21 @@ describe("patchProfileSchema", () => {
     expect(patchProfileSchema.safeParse(body()).success).toBe(true);
   });
 
+  // The city picker fills only `name` and the point, so a stored location comes back with nulls in
+  // the rest. Until this was handled, no such account could save anything on the Edit Profile
+  // screen at all — every save answered 400.
+  it("accepts a location whose optional parts the backend stored as null", () => {
+    const parsed = patchProfileSchema.parse({
+      ...body(),
+      location: { name: "Sofia, Bulgaria", address: null, city: null, state: null, country: null, latitude: 42.7, longitude: 23.3 },
+    });
+    expect(parsed.location).toEqual({ name: "Sofia, Bulgaria", latitude: 42.7, longitude: 23.3 });
+  });
+
+  it("accepts a location whose optional parts are simply absent", () => {
+    expect(patchProfileSchema.safeParse({ ...body(), location: { name: "Sofia", latitude: 42.7, longitude: 23.3 } }).success).toBe(true);
+  });
+
   // Every rule the form checks is re-checked here: a gate only the browser enforces is not a gate.
   it("refuses what the form refuses", () => {
     expect(patchProfileSchema.safeParse({ ...body(), firstName: "Jo" }).success).toBe(false);

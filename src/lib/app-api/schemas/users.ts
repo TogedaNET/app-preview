@@ -115,6 +115,17 @@ export const friendshipRemovalSchema = z.object({
  */
 const clearableText = (max: number) => z.string().trim().min(1).max(max).nullable();
 
+/**
+ * A location field the backend may hold as null, absent or a string. Null becomes `undefined` so the
+ * value we send back matches the spec, which types these as plain optional strings.
+ */
+const locationText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullish()
+    .transform((value) => value ?? undefined);
+
 /** The spec gives these no `maxLength`, so the bounds are ours: long enough to be generous, short
  * enough that no field is unbounded (web-rules.md rule 2). */
 export const MAX_BIO_LENGTH = 2000;
@@ -185,12 +196,17 @@ export const patchProfileSchema = z.object({
   // says. The rest are optional because a stored location may genuinely lack them — a city has no
   // street address, and plenty of countries have no state — and a profile saved without one must
   // still be re-savable, or its owner could never change anything else on this screen.
+  //
+  // `locationText`, not `.optional()`: a backend that has no value for one of these sends **null**,
+  // and `.optional()` accepts a missing key but rejects an explicit null. The screen loads the
+  // stored location and sends it back untouched, so every account whose location came from the city
+  // picker — which fills only `name` and the point — could save nothing at all on this screen.
   location: z.object({
     name: z.string().min(1).max(200),
-    address: z.string().max(300).optional(),
-    city: z.string().max(200).optional(),
-    state: z.string().max(200).optional(),
-    country: z.string().max(200).optional(),
+    address: locationText(300),
+    city: locationText(200),
+    state: locationText(200),
+    country: locationText(200),
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
   }),
