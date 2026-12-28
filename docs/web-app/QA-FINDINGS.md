@@ -1236,3 +1236,61 @@ to contain spaces, which is why three stages of QA never saw this.
 Everything in 24.1 stands: the host-only screens (3.3, 3.4, 3.5, and now 4.2's
 club requests and the `expiration` fix above) need one event, and one club, that
 this account owns. Event creation is still a stub on the web.
+
+## 26 · The host-only screens, at last — 28 December
+
+The owner let me create one event and one club as them on the test backend, both
+named "test", and delete them after. Both are gone; what they showed is below.
+No defect found on any of these screens.
+
+### What the host side actually draws
+
+- **the event page as its host**: Delete the Event, the edit pencil, a Go To Chat
+  pill, and **Participants 1/2** — the cap drawn, and no "1/null";
+- **the ⋯ as the owner: Share via alone.** No Report, no Hide. That is `menuRows`
+  refusing to let anyone report their own, and it is the other half of the Report
+  row folded in when Stages 2 and 3 met: the row is there for a stranger and
+  absent for the owner, on both the event and the club;
+- **Event Join Requests**, **Banned**, **club Join Requests** and **club Banned**:
+  all four reachable for the host, each with its own empty state, where a
+  non-host gets the 404 from finding 24.1;
+- **the club as its owner**: Joined and Invite, the create-event +, the chat pill
+  and the edit pencil — `canCreateEvent`, `showsChat` and `canEditClub` together;
+- **delete**: the sheet warns "This can't be undone", shows the event's own card,
+  and the page falls through to its designed not-found afterwards. The club has
+  no delete screen on the web (no ticket owns one yet), so that one went through
+  a temporary route.
+- **My Memberships stays empty** for a club you own with no tiers, because it
+  reads `/clubs/my-subscriptions`. The empty-state copy ("Clubs you've joined
+  will show up here…") overstates that, but it is iOS's own line, verbatim
+  (`MyMembershipsView.swift:95-97`), so the web is right to keep it.
+
+### 26.1 Two fields the spec calls optional that the backend demands
+
+Creating an event through the typed client, with a body the spec accepts:
+
+- **`images`** — spec `minItems: 0`, backend `@NotEmpty`. An event with no photo
+  is rejected.
+- **`toDate`** — spec optional, backend required, and both dates are
+  `@FutureOrPresent`.
+
+These matter for whoever builds **5.x create event**: the form must require a
+photo and an end date, and must not offer a past one. They also mean the web
+cannot make an event that has already ended.
+
+### 26.2 Chat permissions (3.5) is still undrawn, and cannot be reached today
+
+The page is right to 404: `managesChatPermissions` wants an **ended** event that
+**has a chat room**. But an ended event cannot be created — the backend refuses
+past dates — and the host's Start/Stop button only appears on an event with **no**
+`fromDate`, which the backend also refuses (`toDate` required). So the only way
+in is an event that genuinely ends while someone watches, or one iOS made.
+
+Its `RadioGroup` is not unverified for that: the same merged component is drawn
+and exercised on `/settings/privacy`. What is unverified is this page.
+
+### Still open
+
+A populated request row, and with it the `expiration` fix from 25.1, still needs
+a **second** account to ask to join. One account cannot request to join its own
+club.
