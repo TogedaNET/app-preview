@@ -1181,3 +1181,58 @@ that did nothing rather than as a wrong state. Worth fixing with the four above,
 stage branches. Fixing them on one stage branch would make 22.2's divergence problem worse — four
 copies of a shared file, diverging. **This is a pass to run once on the Stage 1 base, before the
 stages are combined**, not a repair to fold into a club ticket.
+
+## 25 · The QA pass over all four stages merged — 28 December
+
+The whole app in one tree for the first time, on `web/stage-234-integration`.
+Two defects found and fixed, both on real data, neither caused by the merge.
+
+### 25.1 About Me drew "null cm" — fixed
+
+`profile/logic/about` guarded the height with `height !== undefined`, and the
+backend sends an explicit null for a height nobody set. The sixth screen to meet
+this and the first where a person could simply read it off the page. Fixed with
+`given`, with the null case its test file never had.
+
+The same sweep found `expiration` copied the same way in `clubs/logic/people`
+and `events/logic/participant-row`. The spec marks it optional in both join
+request DTOs, and a null reaching `daysLeftLabel` reads as **"0 days left"** — a
+request that looks like it expires today when it has no expiry at all. Both sit
+on host-only screens the web cannot reach yet, so that pair is reasoned from the
+spec rather than seen. Fixed and tested alongside.
+
+Everything else the sweep turned up reads a type a shaper has already cleaned.
+`participant-tickets` is the clearest: `participant-row` drops a null
+`arrivedQuantity` before it ever arrives, so `=== undefined` there is right.
+
+### 25.2 One real title broke the phone layout — fixed
+
+"Нова година 2027 (Прага,Будапеща,Букурещ,Белград,Истанбул)" writes its commas
+without spaces, so the bracketed half is one unbreakable 40-character word. The
+page titles were `overflow-wrap: normal`, so at 390 px it ran 190 px past the
+viewport and **took the whole document with it** — the entire event page scrolled
+sideways, not just the heading. `break-words` on both page titles; the club page
+shares the class and is fixed with it.
+
+Worth noting what this says about the test data: every other title in it happens
+to contain spaces, which is why three stages of QA never saw this.
+
+### What the pass confirmed
+
+- the club page at 4.1's parity, with 2.5's Report folded into its menu;
+- the members list paging to **exactly 95 rows, 95 unique**, matching the club's
+  own count, which exercises the `pagedListState` rebuilt in the 2⊕3 merge;
+- 4.4's events grid and 4.3's memberships empty state;
+- the event page still carrying Add to calendar and its three-row menu;
+- phone, tablet and desktop widths: the icon rail at 768, the tab bar at 390, no
+  horizontal scroll anywhere after 25.2;
+- keyboard: Enter opens the club menu onto its first item, Escape closes it and
+  returns focus to the trigger, and the focus ring is plainly visible;
+- every `/api` call 200, and the console carries nothing but
+  `RefererNotAllowedMapError`.
+
+### Still unreachable
+
+Everything in 24.1 stands: the host-only screens (3.3, 3.4, 3.5, and now 4.2's
+club requests and the `expiration` fix above) need one event, and one club, that
+this account owns. Event creation is still a stub on the web.
