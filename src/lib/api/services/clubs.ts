@@ -28,6 +28,88 @@ export const clubsService = (client: ApiClient) => ({
       }),
     ),
 
+  /** The members list's search box (`searchClubMembers`, iOS `ClubViewModel.searchMembers`). */
+  searchClubMembers: (clubId: string, query: OperationQuery<"searchClubMembers">) =>
+    unwrap(
+      "searchClubMembers",
+      client.GET("/clubs/{clubId}/members/search", {
+        params: { path: { clubId }, query },
+      }),
+    ),
+
+  /** The No-Tier tab: members of a tiered club with no active subscription. Admins only. */
+  getMembersWithoutActiveSubscription: (
+    clubId: string,
+    query: OperationQuery<"getMembersWithoutActiveSubscription">,
+  ) =>
+    unwrap(
+      "getMembersWithoutActiveSubscription",
+      client.GET("/clubs/{clubId}/members/no-subscription", {
+        params: { path: { clubId }, query },
+      }),
+    ),
+
+  // The club's join requests. The operationId is suffixed because the post-controller owns the
+  // unsuffixed name, the same way the ban pair below is; `api.clubs` already says which entity.
+
+  /** The people waiting for an admin's answer (iOS `getClubJoinRequests`). */
+  getJoinRequestParticipants_1: (clubId: string, query: OperationQuery<"getJoinRequestParticipants_1">) =>
+    unwrap(
+      "getJoinRequestParticipants_1",
+      client.GET("/clubs/{clubId}/joinRequests", {
+        params: { path: { clubId }, query },
+      }),
+    ),
+
+  /** Accept or deny one of them (iOS `acceptJoinRequestClub`). Answers SuccessDto. */
+  joinRequest: (clubId: string, userId: string, query: OperationQuery<"joinRequest">) =>
+    unwrap(
+      "joinRequest",
+      client.POST("/clubs/{clubId}/members/joinRequest/{userId}", {
+        params: { path: { clubId, userId }, query },
+      }),
+    ),
+
+  // ── The owner's and admins' actions on one member (ticket 4.2) ───────────────
+  // All four answer SuccessDto, whose `success` is an ordinary boolean: every route forwards the
+  // flag rather than assuming it (QA-FINDINGS 22.1).
+
+  /** Make a member an admin (iOS `addAdminToClub`). Owner only. */
+  addAdminRole: (clubId: string, userId: string) =>
+    unwrap(
+      "addAdminRole",
+      client.POST("/clubs/{clubId}/admins/{userId}", {
+        params: { path: { clubId, userId } },
+      }),
+    ),
+
+  /** Take the role back (iOS `removeAdminRoleForClub`). Owner only. */
+  removeAdminRole: (clubId: string, userId: string) =>
+    unwrap(
+      "removeAdminRole",
+      client.DELETE("/clubs/{clubId}/admins/{userId}", {
+        params: { path: { clubId, userId } },
+      }),
+    ),
+
+  /** Move a member to a free tier (iOS `assignTierToMember`). Owner only, free tiers only. */
+  assignFreeTierToMember: (clubId: string, targetUserId: string, tierId: string) =>
+    unwrap(
+      "assignFreeTierToMember",
+      client.PUT("/clubs/{clubId}/members/{targetUserId}/tier/{tierId}", {
+        params: { path: { clubId, targetUserId, tierId } },
+      }),
+    ),
+
+  /** Remove a member, banning them unless `ban` says otherwise (iOS `removeClubMemeber`). */
+  removeMember: (clubId: string, userId: string, query: OperationQuery<"removeMember">) =>
+    unwrap(
+      "removeMember",
+      client.DELETE("/clubs/{clubId}/members/{userId}", {
+        params: { path: { clubId, userId }, query },
+      }),
+    ),
+
   tryToJoinClub: (clubId: string, query?: OperationQuery<"tryToJoinClub">) =>
     unwrap(
       "tryToJoinClub",
