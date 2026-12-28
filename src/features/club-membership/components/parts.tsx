@@ -206,6 +206,9 @@ export function TierRow({
           type="button"
           onClick={onSelect}
           aria-pressed={selectable ? selected : undefined}
+          // Still focusable and pressable, like `Button`'s softDisabled: an unselectable row
+          // flashes its reason instead of selecting, and must say so to a screen reader.
+          aria-disabled={selectable ? undefined : true}
           className="block w-full rounded-2xl px-4 pt-3.5 pb-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {content}

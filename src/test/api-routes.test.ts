@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authApi } from "~/lib/app-api/auth";
+import { clubPeopleApi } from "~/lib/app-api/club-people";
 import { clubsApi } from "~/lib/app-api/clubs";
 import { eventPeopleApi } from "~/lib/app-api/event-people";
 import { eventsApi } from "~/lib/app-api/events";
@@ -108,6 +109,7 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["participationApi.leave club", () => participationApi.leave({ type: "club", id: "CL1" }), "clubs/[clubId]/leave", "POST"],
   ["participationApi.cancelJoin club", () => participationApi.cancelJoin({ type: "club", id: "CL1" }), "clubs/[clubId]/cancel-join", "POST"],
 
+  ["clubsApi.getClubEvents", () => clubsApi.getClubEvents("CL1", 0, 15), "clubs/[clubId]/events", "GET"],
   ["clubsApi.getClubStatus", () => clubsApi.getClubStatus("CL1"), "clubs/[clubId]/status", "GET"],
   ["clubsApi.getClubMembership", () => clubsApi.getClubMembership("CL1"), "clubs/[clubId]/membership", "GET"],
   ["clubsApi.getClubTierFees", () => clubsApi.getClubTierFees("CL1", "TI1"), "clubs/[clubId]/tiers/[tierId]/fees", "GET"],
@@ -136,6 +138,7 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["usersApi.getBlockedUsers", () => usersApi.getBlockedUsers(0, 15), "users/me/blocked", "GET"],
   ["usersApi.unblockUser", () => usersApi.unblockUser("US1"), "users/me/blocked/[userId]", "DELETE"],
   ["usersApi.getSavedEvents", () => usersApi.getSavedEvents(0, 15), "users/me/saved", "GET"],
+  ["usersApi.getMemberships", () => usersApi.getMemberships(0, 30), "users/me/memberships", "GET"],
   ["usersApi.deleteAccount", () => usersApi.deleteAccount({ confirmation: "Martin Delete", feedback: "" }), "users/me/delete", "POST", { confirmation: "Martin Delete", feedback: "" }],
   ["usersApi.saveProfileEdits", () => usersApi.saveProfileEdits(profileEdits), "users/me", "PATCH", profileEdits],
   // Somebody else's profile (ticket 1.9)
@@ -179,6 +182,14 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["bansApi.unban (event)", () => bansApi.unban("event", "EV1", "US1"), "events/[eventId]/bans/[userId]", "DELETE"],
   ["bansApi.list (club)", () => bansApi.list("club", "CL1", 0, 20), "clubs/[clubId]/bans", "GET"],
   ["bansApi.unban (club)", () => bansApi.unban("club", "CL1", "US1"), "clubs/[clubId]/bans/[userId]", "DELETE"],
+  // The club's people (ticket 4.2). Every write answers SuccessDto, forwarded by its route.
+  ["clubPeopleApi.members", () => clubPeopleApi.members("CL1", { page: 0, size: 30, tab: "all" }), "clubs/[clubId]/members", "GET"],
+  ["clubPeopleApi.requests", () => clubPeopleApi.requests("CL1", 0, 30), "clubs/[clubId]/requests", "GET"],
+  ["clubPeopleApi.decideRequest", () => clubPeopleApi.decideRequest("CL1", "US1", "ACCEPT"), "clubs/[clubId]/requests/[userId]", "POST", { action: "ACCEPT" }],
+  ["clubPeopleApi.addAdmin", () => clubPeopleApi.addAdmin("CL1", "US1"), "clubs/[clubId]/members/[userId]/admin", "POST"],
+  ["clubPeopleApi.removeAdmin", () => clubPeopleApi.removeAdmin("CL1", "US1"), "clubs/[clubId]/members/[userId]/admin", "DELETE"],
+  ["clubPeopleApi.assignTier", () => clubPeopleApi.assignTier("CL1", "US1", "TI1"), "clubs/[clubId]/members/[userId]/tier", "PUT", { tierId: "TI1" }],
+  ["clubPeopleApi.remove", () => clubPeopleApi.remove("CL1", "US1", true), "clubs/[clubId]/members/[userId]", "DELETE"],
   // Reviews (ticket 3.6)
   ["reviewsApi.finish", () => reviewsApi.finish("EV1", { value: 4, likes: [] }), "events/[eventId]/review", "POST", { value: 4, likes: [] }],
   ["reviewsApi.reputation", () => reviewsApi.reputation("US1"), "users/[userId]/reputation", "GET"],
@@ -197,7 +208,7 @@ async function sent(call: () => Promise<unknown>) {
     .replace(/^\/api\//, "")
     .replace(/^events\/EV1/, "events/[eventId]")
     // A person inside an event: /participants/US1 and /requests/US1 (3.3), /bans/US1 (3.4).
-    .replace(/\/(participants|requests|bans)\/US1/, "/$1/[userId]")
+    .replace(/\/(participants|requests|bans|members)\/US1/, "/$1/[userId]")
     .replace(/^clubs\/CL1/, "clubs/[clubId]")
     .replace("/tiers/TI1", "/tiers/[tierId]")
     .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]")

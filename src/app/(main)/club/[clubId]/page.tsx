@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { serverApi } from "~/lib/api";
+import { Suspense } from "react";
 import { clubStatusQuery } from "~/lib/query/clubs";
 import { Prefetched, prefetch } from "~/lib/query/server";
 import { locationCityAndCountry } from "~/lib/format/text";
 import { mapPoint } from "~/lib/geo/coarse";
 import { entityMetadata } from "~/lib/links/metadata";
+import { userPath } from "~/lib/links/urls";
 import { id as idSchema } from "~/lib/validation/params";
 import ImageGallery from "~/components/entity/ImageGallery";
 import AppRedirect from "~/components/app-store/AppRedirect";
+import { ExpandableText } from "~/components/entity/ExpandableText";
 import { TopBar } from "~/components/layout/TopBar";
 import LocationMap from "~/components/entity/LocationMap";
+import { Avatar } from "~/components/ui/Avatar";
+import { Icon } from "~/components/ui/Icon";
 import { Section } from "~/components/ui/Section";
 import { Tag } from "~/components/ui/Tag";
 import type { PublicClub } from "~/features/club-membership/components/parts";
@@ -18,25 +23,17 @@ import { ClubActions, ClubStickyBar } from "~/features/club-membership/component
 import { ClubMembershipProvider, type ClubTrigger } from "~/features/club-membership/components/ClubMembershipProvider";
 import { MembershipSection } from "~/features/club-membership/components/MembershipSection";
 import { getClub, getClubPage } from "~/features/clubs/server/getClubPage";
-import { getClubStatus } from "~/features/club-membership/server/getClubStatus";
-import { ClubDetailCard } from "~/features/clubs/components/ClubDetailCard";
-import { ClubMembersCard } from "~/features/clubs/components/ClubMembersCard";
-import { ShareButton } from "~/features/sharing/components/ShareButton";
-import { ClubOptionsMenu } from "~/features/clubs/components/ClubOptionsMenu";
+import { ClubEventsSection } from "~/features/clubs/components/ClubEventsSection";
+import { ClubInfoRows } from "~/features/clubs/components/ClubInfoRows";
+import { ClubMembersSection } from "~/features/clubs/components/ClubMembersSection";
+import { ClubPageSkeleton } from "~/features/clubs/components/ClubPageSkeleton";
+import { ClubTopBarActions } from "~/features/clubs/components/ClubTopBarActions";
+import { showsExactVenue } from "~/features/clubs/logic/rows";
 import { publicTiers } from "~/features/club-membership/logic/public-tiers";
-import { Icon } from "~/components/ui/Icon";
+import { GuardedText } from "~/features/links/components/GuardedText";
+import { guardedText } from "~/features/links/server/guarded-text";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function mapSrc(lat: number, lon: number) {
-  const delta = 0.006;
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${lon - delta},${lat - delta},${lon + delta},${lat + delta}&layer=mapnik&marker=${lat},${lon}`;
-}
-
-function mapSrcBlurred(lat: number, lon: number) {
-  const delta = 0.04;
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${lon - delta},${lat - delta},${lon + delta},${lat + delta}&layer=mapnik`;
-}
 
 /**
  * `?tiers=1` (open the tiers), `?tiers=return` (back from a Stripe redirect, which adds
@@ -58,6 +55,7 @@ function triggerFrom(
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 type Params = Promise<{ clubId: string }>;
+type Search = Promise<{ tiers?: string; priceChange?: string; redirect_status?: string }>;
 
 /** The club's id from the path; anything that can't be an id is not found, with no backend call. */
 async function clubIdFrom(params: Params): Promise<string> {
@@ -68,7 +66,7 @@ async function clubIdFrom(params: Params): Promise<string> {
 
 /** The link preview: title, description, first photo, the canonical path URL; noindex when private. */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const club = await getClub(await clubIdFrom(params));
+  const { club } = await getClub(await clubIdFrom(params));
   return entityMetadata({
     kind: "club",
     id: club.id,
@@ -85,24 +83,30 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * (next.config.js rewrites them to `?tiers=1` and `?priceChange=<tierId>`), and reached from the
  * legacy `/club?id=` (redirects).
  */
-export default async function ClubPage({
-  params,
-  searchParams,
-}: {
-  params: Params;
-  searchParams: Promise<{ tiers?: string; priceChange?: string; redirect_status?: string }>;
-}) {
-  const [id, { tiers: tiersParam, priceChange, redirect_status: redirectStatus }] = await Promise.all([
-    clubIdFrom(params),
-    searchParams,
-  ]);
+export default async function ClubPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+  const id = await clubIdFrom(params);
 
-  const { api, user } = await serverApi();
-  const [{ club, members, tierList }] = await Promise.all([
-    getClubPage(id),
-    // A signed-in visitor's own standing, so their Join button is right at first paint.
-    user && prefetch({ ...clubStatusQuery(id), queryFn: () => getClubStatus(api, user.username, id) }),
-  ]);
+  // The club itself is read here, before the skeleton: an unknown id must answer 404, and a page
+  // that has already streamed its first bytes can only show the state, not send the status. The
+  // read is per-request, so the body below and the link preview reuse this one answer.
+  await getClub(id);
+
+  return (
+    <Suspense fallback={<ClubPageSkeleton />}>
+      <ClubBody id={id} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+/** Everything the page's other four reads fill in; the skeleton stands here until they land. */
+async function ClubBody({ id, searchParams }: { id: string; searchParams: Search }) {
+  const [
+    { club, status, members, membersCount, mutuals, events, eventsCount, tierList },
+    { tiers: tiersParam, priceChange, redirect_status: redirectStatus },
+  ] = await Promise.all([getClubPage(id), searchParams]);
+
+  // A signed-in visitor's own standing, so their Join button is right at first paint.
+  if (status) await prefetch({ ...clubStatusQuery(id), queryFn: () => status });
 
   const publicClub: PublicClub = {
     id: club.id,
@@ -114,9 +118,12 @@ export default async function ClubPage({
     membersCount: club.membersCount,
   };
 
+  const owner = club.owner;
+  const exactVenue = showsExactVenue(club.askToJoin, status);
   const heroImage = club.images[0];
   const loc = club.location;
-  const hasMap = loc.latitude !== 0 && loc.longitude !== 0;
+  const hasPoint = loc.latitude !== 0 || loc.longitude !== 0;
+  const description = await guardedText(club.description);
 
   return (
     <Prefetched>
@@ -142,10 +149,11 @@ export default async function ClubPage({
       <TopBar
         back="/"
         actions={
-          <>
-            <ShareButton kind="club" id={id} />
-            <ClubOptionsMenu clubId={id} />
-          </>
+          <ClubTopBarActions
+            clubId={id}
+            permissions={club.permissions}
+            hasChatRoom={club.chatRoomId != null}
+          />
         }
       />
 
@@ -172,46 +180,82 @@ export default async function ClubPage({
             {club.title}
           </h1>
 
+          {/* The organizer. iOS's club page shows no owner at all; the web keeps the row it has had
+              since before the port and makes it the link the event page's organizer row is. */}
+          <Link
+            href={userPath(owner.id)}
+            className="-m-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-glass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <Avatar src={owner.profilePhotos[0]} name={owner.firstName} size={50} decorative />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base font-semibold text-fg">
+                {owner.firstName} {owner.lastName}
+              </span>
+              <span className="block truncate text-xs font-bold text-fg-muted">Club organizer</span>
+            </span>
+            <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-fg-faint" strokeWidth={2} />
+          </Link>
+
           <ClubActions />
 
-          <ClubDetailCard club={club} />
-          <MembershipSection />
-          <ClubMembersCard members={members} count={club.membersCount} />
+          <ClubInfoRows club={club} exactVenue={exactVenue} />
 
-          {/* Interests */}
-          {club.interests.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {club.interests.map((interest) => (
-                <Tag key={interest.name}>
-                  {interest.icon && <span>{interest.icon}</span>}
-                  {interest.name}
-                </Tag>
-              ))}
-            </div>
-          )}
+          <MembershipSection />
+
+          <ClubMembersSection
+            clubId={id}
+            members={members}
+            membersCount={membersCount}
+            clubMembersCount={club.membersCount}
+            mutuals={mutuals}
+          />
 
           {/* About */}
-          <Section title="About this club" padding="xl" blur>
-            <p className="whitespace-pre-line wrap-break-word text-sm leading-relaxed text-fg-body">
-              {club.description ?? "No description provided."}
-            </p>
-          </Section>
+          {description.length > 0 && (
+            <Section title="Description" padding="xl" blur>
+              <ExpandableText text={club.description ?? ""}>
+                <GuardedText segments={description} />
+              </ExpandableText>
+            </Section>
+          )}
+
+          {club.interests.length > 0 && (
+            <Section title="Interests" padding="xl" blur>
+              <div className="flex flex-wrap gap-2">
+                {club.interests.map((interest) => (
+                  <Tag key={interest.name}>
+                    {interest.icon && <span>{interest.icon}</span>}
+                    {interest.name}
+                  </Tag>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          <ClubEventsSection clubId={id} events={events} count={eventsCount} />
 
           {/* Location */}
           <Section title="Location" padding="xl" blur>
-            <p className="mb-1 font-semibold text-fg">
-              {club.askToJoin ? `${loc.city}, ${loc.country}` : loc.name}
-            </p>
-            <p className="mb-4 text-sm text-fg-muted">
-              {club.askToJoin
-                ? "Exact location will be revealed upon joining"
-                : [loc.address, loc.city, loc.country].filter(Boolean).join(", ")}
-            </p>
-            {hasMap && (
-              <LocationMap
-                {...mapPoint(loc, !club.askToJoin)}
-                apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}
-              />
+            {exactVenue ? (
+              <>
+                <p className="mb-1 font-semibold wrap-break-word text-fg">{loc.name}</p>
+                <p className="mb-4 text-sm text-fg-muted">
+                  {[loc.address, loc.city, loc.country].filter(Boolean).join(", ")}
+                </p>
+                {hasPoint && (
+                  <LocationMap {...mapPoint(loc, true)} apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY} />
+                )}
+              </>
+            ) : (
+              <>
+                <p className="mb-1 font-semibold text-fg">{locationCityAndCountry(loc)}</p>
+                <p className="mb-4 text-sm text-fg-muted">The exact location will be revealed upon joining.</p>
+                {/* iOS shows the venue to everyone; the web sends a point rounded to 2 dp (~1.1 km)
+                    instead, so the club's address never travels to someone who is not in it. */}
+                {hasPoint && (
+                  <LocationMap {...mapPoint(loc, false)} apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY} />
+                )}
+              </>
             )}
           </Section>
         </div>

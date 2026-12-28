@@ -2,9 +2,11 @@
 // Each route answers with NextResponse.json<T>() and ../clubs.ts returns the same T.
 // Types only: safe for client components.
 import type { z } from "zod";
+import type { EventCardData, PageResponse } from "./users";
 import type {
   Club,
   ClubMemberRole,
+  ClubMemberType,
   ClubSubscription,
   ClubSubscriptionStatus,
   ClubTier,
@@ -15,7 +17,9 @@ import type {
   SuccessResult,
   TierPriceChange,
 } from "~/lib/api/types";
+import type { PersonRowData } from "./events";
 import type {
+  clubMembersQuerySchema,
   priceChangeDecisionSchema,
   subscribeTierSchema,
 } from "../schemas/clubs";
@@ -91,3 +95,45 @@ export type UpdateCardResponse = StripePaymentSheet;
 
 /** success false: there was no open invoice to retry. */
 export type RetryPaymentResponse = SuccessResult;
+
+// ── Club people (ticket 4.2) ──────────────────────────────────────────────────
+
+/**
+ * One member as a row draws them (SPEC § 5). The `ClubSubscriptionDto` the backend sends with each
+ * member carries a credit balance, a currency, a period end, a pending tier and a price-change
+ * status; none of that leaves the server. The tier's colour and price come from the club's own tier
+ * list, which the club page already publishes.
+ */
+export type ClubMemberRow = PersonRowData & {
+  type: ClubMemberType;
+  tierId?: string;
+  tierName?: string;
+};
+
+/** One join request. The tier is the whole `ClubTierDto` on the wire, cut to what the capsule needs. */
+export type ClubRequestRow = PersonRowData & {
+  /** Seconds since 1970, as the backend sends it (`UserRequestComponent.swift:206-220`). */
+  expiration?: number;
+  tier?: { id: string; name: string; colour?: string };
+};
+
+/** Which members list is on screen: All, Mutual or No-Tier (SPEC rule 2). */
+export type MemberTab = z.infer<typeof clubMembersQuerySchema>["tab"];
+
+// No `total`: neither screen prints a count, so `listCount` stays on the server (3.4's banned list
+// is the one people screen that draws one, and it is the only one that asks for it).
+export type ClubMembersResponse = { items: ClubMemberRow[]; lastPage: boolean };
+export type ClubRequestsResponse = { items: ClubRequestRow[]; lastPage: boolean };
+
+/**
+ * Every club membership write answers the backend's `SuccessDto`, whose `success` is an ordinary
+ * boolean — so each route forwards the flag instead of answering the literal `{ success: true }`,
+ * and every caller acts only on `true` (QA-FINDINGS § 22.1).
+ */
+export type ClubMemberWriteResponse = SuccessResult;
+
+/**
+ * One page of the club's own events, cut to what a card draws (ticket 4.4). No `total`: iOS's
+ * `AllClubEventsView` prints no count — the club page's strip is where `listCount` is shown.
+ */
+export type ClubEventsResponse = PageResponse<EventCardData>;

@@ -1,12 +1,16 @@
 // The viewer's status in a club and its membership tiers. One function per route; safe for client components.
 import { call, postJson, q } from "./core";
-import type { ClubMembershipResponse, ClubStatusResponse, ClubSubscriptionRequest, ClubTierFeesResponse, PriceChangeDecisionRequest, RetryPaymentResponse, SubscribeTierRequest, SubscribeTierResponse, UpdateCardResponse } from "./types/clubs";
+import type { ClubEventsResponse, ClubMembershipResponse, ClubStatusResponse, ClubSubscriptionRequest, ClubTierFeesResponse, PriceChangeDecisionRequest, RetryPaymentResponse, SubscribeTierRequest, SubscribeTierResponse, UpdateCardResponse } from "./types/clubs";
 import type { SuccessResponse } from "./types/common";
 
 const club = (clubId: string) => `/api/clubs/${q(clubId)}`;
 const tier = (clubId: string, tierId: string) => `${club(clubId)}/tiers/${q(tierId)}`;
 
 export const clubsApi = {
+  /** The club's own events, a page at a time (ticket 4.4). */
+  getClubEvents: (clubId: string, page: number, size: number, signal?: AbortSignal) =>
+    call<ClubEventsResponse>(`${club(clubId)}/events?page=${page}&size=${size}`, { signal }),
+
   getClubStatus: (clubId: string, signal?: AbortSignal) =>
     call<ClubStatusResponse>(`${club(clubId)}/status`, { signal }),
 

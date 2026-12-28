@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Avatar, type AvatarSize } from "~/components/ui/Avatar";
 import { RoleSeal, sealRole } from "~/components/ui/RoleSeal";
 import { Spinner } from "~/components/ui/Spinner";
@@ -12,6 +14,15 @@ import { Spinner } from "~/components/ui/Spinner";
  * `busy` is iOS's dimmed row with a spinner and "Removing…" / "Refunding…"
  * (`UsersListView.swift:573-589`): the identity stops being a link, the trailing slot is replaced,
  * and the colour drains out of the photo.
+ *
+ * Replacing that slot is what makes focus need handling. `Menu` hands focus back to its ⋯ button
+ * before the action it chose runs (ticket 1.7), but the busy label has taken that button's place by
+ * the time the action finishes, so focus falls to the page and a keyboard user loses the list. The
+ * row therefore remembers that focus was inside the slot and puts it back once the action is done —
+ * ticket 4.2 found this on the club members screen and fixed it there by id; here it holds for every
+ * list that has a busy state. That screen keeps its own `focusRowMenu` as well, because the tier
+ * sheet returns focus from outside the row, where this cannot see it. The wrapper is `display: contents`, so it owns no layout box and the
+ * trailing content stays a flex child of the row exactly as before.
  */
 export function PersonRow({
   name,
@@ -37,6 +48,20 @@ export function PersonRow({
   /** An action is running on this row: its label is shown in place of `trailing`. */
   busy?: string | null;
 }) {
+  const slotRef = useRef<HTMLSpanElement>(null);
+  /** Focus was inside the trailing slot when the action started, so the row owes it back. */
+  const owesFocus = useRef(false);
+
+  useEffect(() => {
+    if (busy) return;
+    if (!owesFocus.current) return;
+    owesFocus.current = false;
+    // Only when focus actually fell to the page. Someone who moved on meanwhile keeps their place,
+    // and a row whose action removed it from the list has unmounted before this ever runs.
+    if (document.activeElement !== document.body) return;
+    slotRef.current?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')?.focus();
+  }, [busy]);
+
   const seal = userRole ? sealRole(userRole) : null;
   const identity = (
     <>
@@ -64,14 +89,16 @@ export function PersonRow({
         <div className="flex min-w-0 flex-1 items-center gap-3">{identity}</div>
       )}
 
-      {busy ? (
-        <span className="flex shrink-0 items-center gap-2 pr-1 text-xs font-semibold text-fg-muted">
-          <Spinner className="h-4 w-4" />
-          {busy}
-        </span>
-      ) : (
-        trailing
-      )}
+      <span ref={slotRef} className="contents" onFocus={() => (owesFocus.current = !busy)}>
+        {busy ? (
+          <span className="flex shrink-0 items-center gap-2 pr-1 text-xs font-semibold text-fg-muted">
+            <Spinner className="h-4 w-4" />
+            {busy}
+          </span>
+        ) : (
+          trailing
+        )}
+      </span>
     </div>
   );
 }

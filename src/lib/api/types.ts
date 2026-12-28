@@ -45,6 +45,11 @@ export type SubscriptionCheckout = Schemas["SubscriptionCheckoutDto"];
 export type TierPriceChange = Schemas["AlertBodyTierPriceChanged"];
 export type SubscriptionTiming = NonNullable<OperationQuery<"subscribeMemberToTier">["timing"]>;
 
+// Club people (the members list and the join requests, ticket 4.2).
+export type ExtendedMiniUserForClub = Schemas["ExtendedMiniUserForClub"];
+export type ClubMemberType = ExtendedMiniUserForClub["type"];
+export type ClubJoinRequest = Schemas["ClubJoinRequestDto"];
+
 // Event people (participants, join requests, the waitlist).
 export type ExtendedMiniUser = Schemas["ExtendedMiniUser"];
 export type ParticipantType = ExtendedMiniUser["type"];

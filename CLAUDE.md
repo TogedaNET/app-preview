@@ -7,7 +7,13 @@ On branch `feature/web-app` it is becoming the whole iOS app for phone browsers 
 - `ROADMAP.md`: every iOS feature as staged tickets.
 - `START-HERE.md`: for a developer new to the project: setup, what to ask the owner for, the Stage 1 order, and the traps.
 
-**Status (2026-12-08): Stage 0 is done and merged into `feature/web-app`; Stage 1 is under way.** What each ticket left:
+**Status (2026-12-28): Stages 0–4 are built, each on its own integration branch, and none is merged
+into `feature/web-app` yet — that is the owner's call.** The branches are `web/stage-1-integration`,
+`web/stage-2-integration`, `web/stage-3-integration` and `web/stage-4-integration`. **Stage 2 and
+Stage 3 are deliberately separate and share nothing but Stage 1**; Stage 4 is built on Stage 3, so
+anything of Stage 2's — the feed, search, the map, the Report sheet — is deferred there, not missing
+by mistake. `docs/web-app/QA-FINDINGS.md` § 22.2 lists the shared files where combining Stage 2 and
+Stage 3 would silently delete working behaviour; read it before that merge. What each ticket left:
 - **0.1**: the code is in the target layout (`features/`, `components/`, `lib/`, `hooks/`), and a test plus ESLint enforce it.
 - **0.2**:
   - the session is in httpOnly cookies, refreshed by `src/middleware.ts`, which also refuses cross-site `/api` writes;
@@ -133,6 +139,26 @@ Rules marked **(from 0.x)** apply once that ticket lands. Each Stage 0 ticket up
   - the top bar carries the chat pill ("Go To Chat"/"Create Chat", which open the app until Stage 7), the owner's Edit (`/event/[eventId]/edit`, a 5.7 stub) or Recreate, and the menu: Share and, for a signed-in visitor who is neither the owner nor in, Hide (`POST /api/events/[eventId]/hide`) with iOS's "Hidden Event!" cover and its Undo. **Report is left to 2.5**, which owns that sheet;
   - new shared pieces: `InfoRow` (`components/entity`), `mapPoint` (`lib/geo/coarse.ts`), `ExpandableText`'s `children`. `EventDetailCard`, `EventParticipantsCard` and `EventDateFormatter` are gone, orphaned by this change;
   - the participants row links to `/event/[eventId]/participants`, which **3.3** builds.
+
+**Stage 4 · Clubs** (`web/stage-4-integration`, built on Stage 3):
+- **4.1** (`claude/4-1-club-page-24621c`), the club page at signed-in parity:
+  - `/club/[clubId]` reads the club **once, as the viewer**, `cache()`d, so the link preview and the page share one answer and an unknown id still answers a real **404** before anything streams. Four reads then land behind `ClubPageSkeleton` — members (30), the mutual-friends count, the club's own events (15) and the tiers — each degrading alone: members fall back to `previewMembers`, a failed mutual count drops the suffix rather than claiming "(0 Mutuals)", a failed events read hides the section. This replaced a service-account read plus a separate status read, two `getClubById` calls for one page;
+  - because the page now knows the viewer, **`showsExactVenue` does the half 3.1 could not**: a non-member of an ask-to-join club gets the 2 dp point and "The exact location will be revealed upon joining.", where iOS's `ClubView` hands the venue to anyone. **Stricter than iOS, on purpose**, and proven on a production build — `next dev`'s RSC payload carries every server-component prop and always reads as a leak;
+  - the rules are pure TS in `features/clubs/logic/rows.ts` with 27 Vitest cases; `toClubStatus` moved down to `features/club-membership/logic/status.ts`, so the status route and the page map a club the same way. Two operations wrapped, both on prod: `getClubPosts`, `getMutualFriendsInClub`. No new `/api` route;
+  - deferred with the reason in place: **Report** is 2.5's, on the Stage 2 branch; Create event is 5.4's and Edit 5.8's. The chat pill opens the app until Stage 7, and **`createChatForClub` is deliberately not called** — it would create a chat room with nowhere to show it.
+- **4.2** (`claude/4-2-club-people-27851b`), the club's people:
+  - `/club/[clubId]/members` is iOS's `ClubMembersListView`: All · Mutual · No-Tier (admins of tiered clubs), a search that replaces both tabs, the Join Requests and Banned entry rows, and a ⋯ menu per row — Make/Remove an Admin and Change Tier for the owner, Remove for any admin, with iOS's dialog and its auto-refund sentence. `/club/[clubId]/requests` is Confirm and Delete over `joinRequest`;
+  - **every membership write is gated on our side**, in `features/clubs/server/member-gate.ts`: one read of the club as the viewer, then owner-only for the admin role and the tier, admin-only for Remove, and **404 rather than 403** so a stranger guessing ids learns nothing. Stricter than iOS's menu in two places a crafted request could otherwise reach: the **owner can never be removed or demoted**, and **only a free tier of this club can be assigned**;
+  - **all five writes answer `SuccessDto` and all five routes forward the flag** rather than the literal `{ success: true }` (QA-FINDINGS § 22.1, § 23);
+  - both iOS page titles are copy-paste slips from the event screens; the web says **Members** and **Join Requests**. Every other string is iOS's;
+  - new shared primitive: `components/lists/RequestRow` — iOS has one `UserRequestComponent` for both screens, so the web has one row and two thin wrappers. `daysLeftLabel` moved down to `lib/format/dates.ts`.
+- **4.3** (`claude/4-3-club-membership-8cd057`):
+  - the club-membership **delta half had no delta**: the newest iOS commit touching the five tier views predates the web port by 25 days, so the half became a line-by-line audit (103 user-facing strings, 16 commit messages). It found one thing: `TiersStep`'s **Fix Payment** threw away the page stack and the journey where iOS opens the manager *over* the tiers page and returns to it, so a members-only event join could not carry on once the card was settled;
+  - **`/settings/memberships`** replaces 1.10's stub: `getMySubscriptions`, 30 a page, through a route that **takes no user id** and cuts the answer to the ten fields the row draws — the credit balance and the tier id stay on the server;
+  - `membershipStatus()` is iOS's `MembershipRowView.statusInfo`: **ending beats a scheduled switch beats the status**, a missing date falling through rather than naming one, formatted `d MMM` as the row does;
+  - `SwitchTimingView` stays unported, as the immediate-switch decision requires; the slice still handles a switch the **backend** schedules.
+- **4.4** (`claude/4-4-club-events-d2fa0e`): `/club/[clubId]/events` lists the club's own events — `getClubPosts`, 15 a page through `usePagedList`, drawn as `EventCard`s. The page reads the club with 4.1's `getClub` first, so a club the viewer cannot be shown 404s here as it does on the club page, and the rows are cut to `EventCardData` on the server. The states iOS's grid shares with the profile's lists are now one shared shell, `components/lists/CardGrid`, which also gives the profile's two lists the load-on-appear iOS has and the web had dropped.
+- **the stage close** merged all four and fixed one thing none of them could fix alone: `PersonRow` replaced the trailing slot with its busy label while an action ran, so the ⋯ button `Menu` had handed focus back to was gone by the time the action finished and focus fell to the page. The row now returns it, for **every** list with a busy state — 3.3's three screens, 3.4's banned list and 3.6's rating rows included.
 
 ## Working rules (shared with iOS)
 

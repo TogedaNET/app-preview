@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Icon } from "~/components/ui/Icon";
 import { Skeleton } from "~/components/ui/Skeleton";
+import { shareUrl } from "~/lib/links/urls";
 import { RemovedNotice } from "~/features/moderation/components/RemovedNotice";
+import { ShareSheet } from "~/features/sharing/components/ShareSheet";
 import { CLUB_REMOVED_MESSAGE } from "../logic/entry";
 import { useClubMembership } from "./ClubMembershipProvider";
 
@@ -81,13 +84,45 @@ function ActionButton({ action, size }: { action: Action; size: "lg" | "md" }) {
   }
 }
 
+/**
+ * The second button of iOS's pair (`MainClubView.swift:82,104,173`): "Invite" from inside the club,
+ * "Share" from outside it. Both open the same sheet with the same link.
+ */
+function ShareButton({ member }: { member: boolean }) {
+  const { club } = useClubMembership();
+  const [sharing, setSharing] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" size="lg" fullWidth onClick={() => setSharing(true)}>
+        <Icon name={member ? "user-plus" : "share"} className="h-4.5 w-4.5" strokeWidth={2} />
+        {member ? "Invite" : "Share"}
+      </Button>
+      {sharing && (
+        <ShareSheet title="Share club" url={shareUrl("club", club.id)} onClose={() => setSharing(false)} />
+      )}
+    </>
+  );
+}
+
 /** Under the club title. */
 export function ClubActions() {
   const action = useClubAction();
-  const { club, joinError } = useClubMembership();
+  const { club, joinError, status } = useClubMembership();
   return (
     <div className="flex flex-col gap-3">
-      <ActionButton action={action} size="lg" />
+      {/* iOS's two half-width buttons; the skeleton stands alone, so nothing shifts when it lands. */}
+      {action.kind === "loading" ? (
+        <ActionButton action={action} size="lg" />
+      ) : (
+        <div className="flex items-stretch gap-3">
+          <div className="flex-1">
+            <ActionButton action={action} size="lg" />
+          </div>
+          <div className="flex-1">
+            <ShareButton member={status?.currentUserStatus === "PARTICIPATING"} />
+          </div>
+        </div>
+      )}
       {/* iOS writes this as a bare caption under the button; 3.4 made it the shared removed notice,
           which says what happened as well as what to do about it. */}
       {action.kind === "removed" && <RemovedNotice message={CLUB_REMOVED_MESSAGE} />}
