@@ -1,5 +1,6 @@
 // Shaping a backend event down to its pin and preview card, so the rest of the DTO never leaves the
 // server (web-rules rule 6), and so an ask-to-join event's exact spot never leaves it at all.
+import { given } from "~/features/feed/logic/dto";
 import type { Post } from "~/lib/api/types";
 import type { MapEvent } from "~/lib/app-api/types/map";
 import { currencySymbol } from "~/lib/format/money";
@@ -36,11 +37,14 @@ export function toMapEvent(post: Post): MapEvent {
     id: post.id,
     title: post.title,
     participantsCount: post.participantsCount,
-    ...(post.maximumPeople === undefined ? {} : { maximumPeople: post.maximumPeople }),
-    ...(post.fromDate === undefined ? {} : { fromDate: post.fromDate }),
-    ...(post.toDate === undefined ? {} : { toDate: post.toDate }),
+    // `given`, not `=== undefined`: the backend sends an explicit null where the spec says a field
+    // may be absent, and a null carried through draws "14/null" where a participant count belongs
+    // and 1 Jan 1970 where a date does. The feed and profile shapers already do this.
+    ...(given(post.maximumPeople) ? { maximumPeople: post.maximumPeople } : {}),
+    ...(given(post.fromDate) ? { fromDate: post.fromDate } : {}),
+    ...(given(post.toDate) ? { toDate: post.toDate } : {}),
     payment: post.payment,
-    ...(post.toPayment === undefined ? {} : { toPayment: post.toPayment }),
+    ...(given(post.toPayment) ? { toPayment: post.toPayment } : {}),
     image: post.images[0] ?? null,
     currencySymbol: currencySymbol(post.currency),
     latitude: places === undefined ? post.location.latitude : round(post.location.latitude, places),
