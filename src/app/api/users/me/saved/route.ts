@@ -1,3 +1,4 @@
+import { given } from "~/lib/dto/given";
 import { NextResponse } from "next/server";
 import { defineRoute } from "~/lib/http/defineRoute";
 import { locationCityAndCountry } from "~/lib/format/text";
@@ -26,8 +27,10 @@ export const GET = defineRoute({
         photo: post.images[0],
         ownerName: `${post.owner.firstName} ${post.owner.lastName}`,
         ownedByMe: post.owner.id === user.sub,
-        fromDate: post.fromDate,
-        maximumPeople: post.maximumPeople,
+        // `given`, not a straight copy: the backend sends an explicit null for each of these,
+        // and the tile then drew "4/null" where a participant count belongs.
+        ...(given(post.fromDate) ? { fromDate: post.fromDate } : {}),
+        ...(given(post.maximumPeople) ? { maximumPeople: post.maximumPeople } : {}),
         place: locationCityAndCountry(post.location),
       })),
       lastPage: answer.lastPage,
