@@ -19,6 +19,15 @@ export const clubsService = (client: ApiClient) => ({
       }),
     ),
 
+  /** The club's own events, newest first (iOS `getClubEvents`; 4.4 pages through them). */
+  getClubPosts: (clubId: string, query: OperationQuery<"getClubPosts">) =>
+    unwrap(
+      "getClubPosts",
+      client.GET("/clubs/{clubId}/posts", {
+        params: { path: { clubId }, query },
+      }),
+    ),
+
   tryToJoinClub: (clubId: string, query?: OperationQuery<"tryToJoinClub">) =>
     unwrap(
       "tryToJoinClub",
