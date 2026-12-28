@@ -11,14 +11,32 @@ import type { ErrorResponse } from "~/lib/app-api/types/common";
 /** A 400 with a message for the person. */
 export const badRequest = (error: string) => NextResponse.json<ErrorResponse>({ error }, { status: 400 });
 
-/** `raw` checked against `schema`: the parsed data, or the 400 to answer with zod's messages joined. */
+/**
+ * Marks an issue zod worded for itself. Zod uses this map only where the schema gave no message of
+ * its own, so an issue still carrying the sentinel is one nobody wrote for a person to read.
+ */
+const ZOD_WORDED = "\u0000zod";
+
+/**
+ * `raw` checked against `schema`: the parsed data, or the 400 to answer.
+ *
+ * Only a message **we** wrote travels to the person — `.refine(…, "Please use only letters for your
+ * name.")`, `.min(1, "Pick at least one ticket")`. Zod's own wording ("Expected string, received
+ * null") is developer text that names our field types, and it must never reach a screen; the answer
+ * then carries no message at all, and each caller shows its own copy for the thing that failed.
+ */
 export function validate<T>(
   schema: ZodType<T, ZodTypeDef, unknown>,
   raw: unknown,
 ): { data: T; error?: never } | { error: NextResponse<ErrorResponse>; data?: never } {
-  const result = schema.safeParse(raw);
+  const result = schema.safeParse(raw, { errorMap: () => ({ message: ZOD_WORDED }) });
   if (result.success) return { data: result.data };
-  return { error: badRequest(result.error.issues.map((i) => i.message).join(", ")) };
+  const ours = result.error.issues.map((i) => i.message).filter((message) => message !== ZOD_WORDED);
+  return {
+    error: ours.length
+      ? badRequest(ours.join(", "))
+      : NextResponse.json<ErrorResponse>({}, { status: 400 }),
+  };
 }
 
 /** Who the refused call was made as, so a block can be recorded against them (ticket 1.6). */
