@@ -176,7 +176,7 @@ async function ClubBody({ id, searchParams }: { id: string; searchParams: Search
         <div className="flex flex-col gap-5 px-6 pt-2 pb-28 md:py-8 md:pb-28 lg:px-10 lg:py-12 lg:pb-12">
 
           {/* Title */}
-          <h1 className="text-3xl font-bold leading-tight tracking-tight text-fg sm:text-4xl lg:text-5xl">
+          <h1 className="text-3xl font-bold leading-tight tracking-tight break-words text-fg sm:text-4xl lg:text-5xl">
             {club.title}
           </h1>
 
