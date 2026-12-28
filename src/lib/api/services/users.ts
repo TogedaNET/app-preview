@@ -3,6 +3,25 @@ import type { ApiClient } from "../client";
 import { unwrap } from "../errors";
 import type { OperationQuery, Schemas } from "../types";
 
+/**
+ * A `Pageable` as the backend reads one: `page=0&size=15`, not the nested object the spec describes.
+ *
+ * Spring resolves a `Pageable` argument from bare `page`, `size` and `sort` query parameters, while
+ * the spec types the whole thing as one object. Left to the default serializer that becomes
+ * `pageable[page]=0&pageable[size]=15`, which names nothing Spring looks for, so the request arrives
+ * with no paging at all and the endpoint answers 400.
+ *
+ * Only `getUserPosts` pages this way, so this stays here rather than in the shared client: every
+ * other paged operation takes plain `pageNumber` and `pageSize` and needs no help.
+ */
+export function pageableQuery(pageable: Schemas["Pageable"]): string {
+  const query = new URLSearchParams();
+  if (pageable.page !== undefined) query.set("page", String(pageable.page));
+  if (pageable.size !== undefined) query.set("size", String(pageable.size));
+  for (const sort of pageable.sort ?? []) query.append("sort", sort);
+  return query.toString();
+}
+
 /** Spec tag user-controller. Each function is named after its operationId. */
 export const usersService = (client: ApiClient) => ({
   getUserInfo: (userId: string) =>
@@ -25,9 +44,18 @@ export const usersService = (client: ApiClient) => ({
 
   // --- The profile tab (ticket 1.7) ---
 
-  /** This operation pages with a `pageable` object, not `pageNumber`/`pageSize`. */
+  /**
+   * This operation pages with a `pageable` object, not `pageNumber`/`pageSize`, and it is the only
+   * one in the spec that does. `pageableQuery` is why: see its note.
+   */
   getUserPosts: (userId: string, query: OperationQuery<"getUserPosts">) =>
-    unwrap("getUserPosts", client.GET("/users/{userId}/posts", { params: { path: { userId }, query } })),
+    unwrap(
+      "getUserPosts",
+      client.GET("/users/{userId}/posts", {
+        params: { path: { userId }, query },
+        querySerializer: ({ pageable }) => pageableQuery(pageable),
+      }),
+    ),
 
   getUserClubs: (userId: string, query: OperationQuery<"getUserClubs">) =>
     unwrap("getUserClubs", client.GET("/users/{userId}/clubs", { params: { path: { userId }, query } })),
