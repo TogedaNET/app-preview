@@ -925,3 +925,171 @@ stripping the markers left `placeKeys` without its closing brace, because the sh
 the region belonged to `searchKeys`. The same shape of hazard hit `posts.ts` twice on the Stage
 3 branch (`hideOrRevealPost`, then `unbanUser`). **Where both sides of a conflict end mid-block,
 rebuild the region; never just pick a side or drop the markers.**
+## 18 · Found by integrating Stages 2 and 3 — 18 December
+
+Both stages were merged onto their integration branches and swept end to end against a
+stand-in backend replaying a captured real event. Everything below was found by the merge
+or the sweep, not by any single ticket.
+
+**18.1 · `Icon.tsx` is a standing merge hazard.** It happened twice in one afternoon:
+2.1 and 2.7 both added `viewfinder-circle`, and 3.1 and 3.3 both added
+`ellipsis-horizontal`. Git auto-merges a flat object literal happily, producing a
+duplicate key that only `tsc` rejects (TS1117) — no conflict markers, no test failure
+until the type-check. Both pairs of paths were byte-identical, so both resolutions were
+simply deleting the second entry. **Any future ticket that adds an icon will hit this
+whenever a sibling adds the same one.** Worth either splitting the map by domain or
+asserting uniqueness in a test.
+
+**18.2 · Two tickets wrote `TopBar`'s `actions` on the same pages.** 2.4 put the share
+button on the event and club pages; 2.5 put the options menu there. Both were right, and
+`actions` already renders inside a flex row, so both now sit in it — share first, overflow
+menu last.
+
+**18.3 · `hideOrRevealPost` was cut in half by a merge.** 3.3 added the join-request and
+co-host operations at the same point in `posts.ts` where 3.1 had added
+`hideOrRevealPost`, and the three-way merge split the function across the conflict
+boundary. Rebuilt whole. A conflict that lands mid-function is worth reading carefully
+rather than resolving by picking a side.
+
+**18.4 · Hide exists twice, once per stage.** `/api/events/[eventId]/hide` is on the
+Stage 2 branch (from 2.5) and on the Stage 3 branch (from 3.1), built independently.
+**They are still both there** — the stages have not been combined. Whoever combines them
+keeps one route and folds 2.5's Report row into 3.1's `EventTopBarActions`. 3.1's
+`3.1-event-page-findings.md` has the detail, including a portal trap 2.5's version shares.
+
+**18.5 · Finding 17.1 is half closed.** 2.7 gated `/map`, which now answers 307 to
+`/login` signed out. `/search` and `/messages` still answer 200 signed out; `/search`
+belongs to the unbuilt 2.6, `/messages` to Stage 7.
+
+**18.6 · `given()` holds up on real data.** The captured event has
+`"maximumPeople": null`, the exact shape that drew "3/null" before 2.1's fix. The
+integrated event page renders "Participants 40 + 36", and the visible text of the whole
+page contains no `null`, `undefined`, `NaN` or `Invalid Date`.
+
+**18.7 · Signed-out gating is complete on both integrations.** Eleven own-data pages and
+3.3's three people screens all answer 307 to `/login` with the right `returnTo`; every
+read route answers 401; and all eight of 3.3's destructive per-person routes answer 401
+without a session and 403 cross-origin, with the CSRF guard firing before auth. Legacy
+`/event?id=` and `/club?id=` still answer 308 to the path URLs.
+
+**18.8 · Not a bug:** the dev log's `App config kept its last values: config failed with
+status 404` is ticket 0.9's fail-safe falling back to iOS's bundled list when `/app/config`
+is absent. It is the designed behaviour, and the page renders without it.
+
+**Still untested:** everything signed in against the real backend, since there is still no
+test account; and the map's tiles, pins and clustering, because the Maps browser key
+refuses localhost origins (2.7's blocker).
+
+## 19 · Fixed after the integration sweep — 18 December
+
+**19.1 · An account block on `start-or-end` left `/blocked` empty.** `POST
+/api/events/[eventId]/start-or-end` is the only route in the app that answers `routeError`
+itself, so its fallback can name the action ("Couldn't start the event" / "Couldn't stop
+the event"). Every other route reaches `routeError` through `defineRoute`, which always
+passes `blockedBy`. This one passed none, so `recordBlockCase` never ran and the session
+was never cleared: a host blocked while starting or ending their event got a plain error,
+kept a live session, and `/blocked` had no case to show. Found while ticket 3.4 read the
+ban handling. **Fixed** by passing `blockedBy` from the handler's own `req.cookies` and
+verified session user. Any future route that answers `routeError` by hand needs the same.
+
+**19.2 · 17.1 and 18.5 are closed.** `/search` and `/messages` now call
+`requireSession()`, as `/map` has since 2.7. Verified signed out on both integration
+branches: all three answer 307 to `/login` with the right `returnTo`, while `/`, `/login`,
+`/register` and a public event page still answer 200. Ticket 2.6 replaces the search page
+and keeps the guard.
+
+**19.3 · Dead code left alone, deliberately.** `mapSrc` and `mapSrcBlurred` in
+`src/app/(main)/club/[clubId]/page.tsx` are orphaned — 2.7 replaced the OpenStreetMap
+embed with the real map. Nothing here orphaned them, so per the working rules they are
+reported rather than deleted. They are the only new lint warnings on the Stage 2
+integration.
+
+## 21 · Stage 3 closed — 19 December
+
+**21.1 · Three routes trust the backend for host-only, and nobody has confirmed it.**
+`PATCH /api/events/[eventId]/chat-permissions` (3.5), `POST /api/events/[eventId]/start-or-end`
+(3.1) and `DELETE /api/events/[eventId]` (3.1) each carry a comment saying the backend checks
+that the caller owns the event, and none has a gate of its own. That follows CLAUDE.md's rule —
+the UI may hide an action, but the backend decides — and the prod spec does document a **403
+Forbidden** on `updateChatPermission`, which is what a non-host should get.
+
+The 403 in the spec is **not** evidence, as an earlier note here implied: 238 of the spec's 242
+operations carry the identical response set, `getAllPosts` included, so it is generator
+boilerplate and says nothing about any one endpoint.
+
+Confirming it empirically needs a signed-in **non-host** call, and there is no test account —
+the `verify-jwt` QA patch only fools our own middleware, and the real backend would refuse a
+forged token. So this cannot be settled from here; it needs two test accounts or a word from
+whoever owns the backend.
+
+**Gated anyway (19 December), and `features/events/server/host-gate.ts` is the gate.** Delete
+and start/stop are **owner only** — iOS gates both on `isOwner` alone
+(`EventJoinRules.swift:199`), and a co-host falls through to the ordinary participant path, so a
+stricter or looser gate would both be wrong. Chat permissions reuses 3.5's
+`managesChatPermissions`, so the server and the ⋯ menu cannot disagree. A refusal is 404.
+
+Proven at runtime against a stub that answered **200 to every write**, so only the gate could
+refuse: a non-owner got 404 from all three and **the backend received no write at all**, the
+owner got 200 from all three and the writes arrived, and a co-host got 404 from delete.
+
+This protects our `/api` only — the backend stays reachable by the iOS app and by anyone holding
+a token — so the backend's own check still matters and 21.1 stays open until someone confirms
+it.
+
+**21.2 · The last conflict of the stage never came.** 3.5 expected `Menu.tsx`'s `ITEM` constant
+to collide with 2.5 and 3.1. It did not: both were already in the branch it was cut from, so its
+`MenuItem.tone` landed on top of them. **A ticket cut from the integration branch, rather than
+from the stage's base, mostly merges clean** — which is the argument for integrating as each
+ticket lands instead of at the end of a stage.
+
+## 22 · The bug sweep after Stage 3 — 20 December
+
+**22.1 · `POST /api/events/[eventId]/hide` threw away the backend's answer and always said it
+worked.** The route called `hideOrRevealPost` and returned `NextResponse.json<SuccessResponse>({
+success: true })` without looking at what came back — and `SuccessResponse` is `{ success: true }`,
+the literal, so the type made the mistake structural rather than catching it. The spec answers this
+operation with `SuccessDto`, whose `success` is an ordinary boolean, so a 200 may well carry
+`false`. Both callers (`EventTopBarActions`, `HiddenEventCover`) checked only `answer.ok`, so a
+refused hide raised the hidden cover over an event that was still in the feed, and a refused undo
+left the cover up with no way to tell.
+
+iOS acts only on a true answer (`EventView.swift:623, 296`). **2.5 built the same route on the
+Stage 2 branch and got this right** — it forwards `result.success` and `useHideEvent` checks it —
+so the two branches disagreed on the same file, and the one with the event page had the bug.
+
+Fixed here: `HideEventResponse = { success: boolean }`, the route forwards the flag, and both
+callers move the cover only on a true answer. Proven against a stub answering `success: false` to
+`isHide=true` and `success: true` to the undo: the route now answers `{"success":false}` where it
+used to answer `{"success":true}`.
+
+**22.2 · Four shared files where Stage 3's version silently drops what Stage 2 needs.** Both stages
+were cut from the same base and both changed 30 of the same files. In four of them, taking Stage 3's
+side at merge time would delete working Stage 2 behaviour, and nothing would fail to compile:
+
+| File | Stage 2 has | Stage 3 has | A merge must |
+|---|---|---|---|
+| `lib/query/paged-list.ts` | `duplicatePage`, which `useFeeds` reads twice — `TRENDING` reorders events between pages, so a whole page of repeats is normal and the feed must chase the next one (2.1) | `total`, for the banned list's "N banned" (3.4) | keep **both** fields |
+| `features/event-join/hooks/prepare.ts` | a nullable overload, so a feed card — which has only an id — gets `null` instead of a sheet built from nothing (2.1) | the non-null signature only | keep the overload |
+| `components/ui/RadioGroup.tsx` | `{id, label}` options, an error line, a hideable legend (2.5) | generic `T`, `labels`/`descriptions` records, `disabled` (3.5) | one component covering both |
+| `app/api/events/[eventId]/hide/route.ts` | the correct flag forwarding | 22.1, now fixed | keep either, they now agree |
+
+`paged-list.ts` and `prepare.ts` are the dangerous pair: both are a **silent loss of behaviour**, in
+the class that `local.ts` (20.1) and the duplicated storage clear (20.2) already belong to. Three
+occurrences now, so it is the stage-integration failure mode, not bad luck: **when two tickets touch
+one shared file, the second one's merge needs the first one's callers read, not just a clean
+`git merge`.**
+
+**22.3 · `/notifications` is the last signed-in page that does not turn a visitor away.** Every other
+destination in `(main)` now redirects — `/search`, `/messages`, `/profile`, `/settings/*`, the event
+and club sub-pages all answer 307 to `/login?returnTo=…`. `/notifications` answers 200 with its
+"coming to the web" stub on both stage branches. It shows no data, so nothing leaks today; the point
+is that **6.2 will build on a page that has no guard**, which is how 17.1 happened. One line of
+`requireSession("/notifications")` closes it, and it belongs to whichever ticket next touches that
+file.
+
+**22.4 · The lint cache ghost is reproducible.** 20.3 recorded that `next lint` keeps reporting
+"cannot be resolved" errors after the real parse error is fixed. It happened again here, from a
+genuine missing import in `lib/app-api/events.ts`: after the import was added, `tsc --noEmit` and
+plain `eslint` on the two files were both clean while `npm run check` still failed on them.
+`rm -rf .next tsconfig.tsbuildinfo node_modules/.cache` cleared it. **Treat a `next lint` error that
+`npx eslint <file>` does not reproduce as a stale cache, not as a real finding.**

@@ -17,6 +17,7 @@ const event = (over: Partial<EventViewer> = {}): EventViewer => ({
   currency: undefined,
   maximumPeople: undefined,
   participantsCount: 3,
+  hostFirstName: "Boris",
   allowJoinAfterStart: undefined,
   needsLocationalConfirmation: false,
   fromDate: future,

@@ -10,6 +10,7 @@ const NOW = new Date(2026, 11, 20, 9, 0);
 const event = (over: Partial<EventViewer> = {}): EventViewer => ({
   id: "EV1",
   title: "Padel at nine",
+  hostFirstName: "Ada",
   status: "NOT_STARTED",
   currentUserStatus: "NOT_PARTICIPATING",
   askToJoin: false,

@@ -1,40 +1,22 @@
-"use client";
-
-import { useQuery } from "@tanstack/react-query";
-import { directionsUrl } from "~/lib/links/maps";
-import { useSession } from "~/lib/session/SessionProvider";
-import { clubStatusQuery } from "~/lib/query/clubs";
-import { eventStatusQuery } from "~/lib/query/events";
-
-interface Props {
+/**
+ * The place on a map. `exact` draws the venue with a pin and offers directions; without it the
+ * embed only centres on the area, and the caller must pass a coarse point (`lib/geo/coarse.ts`) —
+ * the venue's own coordinates must never reach a viewer who may not see the address.
+ */
+export default function LocationMap({
+  lat,
+  lon,
+  exact,
+  apiKey,
+}: {
   lat: number;
   lon: number;
-  askToJoin: boolean;
-  id: string;
-  type: "event" | "club";
+  exact: boolean;
   apiKey: string | undefined;
-}
-
-export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: Props) {
-  const { key: sessionKey } = useSession();
-  // The page's join state reads the same status, so this costs no extra request. Not needed when
-  // the exact map is shown to everyone.
-  const wanted = askToJoin && sessionKey !== null;
-  const eventStatus = useQuery({ ...eventStatusQuery(id), enabled: wanted && type === "event" });
-  const clubStatus = useQuery({ ...clubStatusQuery(id), enabled: wanted && type === "club" });
-  const viewer = type === "event" ? eventStatus.data : clubStatus.data;
-  const role = viewer?.currentUserRole;
-  const isParticipant =
-    wanted && (viewer?.currentUserStatus === "PARTICIPATING" || role === "HOST" || role === "CO_HOST" || role === "ADMIN");
-
-  const showExact = !askToJoin || isParticipant;
-
-  const embedSrc = showExact
+}) {
+  const embedSrc = exact
     ? `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${lat},${lon}&zoom=15`
     : `https://www.google.com/maps/embed/v1/view?key=${apiKey}&center=${lat},${lon}&zoom=13`;
-
-  // Directions: coordinates pin the exact spot; Google Maps reverse-geocodes to show the street name
-  const directions = directionsUrl(lat, lon);
 
   const iframe = (
     <iframe
@@ -46,19 +28,18 @@ export default function LocationMap({ lat, lon, askToJoin, id, type, apiKey }: P
     />
   );
 
-  if (showExact) {
-    return (
-      <a
-        href={directions}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="block cursor-pointer overflow-hidden rounded-xl"
-        aria-label="Open in Google Maps"
-      >
-        {iframe}
-      </a>
-    );
-  }
+  if (!exact) return <div className="overflow-hidden rounded-xl">{iframe}</div>;
 
-  return <div className="overflow-hidden rounded-xl">{iframe}</div>;
+  return (
+    <a
+      // Coordinates pin the exact spot; Google Maps reverse-geocodes the street name itself.
+      href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block cursor-pointer overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      aria-label="Open in Google Maps"
+    >
+      {iframe}
+    </a>
+  );
 }

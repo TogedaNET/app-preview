@@ -3,6 +3,8 @@
 // Pure: no React and no server imports, so the browser, the routes and the tests share it.
 import type { EventTicket, Post, PostFees, TicketFeeResponse, TicketOrderLine } from "~/lib/api/types";
 import { type GateClub, membershipSteps } from "~/features/club-membership/logic/gate";
+import { HOLD_MINUTES } from "~/features/tickets/logic/hold";
+import { isTicketed } from "~/features/tickets/logic/ticketing";
 import { checkoutAmount, formatMoney } from "~/lib/format/money";
 import { formatShortDate, parseDate } from "~/lib/format/dates";
 
@@ -44,9 +46,18 @@ export function isPaidEvent(f: Pick<JoinFacts, "payment" | "toPayment">): boolea
   return f.payment > 0 || f.toPayment != null;
 }
 
-/** Joined by buying tickets rather than a flat price. Dev-only field: absent on prod. */
-export function isTicketedEvent(f: Pick<JoinFacts, "toPayment">): boolean {
-  return f.toPayment != null;
+/**
+ * Whether this viewer sees the venue itself. An ask-to-join event keeps its address — and its exact
+ * point on the map — for the people who are in it (iOS `!post.askToJoin || currentUserStatus == .PARTICIPATING`).
+ * The owner and the hosts are participants, so iOS's check covers them; `isOwner` is here for the one
+ * case the backend's status does not cover, an owner reading their own unpublished event.
+ */
+export function showsExactVenue(event: {
+  askToJoin: boolean;
+  currentUserStatus?: Post["currentUserStatus"];
+  isOwner?: boolean;
+}): boolean {
+  return !event.askToJoin || event.isOwner === true || event.currentUserStatus === "PARTICIPATING";
 }
 
 export function isFull(f: Pick<JoinFacts, "maximumPeople" | "participantsCount">): boolean {
@@ -118,8 +129,13 @@ const JOIN_STEPS: readonly string[] = ["clubRequest", "tiers", "review", "detail
 
 export type HostAction = "start" | "stop" | "delete";
 
-/** How a join ended, read from the event's fresh status. */
-export type JoinOutcome = "joined" | "requested" | "requestedPaid" | "waitlisted" | "clubRequested";
+/**
+ * How a join ended, read from the event's fresh status. iOS has a fifth, `clubRequested`, for a
+ * members-only event whose club still has to approve the user; here the club steps belong to
+ * `MembershipSheet`, which ends that journey on its own `clubRequested` page, so the event sheet
+ * never reaches it.
+ */
+export type JoinOutcome = "joined" | "requested" | "requestedPaid" | "waitlisted";
 
 export type JoinPage =
   | { kind: JoinStep }
@@ -176,7 +192,7 @@ export function isCompactSheet(current: JoinPage, journey: readonly JoinStep[]):
   return COMPACT.has(current.kind) && journey.length <= 1;
 }
 
-/** The bar: hidden on one-step journeys and the club request result; full on other results. */
+/** The bar: hidden on one-step journeys, and full on a result, which ends the journey. */
 export function progress(
   journey: readonly JoinStep[],
   stack: readonly JoinPage[],
@@ -184,9 +200,7 @@ export function progress(
   if (journey.length <= 1) return null;
   const current = stack[stack.length - 1];
   if (!current) return null;
-  if (current.kind === "result") {
-    return current.outcome === "clubRequested" ? null : { step: journey.length, count: journey.length };
-  }
+  if (current.kind === "result") return { step: journey.length, count: journey.length };
   const last = [...stack].reverse().find(isJoinStep);
   if (!last) return null;
   const index = journey.indexOf(last.kind);
@@ -230,7 +244,7 @@ export function blockedReason(f: JoinFacts, now: Date): BlockedReason | null {
 
 /** The event's own steps. `ticketCount` is the active ticket types loaded, null when not loaded. */
 export function eventSteps(f: JoinFacts, ticketCount: number | null): JoinStep[] {
-  if (isTicketedEvent(f)) return ticketCount === 1 ? ["checkout"] : ["tickets", "checkout"];
+  if (isTicketed(f)) return ticketCount === 1 ? ["checkout"] : ["tickets", "checkout"];
   if (f.payment > 0) return ["checkout"];
   return ["details"];
 }
@@ -272,8 +286,17 @@ export type JoinNotice = {
   link?: "askToJoinInfo";
 };
 
-/** What joining involves, in iOS's order. `orderIsPaid` is the priced order on checkout. */
-export function joinNotices(f: JoinFacts, orderIsPaid: boolean, now: Date): JoinNotice[] {
+/**
+ * The viewer's browser has blocked this site's access to their location, so they can't check
+ * themselves in: the check-in notice tells them to ask the host instead (iOS `locationOff`).
+ */
+export type CheckInLocation = { locationOff: boolean; hostFirstName: string };
+
+/**
+ * What joining involves, in iOS's order. `orderIsPaid` is the priced order on checkout. `checkIn`
+ * is only passed by the free details page, as iOS only passes `locationOff` there.
+ */
+export function joinNotices(f: JoinFacts, orderIsPaid: boolean, now: Date, checkIn?: CheckInLocation): JoinNotice[] {
   const notices: JoinNotice[] = [];
 
   if (f.askToJoin) {
@@ -323,13 +346,22 @@ export function joinNotices(f: JoinFacts, orderIsPaid: boolean, now: Date): Join
   }
 
   if (f.needsLocationalConfirmation) {
-    notices.push({
-      id: "checkin",
-      tint: "emerald",
-      title: "Check-in at the venue",
-      message:
-        "When the event starts, confirm your arrival from the event page within 50 m of the location. This needs location access.",
-    });
+    notices.push(
+      checkIn?.locationOff
+        ? {
+            id: "checkin",
+            tint: "amber",
+            title: "Check-in at the venue",
+            message: `Your location is off, so you can't check in yourself. At the event, ask **${checkIn.hostFirstName}** or a co-host to mark you as arrived, or you may be marked as a no-show.`,
+          }
+        : {
+            id: "checkin",
+            tint: "emerald",
+            title: "Check-in at the venue",
+            message:
+              "When the event starts, confirm your arrival from the event page within 50 m of the location. This needs location access.",
+          },
+    );
   }
 
   if (f.askToJoin) {
@@ -350,13 +382,13 @@ export function joinNotices(f: JoinFacts, orderIsPaid: boolean, now: Date): Join
         message: "Paid events can't be left once you join. For refunds, contact the organizer.",
       });
     }
-    if (isTicketedEvent(f)) {
+    if (isTicketed(f)) {
       notices.push({
         id: "hold",
         tint: "stone",
         title: "Your order is held",
         // iOS: "Tapping Pay holds…" (no tapping on the web).
-        message: "Selecting Pay holds your tickets for 5 minutes while you pay.",
+        message: `Selecting Pay holds your tickets for ${HOLD_MINUTES} minutes while you pay.`,
       });
     }
   }

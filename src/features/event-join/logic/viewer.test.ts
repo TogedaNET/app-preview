@@ -28,6 +28,9 @@ const post = (over: Partial<Post> = {}): Post =>
   }) as Post;
 
 describe("toEventViewer", () => {
+  it("carries the host's first name, for the check-in notices", () => {
+    expect(toEventViewer(post(), "me", false).hostFirstName).toBe("B");
+  });
   it("hides an ask-to-join venue until the viewer is in", () => {
     expect(toEventViewer(post(), "me", false).venue).toBeNull();
     expect(toEventViewer(post({ currentUserStatus: "PARTICIPATING" }), "me", false).venue).toEqual({

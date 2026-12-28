@@ -4,6 +4,10 @@
  *
  * The web has no gradient tokens and ARCHITECTURE §8's palette is monochrome plus semantic tints,
  * so gold becomes amber and silver a neutral disc.
+ *
+ * It started in `features/profile` (ticket 1.7) and both stages moved it here independently: the
+ * feed's cards need it (2.1) and `PersonRow` draws it on every people list (3.3). `components/` may
+ * not import `features/` (`src/test/architecture.test.ts`), so this is the only home that works.
  */
 const LOOK = {
   AMBASSADOR: { letter: "A", label: "Ambassador", classes: "bg-amber-500/25 text-amber-200 ring-amber-400/40" },

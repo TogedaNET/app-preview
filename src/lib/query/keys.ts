@@ -14,6 +14,21 @@ export const eventKeys = {
   cartQuotes: (eventId: string) => [...eventKeys.event(eventId), "cart-quote"] as const,
   cartQuote: (eventId: string, items: readonly TicketCartItem[], promoCode: string | null) =>
     [...eventKeys.cartQuotes(eventId), items, promoCode] as const,
+
+  // The event's people (ticket 3.3). All three screens read these keys, so the entry row at the top
+  // of the participants list and the page it leads to share one cache — which is what iOS gets from
+  // passing one EventViewModel between them (`UserJoinRequestsView.swift:97-100`).
+  people: (eventId: string) => [...eventKeys.event(eventId), "people"] as const,
+  /** Every participants list at once, so one change can be applied to all of them. */
+  participants: (eventId: string) => [...eventKeys.people(eventId), "participants"] as const,
+  participantsTab: (eventId: string, tab: "all" | "mutual") =>
+    [...eventKeys.participants(eventId), tab] as const,
+  participantsSearch: (eventId: string, query: string) =>
+    [...eventKeys.participants(eventId), "search", query] as const,
+  joinRequests: (eventId: string) => [...eventKeys.people(eventId), "requests"] as const,
+  waitlist: (eventId: string) => [...eventKeys.people(eventId), "waitlist"] as const,
+  /** Who the host removed and banned (ticket 3.4). The entry row and the list share it. */
+  bans: (eventId: string) => [...eventKeys.people(eventId), "bans"] as const,
 };
 
 export const clubKeys = {
@@ -24,6 +39,8 @@ export const clubKeys = {
   /** The club, its tiers, the viewer's subscription and any price change (`/membership`). */
   membership: (clubId: string) => [...clubKeys.club(clubId), "membership"] as const,
   tierFees: (clubId: string, tierId: string) => [...clubKeys.club(clubId), "tiers", tierId, "fees"] as const,
+  /** Who an admin removed and banned (ticket 3.4). 4.2's members screen reads the same key. */
+  bans: (clubId: string) => [...clubKeys.club(clubId), "bans"] as const,
 };
 
 export const userKeys = {
@@ -55,6 +72,13 @@ export const userKeys = {
   userClubs: (id: string) => [...userKeys.user(id), "clubs"] as const,
   userEventsPaged: (id: string) => [...userKeys.user(id), "events", "paged"] as const,
   userClubsPaged: (id: string) => [...userKeys.user(id), "clubs", "paged"] as const,
+
+  // The reputation screen (ticket 3.6). All three sit under `user(id)`, so invalidating a profile
+  // clears them with it. The two lists are separate keys because iOS keeps two arrays and loads the
+  // ratings only when their tab is first opened — switching back must not throw a page away.
+  reputation: (id: string) => [...userKeys.user(id), "reputation"] as const,
+  likesReceived: (id: string) => [...userKeys.user(id), "likes-received"] as const,
+  ratingsReceived: (id: string) => [...userKeys.user(id), "ratings-received"] as const,
 };
 
 /**

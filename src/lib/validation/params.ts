@@ -10,3 +10,9 @@ export const eventIdParams = z.object({ eventId: id });
 export const clubIdParams = z.object({ clubId: id });
 
 export const clubTierParams = z.object({ clubId: id, tierId: id });
+
+/** One person inside one event: the participants, requests and waitlist routes (ticket 3.3). */
+export const eventParticipantParams = z.object({ eventId: id, userId: id });
+
+/** One person inside one club: the unban route (ticket 3.4); 4.2's member actions take the same. */
+export const clubMemberParams = z.object({ clubId: id, userId: id });

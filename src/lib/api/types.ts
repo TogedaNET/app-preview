@@ -23,6 +23,8 @@ export type EventStatus = Post["status"];
 export type Accessibility = Post["accessibility"];
 export type ClubMemberRole = NonNullable<Club["currentUserRole"]>;
 export type ClubPermissions = Club["permissions"];
+/** Who may share events and clubs into an entity's chat (ticket 3.5). */
+export type ChatSharePermission = NonNullable<Post["chatSharePermission"]>;
 export type UserRole = MiniUser["userRole"];
 export type Activity = Schemas["ActivityDto"]; // one row of the friends feed
 export type ActivityType = Activity["activityType"];
@@ -42,6 +44,22 @@ export type ClubTierFees = Schemas["ClubTierFeeResponseDto"];
 export type SubscriptionCheckout = Schemas["SubscriptionCheckoutDto"];
 export type TierPriceChange = Schemas["AlertBodyTierPriceChanged"];
 export type SubscriptionTiming = NonNullable<OperationQuery<"subscribeMemberToTier">["timing"]>;
+
+// Event people (participants, join requests, the waitlist).
+export type ExtendedMiniUser = Schemas["ExtendedMiniUser"];
+export type ParticipantType = ExtendedMiniUser["type"];
+export type LocationStatus = ExtendedMiniUser["locationStatus"];
+export type MiniEventTicket = Schemas["MiniEventTicketDto"];
+export type EventJoinRequest = Schemas["JoinRequestDto"];
+export type ParticipantArrivals = Schemas["UpdateParticipantArrivalsDto"];
+
+/** Someone removed and banned from one event or club, with when it happened (ticket 3.4). */
+export type BannedUser = Schemas["BannedUserDto"];
+// Reviews: the rating flow after an event, and a person's reputation (ticket 3.6).
+export type EventRating = Schemas["RatingDto"];
+export type ParticipationRating = Schemas["ParticipationRatingDto"];
+export type ReceivedEventRating = Schemas["RatingResponseDto"];
+export type ReceivedParticipationRating = Schemas["ParticipationRatingResponseDto"];
 
 // Multi-ticketing.
 export type EventTicket = Schemas["EventTicketDto"];

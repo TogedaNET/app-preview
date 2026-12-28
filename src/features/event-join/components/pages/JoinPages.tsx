@@ -2,6 +2,7 @@
 
 import type { EventViewer } from "~/lib/app-api/types/events";
 import { type JoinOutcome, blockedNotice, blockedReason, blockedTitle, detailsCopy, joinNotices } from "../../logic/rules";
+import { useLocationDenied } from "~/hooks/useLocationDenied";
 import { Banner } from "~/components/ui/Banner";
 import { Button } from "~/components/ui/Button";
 import { Card } from "~/components/ui/Card";
@@ -22,6 +23,9 @@ export function DetailsPage({
   onLink,
 }: ActionProps & { event: EventViewer; onJoin: () => void; onLink: (link: "askToJoinInfo") => void }) {
   const now = new Date();
+  // Read, never asked for. Only the free join shows the location-off wording, as on iOS: its
+  // checkout pages leave `locationOff` at its default.
+  const locationOff = useLocationDenied(event.needsLocationalConfirmation === true);
   const reason = blockedReason(event, now);
   if (reason) {
     const notice = blockedNotice(reason);
@@ -43,7 +47,11 @@ export function DetailsPage({
     <div className="flex flex-col gap-5">
       <PageHeader title={copy.title} subtitle={copy.subtitle} />
       <EventSummaryCard event={event} />
-      <JoinNoticeList notices={joinNotices(event, false, now)} disabled={busy} onLink={onLink} />
+      <JoinNoticeList
+        notices={joinNotices(event, false, now, { locationOff, hostFirstName: event.hostFirstName })}
+        disabled={busy}
+        onLink={onLink}
+      />
       {error && <Banner tone="error">{error}</Banner>}
       <SheetFooter>
         <Button size="lg" fullWidth loading={busy} loadingLabel={copy.processing} onClick={onJoin} data-autofocus>
@@ -53,29 +61,44 @@ export function DetailsPage({
     </div>
   );
 }
+const RESULT_COPY = {
+  // Not shown in practice, as on iOS: a join that's in closes the sheet and the welcome opens.
+  joined: {
+    icon: "check" as const,
+    tint: "emerald" as const,
+    title: "You're in!",
+    subtitle: null,
+  },
+  waitlisted: {
+    icon: "queue-list" as const,
+    tint: "blue" as const,
+    title: "You're on the waitlist",
+    subtitle: "You'll be moved in automatically if a spot opens up. You can leave the waitlist from the event page.",
+  },
+  requested: {
+    icon: "clock" as const,
+    tint: "amber" as const,
+    title: "Request sent",
+    subtitle: "The host will review your request. We'll notify you when they respond.",
+  },
+  requestedPaid: {
+    icon: "clock" as const,
+    tint: "amber" as const,
+    title: "Request sent",
+    subtitle:
+      "The host will review your request. Your payment is held until then, and **refunded automatically** if you're not approved.",
+  },
+} satisfies Record<JoinOutcome, { icon: string; tint: string; title: string; subtitle: string | null }>;
+
 /** The last page of a join that isn't in yet (iOS EventJoinResultPage). */
 export function ResultPage({ event, outcome, onDone }: { event: EventViewer; outcome: JoinOutcome; onDone: () => void }) {
-  const copy =
-    outcome === "waitlisted"
-      ? {
-          icon: "queue-list" as const,
-          tint: "blue" as const,
-          title: "You're on the waitlist",
-          subtitle: "You'll be moved in automatically if a spot opens up. You can leave the waitlist from the event page.",
-        }
-      : {
-          icon: "clock" as const,
-          tint: "amber" as const,
-          title: "Request sent",
-          subtitle:
-            outcome === "requestedPaid"
-              ? "The host will review your request. Your payment is held until then, and **refunded automatically** if you're not approved."
-              : "The host will review your request. We'll notify you when they respond.",
-        };
+  const copy = RESULT_COPY[outcome];
+  // Only the joined page names the event (iOS: "See you at **<title>**.").
+  const subtitle = copy.subtitle ?? `See you at **${event.title}**.`;
   return (
     <div className="flex flex-col gap-5">
       <div role="status">
-        <PageHeader icon={copy.icon} tint={copy.tint} title={copy.title} subtitle={copy.subtitle} />
+        <PageHeader icon={copy.icon} tint={copy.tint} title={copy.title} subtitle={subtitle} />
       </div>
       <EventSummaryCard event={event} />
       <SheetFooter>

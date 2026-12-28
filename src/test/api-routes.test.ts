@@ -5,9 +5,11 @@ import { join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authApi } from "~/lib/app-api/auth";
 import { clubsApi } from "~/lib/app-api/clubs";
+import { eventPeopleApi } from "~/lib/app-api/event-people";
 import { eventsApi } from "~/lib/app-api/events";
 import { type FeedSearch, feedApi } from "~/lib/app-api/feed";
 import { mediaApi } from "~/lib/app-api/media";
+import { bansApi } from "~/lib/app-api/moderation";
 import { participationApi } from "~/lib/app-api/participation";
 import { mapApi } from "~/lib/app-api/map";
 import { placesApi } from "~/lib/app-api/places";
@@ -16,6 +18,7 @@ import { searchApi } from "~/lib/app-api/search";
 import { blockedApi } from "~/lib/app-api/blocked";
 import { uploadsApi } from "~/lib/app-api/uploads";
 import { userProfileApi } from "~/lib/app-api/user-profile";
+import { reviewsApi } from "~/lib/app-api/reviews";
 import { usersApi } from "~/lib/app-api/users";
 
 const API = resolve(__dirname, "../app/api");
@@ -95,6 +98,8 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["eventsApi.confirmArrival", () => eventsApi.confirmArrival({ postId: "EV1", latitude: 1, longitude: 2 }), "events/[eventId]/arrival", "POST", { latitude: 1, longitude: 2 }],
   ["eventsApi.startOrEndEvent", () => eventsApi.startOrEndEvent({ postId: "EV1", action: "START" }), "events/[eventId]/start-or-end", "POST", { action: "START" }],
   ["eventsApi.deleteEvent", () => eventsApi.deleteEvent("EV1"), "events/[eventId]", "DELETE"],
+  ["eventsApi.hideEvent", () => eventsApi.hideEvent("EV1", true), "events/[eventId]/hide", "POST", { hide: true }],
+  ["eventsApi.updateChatPermissions", () => eventsApi.updateChatPermissions({ postId: "EV1", isRestricted: true }), "events/[eventId]/chat-permissions", "PATCH", { isRestricted: true }],
 
   ["participationApi.join event", () => participationApi.join({ type: "event", id: "EV1" }), "events/[eventId]/join", "POST"],
   ["participationApi.leave event", () => participationApi.leave({ type: "event", id: "EV1" }), "events/[eventId]/leave", "POST"],
@@ -144,7 +149,6 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["userProfileApi.block", () => userProfileApi.block("US1"), "users/[userId]/block", "POST", {}],
   // Reports (ticket 2.5)
   ["reportsApi.send", () => reportsApi.send({ kind: "user", id: "US1", reason: "in-person", option: "hurt", comment: "pushed me" }), "reports/[kind]/[id]", "POST", { reason: "in-person", option: "hurt", comment: "pushed me" }],
-  ["eventsApi.hideEvent", () => eventsApi.hideEvent("EV1", true), "events/[eventId]/hide", "POST", { hide: true }],
   ["usersApi.updateBirthday", () => usersApi.updateBirthday({ birthDate: "1990-03-05" }), "users/me/birthday", "PATCH", { birthDate: "1990-03-05" }],
   // The Home feeds (ticket 2.1)
   ["feedApi.events", () => feedApi.events(0, 15, where), "events", "GET"],
@@ -156,6 +160,30 @@ const calls: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ["searchApi.people", () => searchApi.people("ada", 0, 15), "search/people", "GET"],
   ["searchApi.clubs", () => searchApi.clubs("ada", 0, 15), "search/clubs", "GET"],
   ["searchApi.recent", () => searchApi.recent("event", "EV1"), "search/recents/[kind]/[id]", "GET"],
+
+  // The event's people (ticket 3.3)
+  ["eventPeopleApi.participants", () => eventPeopleApi.participants("EV1", { page: 0, size: 15, tab: "all" }), "events/[eventId]/participants", "GET"],
+  ["eventPeopleApi.joinRequests", () => eventPeopleApi.joinRequests("EV1", 0, 15), "events/[eventId]/requests", "GET"],
+  ["eventPeopleApi.waitlist", () => eventPeopleApi.waitlist("EV1", 0, 15), "events/[eventId]/waitlist", "GET"],
+  ["eventPeopleApi.setArrival", () => eventPeopleApi.setArrival("EV1", "US1", "ARRIVED"), "events/[eventId]/participants/[userId]/status", "POST", { status: "ARRIVED" }],
+  ["eventPeopleApi.checkIn", () => eventPeopleApi.checkIn("EV1", "US1", { tickets: [{ ticketId: "t1", arrivedQuantity: 2 }] }), "events/[eventId]/participants/[userId]/check-in", "POST", { tickets: [{ ticketId: "t1", arrivedQuantity: 2 }] }],
+  ["eventPeopleApi.addCoHost", () => eventPeopleApi.addCoHost("EV1", "US1"), "events/[eventId]/participants/[userId]/co-host", "POST"],
+  ["eventPeopleApi.removeCoHost", () => eventPeopleApi.removeCoHost("EV1", "US1"), "events/[eventId]/participants/[userId]/co-host", "DELETE"],
+  ["eventPeopleApi.remove", () => eventPeopleApi.remove("EV1", "US1", false), "events/[eventId]/participants/[userId]", "DELETE"],
+  ["eventPeopleApi.refund", () => eventPeopleApi.refund("EV1", "US1", true), "events/[eventId]/participants/[userId]/refund", "POST", { ban: true }],
+  ["eventPeopleApi.decideRequest", () => eventPeopleApi.decideRequest("EV1", "US1", "ACCEPT"), "events/[eventId]/requests/[userId]", "POST", { action: "ACCEPT" }],
+  ["eventPeopleApi.applyNoShows", () => eventPeopleApi.applyNoShows("EV1"), "events/[eventId]/no-shows", "POST"],
+
+  // The banned lists (ticket 3.4). One client serves both scopes, so each is listed once per scope.
+  ["bansApi.list (event)", () => bansApi.list("event", "EV1", 0, 20), "events/[eventId]/bans", "GET"],
+  ["bansApi.unban (event)", () => bansApi.unban("event", "EV1", "US1"), "events/[eventId]/bans/[userId]", "DELETE"],
+  ["bansApi.list (club)", () => bansApi.list("club", "CL1", 0, 20), "clubs/[clubId]/bans", "GET"],
+  ["bansApi.unban (club)", () => bansApi.unban("club", "CL1", "US1"), "clubs/[clubId]/bans/[userId]", "DELETE"],
+  // Reviews (ticket 3.6)
+  ["reviewsApi.finish", () => reviewsApi.finish("EV1", { value: 4, likes: [] }), "events/[eventId]/review", "POST", { value: 4, likes: [] }],
+  ["reviewsApi.reputation", () => reviewsApi.reputation("US1"), "users/[userId]/reputation", "GET"],
+  ["reviewsApi.likes", () => reviewsApi.likes("US1", 0, 15), "users/[userId]/likes", "GET"],
+  ["reviewsApi.ratings", () => reviewsApi.ratings("US1", 0, 15), "users/[userId]/ratings", "GET"],
 ];
 
 /** The request a client call sends, with the test ids turned back into the route's [segments]. */
@@ -168,6 +196,8 @@ async function sent(call: () => Promise<unknown>) {
   const route = path
     .replace(/^\/api\//, "")
     .replace(/^events\/EV1/, "events/[eventId]")
+    // A person inside an event: /participants/US1 and /requests/US1 (3.3), /bans/US1 (3.4).
+    .replace(/\/(participants|requests|bans)\/US1/, "/$1/[userId]")
     .replace(/^clubs\/CL1/, "clubs/[clubId]")
     .replace("/tiers/TI1", "/tiers/[tierId]")
     .replace(/^users\/me\/blocked\/US1$/, "users/me/blocked/[userId]")

@@ -8,7 +8,8 @@ import { banMessage, isAccountBlocked } from "~/lib/app-api/errors";
 import { currencySymbol } from "~/lib/format/money";
 import { usePageStack } from "~/hooks/usePageStack";
 import { planFrom } from "../logic/plan";
-import { type JoinPage, type JoinStep, isRemoved, isTicketedEvent, outcomeAfter, removedMessage } from "../logic/rules";
+import { isTicketed } from "~/features/tickets/logic/ticketing";
+import { type JoinPage, type JoinStep, isRemoved, outcomeAfter, removedMessage } from "../logic/rules";
 import { type Prepared, fetchEvent } from "./prepare";
 import { type CartLine, useTicketCheckout } from "./useTicketCheckout";
 
@@ -50,7 +51,7 @@ export function useEventSheetFlow({
   // A one-ticket event opens straight on its checkout with that ticket × 1 (R14).
   const [initialCart] = useState<CartLine[]>(() => {
     const only = prepared.tickets?.length === 1 ? prepared.tickets[0] : undefined;
-    return initial.stack[0]?.kind === "checkout" && isTicketedEvent(prepared.event) && only ? [{ ticket: only, quantity: 1 }] : [];
+    return initial.stack[0]?.kind === "checkout" && isTicketed(prepared.event) && only ? [{ ticket: only, quantity: 1 }] : [];
   });
   const checkout = useTicketCheckout(postId, initialCart);
 
@@ -83,7 +84,7 @@ export function useEventSheetFlow({
   /** Sets up what a step needs before it shows: a one-ticket checkout starts with that ticket × 1. */
   const prepareStep = useCallback(
     (next: JoinPage, list: EventTicket[] | null) => {
-      if (next.kind === "checkout" && isTicketedEvent(eventRef.current) && list?.length === 1 && list[0]) {
+      if (next.kind === "checkout" && isTicketed(eventRef.current) && list?.length === 1 && list[0]) {
         checkout.begin([{ ticket: list[0], quantity: 1 }]);
       }
     },

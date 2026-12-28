@@ -4,7 +4,7 @@ import { Icon, type IconName } from "~/components/ui/Icon";
 import type { UserInfo } from "~/lib/api/types";
 import type { MeStatsResponse } from "~/lib/app-api/types/users";
 import { ProfileStats } from "./ProfileStats";
-import { RoleSeal, sealRole } from "./RoleSeal";
+import { RoleSeal, sealRole } from "~/components/ui/RoleSeal";
 
 function Meta({ icon, children }: { icon: IconName; children: string }) {
   return (

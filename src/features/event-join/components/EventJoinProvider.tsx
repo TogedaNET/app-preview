@@ -44,6 +44,8 @@ type EventJoinValue = {
   /** The removed caption above the Removed tile. */
   removedCaption: string | null;
   open: () => void;
+  /** The ⋯ menu's Delete on an ended event: the sheet's own host-delete page (ticket 3.5, D1). */
+  openHostDelete: () => void;
   confirmArrival: () => void;
 };
 
@@ -128,20 +130,30 @@ export function EventJoinProvider({
   );
 
   const openNow = useCallback(
-    async (opts: { waitForTier?: boolean } = {}) => {
+    async (opts: { waitForTier?: boolean; initialPage?: JoinPage } = {}) => {
       if (!signedIn) return;
       setPreparing(true);
       try {
         // prepare() reads through the cache, so the page behind shows the same copy.
         const prepared = await prepareJoin(queryClient, postId, viewer ?? publicEvent, opts);
         if (prepared.blocked) onBlocked();
-        else setSheet({ prepared, initialPage: null, key: Date.now() });
+        else setSheet({ prepared, initialPage: opts.initialPage ?? null, key: Date.now() });
       } finally {
         setPreparing(false);
       }
     },
     [signedIn, queryClient, postId, viewer, publicEvent, onBlocked],
   );
+
+  /**
+   * Delete, from the ⋯ menu of an ended event. It opens the sheet's own host-delete page rather than
+   * a second confirmation of its own, so the paid-event guard, the error banner and what happens
+   * after a delete all stay in one place (ticket 3.5, D1).
+   */
+  const openHostDelete = useCallback(() => {
+    if (preparing) return;
+    void openNow({ initialPage: { kind: "host", action: "delete" } });
+  }, [preparing, openNow]);
 
   const open = useCallback(() => {
     if (preparing) return;
@@ -243,7 +255,7 @@ export function EventJoinProvider({
 
   return (
     <EventJoinContext.Provider
-      value={{ event, button, loading, preparing, checkingArrival, removedCaption, open, confirmArrival }}
+      value={{ event, button, loading, preparing, checkingArrival, removedCaption, open, openHostDelete, confirmArrival }}
     >
       {children}
       {sheet && (

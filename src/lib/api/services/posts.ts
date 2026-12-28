@@ -101,6 +101,16 @@ export const postsService = (client: ApiClient) => ({
       client.DELETE("/posts/{postId}", { params: { path: { postId } } }),
     ),
 
+  /** Who may write in the event's chat, and who may share into it. Only the fields sent change. */
+  updateChatPermission: (postId: string, body: Schemas["PatchChatPermissionDto"]) =>
+    unwrap(
+      "updateChatPermission",
+      client.PATCH("/posts/{postId}/chat-permission", {
+        params: { path: { postId } },
+        body,
+      }),
+    ),
+
   joinWithTicketCart: (postId: string, body: Schemas["TicketCartDto"]) =>
     unwrap(
       "joinWithTicketCart",
@@ -128,4 +138,169 @@ export const postsService = (client: ApiClient) => ({
   /** Events whose title matches `query`. `askToJoin` is left unset, as iOS leaves it nil. */
   searchPosts: (query: OperationQuery<"searchPosts">) =>
     unwrap("searchPosts", client.GET("/posts/search", { params: { query } })),
+  searchPostParticipants: (
+    postId: string,
+    query: OperationQuery<"searchPostParticipants">,
+  ) =>
+    unwrap(
+      "searchPostParticipants",
+      client.GET("/posts/{postId}/participants/search", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /**
+   * The people waiting for the host's answer. Despite iOS's name for it
+   * (`getEventParticipantsWaitingList`) this is the **join-request** list, not the waitlist. The
+   * event page wants only `listCount`.
+   */
+  getJoinRequestParticipants: (
+    postId: string,
+    query: OperationQuery<"getJoinRequestParticipants">,
+  ) =>
+    unwrap(
+      "getJoinRequestParticipants",
+      client.GET("/posts/{postId}/joinRequests", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /** The waitlist: people the server moves in as seats free up. The event page wants only `listCount`. */
+  getWaitRequestParticipants: (
+    postId: string,
+    query: OperationQuery<"getWaitRequestParticipants">,
+  ) =>
+    unwrap(
+      "getWaitRequestParticipants",
+      client.GET("/posts/{postId}/waitRequests", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /** Hides an event from this person's feed, or reveals it again (iOS `hideorRevealEvent`). */
+  acceptJoinRequest: (
+    postId: string,
+    userId: string,
+    query: OperationQuery<"acceptJoinRequest">,
+  ) =>
+    unwrap(
+      "acceptJoinRequest",
+      client.POST("/posts/{postId}/participants/acceptJoinRequest/{userId}", {
+        params: { path: { postId, userId }, query },
+      }),
+    ),
+
+  /** A host or co-host marking one participant Arrived, Not Shown or back to NONE. */
+  updateParticipantLocationStatus: (
+    postId: string,
+    userId: string,
+    query: OperationQuery<"updateParticipantLocationStatus">,
+  ) =>
+    unwrap(
+      "updateParticipantLocationStatus",
+      client.POST("/posts/{postId}/locationStatus/{userId}", {
+        params: { path: { postId, userId }, query },
+      }),
+    ),
+
+  /** Checking in the people on one participant's tickets; answers that participant's updated row. */
+  updateParticipantArrivals: (
+    postId: string,
+    userId: string,
+    body: Schemas["UpdateParticipantArrivalsDto"],
+  ) =>
+    unwrap(
+      "updateParticipantArrivals",
+      client.POST("/posts/{postId}/participants/{userId}/arrivals", {
+        params: { path: { postId, userId } },
+        body,
+      }),
+    ),
+
+  addCoHostRole: (postId: string, userId: string) =>
+    unwrap(
+      "addCoHostRole",
+      client.POST("/posts/{postId}/addCoHostRole/{userId}", {
+        params: { path: { postId, userId } },
+      }),
+    ),
+
+  removeCoHostRole: (postId: string, userId: string) =>
+    unwrap(
+      "removeCoHostRole",
+      client.DELETE("/posts/{postId}/removeCoHostRole/{userId}", {
+        params: { path: { postId, userId } },
+      }),
+    ),
+
+  /** Removing someone from a free event; `ban` also keeps them out until a host unbans them. */
+  removeParticipant: (
+    postId: string,
+    userId: string,
+    query: OperationQuery<"removeParticipant">,
+  ) =>
+    unwrap(
+      "removeParticipant",
+      client.DELETE("/posts/{postId}/removeParticipant/{userId}", {
+        params: { path: { postId, userId }, query },
+      }),
+    ),
+
+  /** Marks everyone still unmarked as a no-show. Once, after the event has ended. */
+  applyNoShows: (postId: string) =>
+    unwrap(
+      "applyNoShows",
+      client.POST("/posts/{postId}/applyNoShows", {
+        params: { path: { postId } },
+      }),
+    ),
+
+  /** The people a host or co-host removed and banned from this event (iOS `getEventBans`). */
+  getBannedUsers: (postId: string, query: OperationQuery<"getBannedUsers">) =>
+    unwrap(
+      "getBannedUsers",
+      client.GET("/posts/{postId}/bans", {
+        params: { path: { postId }, query },
+      }),
+    ),
+
+  /** Lets them join again (iOS `unbanEventUser`). */
+  unbanUser: (postId: string, userId: string) =>
+    unwrap(
+      "unbanUser",
+      client.DELETE("/posts/{postId}/bans/{userId}", {
+        params: { path: { postId, userId } },
+      }),
+    ),
+
+  // --- Rating an ended event and its people (ticket 3.6) ---
+
+  /**
+   * A like for one participant, with an optional comment. `liked: false` is never sent: iOS only
+   * ever adds or removes the whole entry (`RateParticipantsView.swift:302-335`).
+   */
+  ratePostParticipant: (postId: string, userId: string, body: Schemas["ParticipationRatingDto"]) =>
+    unwrap(
+      "ratePostParticipant",
+      client.POST("/posts/{postId}/{userId}/rate", {
+        params: { path: { postId, userId } },
+        body,
+      }),
+    ),
+
+  /** The event's own 1-5 stars and comment. The host never calls it (`RateParticipantsView.swift:118`). */
+  ratePost: (postId: string, body: Schemas["RatingDto"]) =>
+    unwrap(
+      "ratePost",
+      client.POST("/posts/{postId}/rate", { params: { path: { postId } }, body }),
+    ),
+
+  /** Clears this person's "review the event" notification; the last step of Finish. */
+  removeNotificationForRatePost: (postId: string) =>
+    unwrap(
+      "removeNotificationForRatePost",
+      client.POST("/posts/{postId}/rate/remove-notification", {
+        params: { path: { postId } },
+      }),
+    ),
 });

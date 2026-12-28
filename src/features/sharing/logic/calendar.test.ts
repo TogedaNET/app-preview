@@ -5,6 +5,7 @@ import { hasCalendarEntry, icsFileName, toCalendarEvent } from "./calendar";
 const event = (over: Partial<EventViewer> = {}): EventViewer => ({
   id: "e1",
   title: "Run club",
+  hostFirstName: "Ada",
   status: "NOT_STARTED",
   currentUserStatus: "NOT_PARTICIPATING",
   currentUserArrivalStatus: "NONE",

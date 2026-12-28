@@ -176,4 +176,34 @@ export const usersService = (client: ApiClient) => ({
   /** People whose name matches `query`. */
   searchUsers: (query: OperationQuery<"searchUsers">) =>
     unwrap("searchUsers", client.GET("/users/search", { params: { query } })),
+  /**
+   * Friends you have in common with the people going to one event. The participants list's
+   * Mutual tab reads the rows (`UsersListView.swift:273-320`); the event page wants only the
+   * number, from `listCount` on page 0 at size 1 (iOS `EventViewModel.fetchMutualListCount`).
+   */
+  getMutualFriendsInPost: (postId: string, query: OperationQuery<"getMutualFriendsInPost">) =>
+    unwrap(
+      "getMutualFriendsInPost",
+      client.GET("/users/mutualFriends/post/{postId}", { params: { path: { postId }, query } }),
+    ),
+
+  // --- Reputation: the reviews a person received (ticket 3.6) ---
+
+  /**
+   * The ratings a person was given for events they hosted or joined, each with its event
+   * (`ReviewProfileView.swift:270`). Only rows with a comment are drawn, but every row counts
+   * towards `listCount`.
+   */
+  receivedEventRatings: (userId: string, query: OperationQuery<"receivedEventRatings">) =>
+    unwrap(
+      "receivedEventRatings",
+      client.GET("/users/{userId}/receivedEventRatings", { params: { path: { userId }, query } }),
+    ),
+
+  /** The average of those ratings; `averageRating` is absent when nobody has rated them. */
+  receivedEventRatingsAverage: (userId: string) =>
+    unwrap(
+      "receivedEventRatingsAverage",
+      client.GET("/users/{userId}/receivedEventRatings/average", { params: { path: { userId } } }),
+    ),
 });

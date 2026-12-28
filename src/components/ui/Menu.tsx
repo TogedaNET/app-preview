@@ -9,10 +9,12 @@ import { nextMenuIndex } from "./menu-keys";
  * A row: a link, or an action. A disabled action keeps its place in the list and stays reachable by
  * keyboard — it just does nothing — so the rows never move between one menu and the next.
  */
-export type MenuItem = { label: string; icon?: IconName } & (
-  | { href: string }
-  | { onSelect: () => void; disabled?: boolean }
-);
+export type MenuItem = {
+  label: string;
+  icon?: IconName;
+  /** Red, for a row that destroys something (iOS `Button(role: .destructive)`). */
+  tone?: "danger";
+} & ({ href: string } | { onSelect: () => void; disabled?: boolean });
 
 /** What the trigger button must spread on itself. */
 export type MenuTriggerProps = {
@@ -42,7 +44,9 @@ const ALIGN: Record<Side, Record<Align, string>> = {
 };
 
 const ITEM =
-  "flex h-13 w-full items-center gap-3 px-3 text-left text-sm font-semibold text-fg transition-colors hover:bg-fill focus-visible:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus";
+  "flex h-13 w-full items-center gap-3 px-3 text-left text-sm font-semibold transition-colors hover:bg-fill focus-visible:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus";
+
+const TONE = { default: "text-fg", danger: "text-red-400" } as const;
 
 /**
  * A button that opens a list of choices (iOS `Menu` and `contextMenu`; WAI-ARIA menu button).
@@ -140,6 +144,7 @@ export function Menu({
           className={`absolute z-50 w-57.5 overflow-hidden rounded-2xl border border-hairline bg-surface/95 backdrop-blur-xl motion-safe:animate-menu-in ${SIDE[side]} ${ALIGN[side][align]}`}
         >
           {items.map((item, i) => {
+            const tone = TONE[item.tone ?? "default"];
             const content = (
               <>
                 {item.icon && (
@@ -157,7 +162,7 @@ export function Menu({
               <Fragment key={item.label}>
                 {i > 0 && <div role="separator" className="ml-14 h-px bg-hairline" />}
                 {"href" in item ? (
-                  <Link ref={setRef} href={item.href} role="menuitem" tabIndex={-1} className={ITEM} onClick={() => setOpen(false)}>
+                  <Link ref={setRef} href={item.href} role="menuitem" tabIndex={-1} className={`${ITEM} ${tone}`} onClick={() => setOpen(false)}>
                     {content}
                   </Link>
                 ) : (
@@ -167,7 +172,7 @@ export function Menu({
                     role="menuitem"
                     tabIndex={-1}
                     aria-disabled={item.disabled ?? undefined}
-                    className={`${ITEM} ${item.disabled ? "text-fg-ghost hover:bg-transparent" : ""}`}
+                    className={`${ITEM} ${item.disabled ? "text-fg-ghost hover:bg-transparent" : tone}`}
                     onClick={() => {
                       if (item.disabled) return;
                       setOpen(false);
