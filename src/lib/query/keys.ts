@@ -51,6 +51,9 @@ export const clubKeys = {
   membersTab: (clubId: string, tab: MemberTab) => [...clubKeys.members(clubId), tab] as const,
   membersSearch: (clubId: string, query: string) => [...clubKeys.members(clubId), "search", query] as const,
   requests: (clubId: string) => [...clubKeys.people(clubId), "requests"] as const,
+
+  /** The club's own events, paged (ticket 4.4). The club page's strip is a server read, not a query. */
+  eventsPaged: (clubId: string) => [...clubKeys.club(clubId), "events", "paged"] as const,
 };
 
 export const userKeys = {

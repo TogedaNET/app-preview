@@ -2,8 +2,11 @@
 
 List building blocks, used by every people list, feed and inbox (ARCHITECTURE §10).
 
-Here today (built by ticket 3.3, the event's people screens):
+Here today (built by ticket 3.3, the event's people screens, unless noted):
 
+- **`CardGrid`** (4.4) — `PeopleList` for photo cards: a paged grid of `EventCard`s or `ClubCard`s
+  with the same five states, the same observer-plus-button paging, and iOS's end-of-list line. The
+  profile's two full lists and the club's events list share it; 1.9 had it as a private `Shell`.
 - **`PeopleList`** — a paged list of people over `usePagedList`: the skeleton on the first load, the
   rows, Load more (which an `IntersectionObserver` also triggers, as iOS's `ListLoadingButton` loads
   itself `onAppear`), the empty state, and a first-page failure with Try again. A page that failed

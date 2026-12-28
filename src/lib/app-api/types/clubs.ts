@@ -2,6 +2,7 @@
 // Each route answers with NextResponse.json<T>() and ../clubs.ts returns the same T.
 // Types only: safe for client components.
 import type { z } from "zod";
+import type { EventCardData, PageResponse } from "./users";
 import type {
   Club,
   ClubMemberRole,
@@ -130,3 +131,9 @@ export type ClubRequestsResponse = { items: ClubRequestRow[]; lastPage: boolean 
  * and every caller acts only on `true` (QA-FINDINGS § 22.1).
  */
 export type ClubMemberWriteResponse = SuccessResult;
+
+/**
+ * One page of the club's own events, cut to what a card draws (ticket 4.4). No `total`: iOS's
+ * `AllClubEventsView` prints no count — the club page's strip is where `listCount` is shown.
+ */
+export type ClubEventsResponse = PageResponse<EventCardData>;
